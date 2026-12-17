@@ -29,6 +29,25 @@
       <Setter Property="Background" Value="{DynamicResource KpInfoBg}" />
       <Setter Property="BorderBrush" Value="{DynamicResource KpLink}" />
     </Style>
+    <Style Selector="Border.toast">
+      <Setter Property="Opacity" Value="0" />
+      <Setter Property="RenderTransform" Value="translateY(10px)" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <DoubleTransition Property="Opacity" Duration="0:0:0.2" />
+          <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.2" Easing="CubicEaseOut" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Border.toast.shown">
+      <Setter Property="Opacity" Value="1" />
+      <Setter Property="RenderTransform" Value="translateY(0px)" />
+    </Style>
+    <!-- Undo stays readable on hover rather than taking a button background -->
+    <Style Selector="Border.toast Button:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource KpLink}" />
+    </Style>
   </UserControl.Styles>
 
   <Grid RowDefinitions="Auto,Auto,*">
@@ -105,16 +124,6 @@
           </TextBox.InnerLeftContent>
         </TextBox>
       </Grid>
-    </Border>
-
-    <!-- Clipboard / status messages -->
-    <Border Grid.Row="1" IsVisible="{Binding HasStatus}" Background="{DynamicResource KpInfoBg}" Padding="16,8">
-      <StackPanel Orientation="Horizontal" Spacing="12">
-        <TextBlock Text="{Binding StatusMessage}" Foreground="{DynamicResource KpInfoFg}" VerticalAlignment="Center" />
-        <Button Classes="link" Content="Undo" Click="OnUndo" IsVisible="{Binding ShowUndo}" ToolTip.Tip="Ctrl+Z"
-                Padding="0" MinHeight="0" Background="Transparent" BorderThickness="0"
-                Foreground="{DynamicResource KpLink}" FontWeight="SemiBold" Cursor="Hand" VerticalAlignment="Center" />
-      </StackPanel>
     </Border>
 
     <Grid Grid.Row="2" ColumnDefinitions="248,*,380">
@@ -216,5 +225,20 @@
         </StackPanel>
       </Border>
     </Canvas>
+
+    <!-- Clipboard and status messages float over the content, so nothing
+         moves when one appears; they fade away on their own -->
+    <Border x:Name="Toast" Grid.Row="2" Classes="toast" Classes.shown="{Binding HasStatus}"
+            IsHitTestVisible="{Binding HasStatus}" HorizontalAlignment="Center" VerticalAlignment="Bottom"
+            Margin="0,0,0,24" Padding="16,10" MaxWidth="560" CornerRadius="8" BorderThickness="1"
+            Background="{DynamicResource KpToastBg}" BorderBrush="{DynamicResource KpBorder}"
+            BoxShadow="0 6 20 0 #33000000">
+      <StackPanel Orientation="Horizontal" Spacing="16">
+        <TextBlock Text="{Binding ToastText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        <Button Content="Undo" Click="OnUndo" IsVisible="{Binding ShowUndo}" ToolTip.Tip="Ctrl+Z"
+                Padding="0" MinHeight="0" Background="Transparent" BorderThickness="0"
+                Foreground="{DynamicResource KpLink}" FontWeight="SemiBold" Cursor="Hand" VerticalAlignment="Center" />
+      </StackPanel>
+    </Border>
   </Grid>
 </UserControl>

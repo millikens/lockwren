@@ -36,6 +36,8 @@ public sealed class DatabaseViewModel : ObservableObject
 		m_saveTimer.Tick += (_, _) => { m_saveTimer.Stop(); _ = AutoSaveAsync(); };
 		m_undoTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
 		m_undoTimer.Tick += (_, _) => { m_undoTimer.Stop(); SetUndo(null, null); };
+		m_statusTimer = new DispatcherTimer();
+		m_statusTimer.Tick += (_, _) => { m_statusTimer.Stop(); StatusMessage = null; };
 		Reload();
 	}
 
@@ -151,6 +153,7 @@ public sealed class DatabaseViewModel : ObservableObject
 		Action? a = m_undoNext;
 		m_undoNext = null;
 		SetUndo(a, a != null ? strMessage : null);
+		StatusMessage = null; // So the same message again (e.g. a second move) restarts its timer
 		StatusMessage = strMessage;
 		if(a != null) { m_undoTimer.Stop(); m_undoTimer.Start(); }
 	}
@@ -272,8 +275,28 @@ public sealed class DatabaseViewModel : ObservableObject
 	public string? StatusMessage
 	{
 		get => m_strStatus;
-		set { if(Set(ref m_strStatus, value)) { Raise(nameof(HasStatus)); Raise(nameof(ShowUndo)); } }
+		set
+		{
+			if(!Set(ref m_strStatus, value)) return;
+			if(value != null)
+			{
+				m_strToast = value;
+				Raise(nameof(ToastText));
+				// Fades away on its own; one with Undo stays as long as Undo works
+				m_statusTimer.Stop();
+				m_statusTimer.Interval = TimeSpan.FromSeconds(ShowUndo ? 15 : 5);
+				m_statusTimer.Start();
+			}
+			else m_statusTimer.Stop();
+			Raise(nameof(HasStatus));
+			Raise(nameof(ShowUndo));
+		}
 	}
+
+	private readonly DispatcherTimer m_statusTimer;
+	private string m_strToast = string.Empty;
+	/// <summary>The last message, kept while the notification fades out.</summary>
+	public string ToastText => m_strToast;
 	public bool HasStatus => !string.IsNullOrEmpty(m_strStatus);
 
 	public PwGroup? RecycleBin =>

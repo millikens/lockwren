@@ -25,6 +25,7 @@
             <GradientStop Offset="1" Color="#0A3D6E" />
           </LinearGradientBrush>
           <SolidColorBrush x:Key="KpBadBg" Color="#FDE7E9" />
+          <SolidColorBrush x:Key="KpToastBg" Color="#FFFFFF" />
           <!-- Windows 11-style controls: soft fill, hairline border with a slightly darker
                bottom edge; a focused field gets a thin accent underline, not a heavy outline.
                The border brushes paint their first pixels from the bottom (flipped). -->
@@ -112,6 +113,7 @@
             <GradientStop Offset="1" Color="#071F35" />
           </LinearGradientBrush>
           <SolidColorBrush x:Key="KpBadBg" Color="#442726" />
+          <SolidColorBrush x:Key="KpToastBg" Color="#383838" />
           <!-- Windows 11-style controls: soft fill, hairline border with a slightly darker
                bottom edge; a focused field gets a thin accent underline, not a heavy outline.
                The border brushes paint their first pixels from the bottom (flipped). -->
