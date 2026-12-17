@@ -70,6 +70,7 @@ $common = @'
 Convert-Project "$Root\KeePassLib\KeePassLib_N48.csproj" "$Root\KeePassLib\KeePassLib_N11.csproj" -extra @'
   <ItemGroup>
     <Compile Include="Security\ProtectedMemory.NetCore.cs" />
+    <Compile Include="Cryptography\KeyDerivation\KdfCancellation.cs" />
   </ItemGroup>
 
 '@ -props ($common + @'
@@ -82,6 +83,7 @@ Convert-Project "$Root\KeePassLib\KeePassLib_N48.csproj" "$Root\KeePassLib\KeePa
 Convert-Project "$Root\KeePass\KeePass_N48.csproj" "$Root\KeePass\KeePass_N11.csproj" -extra @'
   <ItemGroup>
     <Compile Include="..\KeePassLib\Security\ProtectedMemory.NetCore.cs" Link="KeePassLib\Security\ProtectedMemory.NetCore.cs" />
+    <Compile Include="..\KeePassLib\Cryptography\KeyDerivation\KdfCancellation.cs" Link="KeePassLib\Cryptography\KeyDerivation\KdfCancellation.cs" />
   </ItemGroup>
 
 '@ -props ($common + @'

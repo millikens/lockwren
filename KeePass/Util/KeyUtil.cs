@@ -382,7 +382,14 @@ namespace KeePass.Util
 
 				prc = WinUtil.StartSelfEx(strArgs);
 				if(prc == null) { Debug.Assert(false); return false; }
+#if NET
+				// No Thread.Abort on modern .NET: poll for cancellation; the
+				// finally block below kills the child process
+				CancellationToken ct = KdfCancellation.Current;
+				while(!prc.WaitForExit(100)) ct.ThrowIfCancellationRequested();
+#else
 				prc.WaitForExit();
+#endif
 
 				d = VariantDictionary.Deserialize(File.ReadAllBytes(strInfoFile));
 
@@ -395,6 +402,9 @@ namespace KeePass.Util
 				}
 			}
 			catch(ThreadAbortException) { }
+#if NET
+			catch(OperationCanceledException) { throw; } // Don't fall back to an in-process test
+#endif
 			catch(Exception) { Debug.Assert(false); }
 			finally
 			{

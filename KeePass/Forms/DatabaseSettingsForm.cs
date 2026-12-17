@@ -54,6 +54,25 @@ namespace KeePass.Forms
 
 		private bool m_bInitializing = true;
 		private volatile Thread m_thKdf = null;
+#if NET
+		// Thread.Abort is not supported on modern .NET; KDF threads are
+		// cancelled cooperatively via KdfCancellation instead
+		private CancellationTokenSource m_ctsKdf = null;
+
+		private Thread CreateKdfThread(ParameterizedThreadStart f)
+		{
+			CancellationTokenSource cts = new CancellationTokenSource();
+			m_ctsKdf = cts;
+
+			Thread th = new Thread(o =>
+			{
+				KdfCancellation.Current = cts.Token;
+				f(o);
+			});
+			th.IsBackground = true; // Never keep the process alive
+			return th;
+		}
+#endif
 
 		public PwDatabase DatabaseEx
 		{
@@ -441,8 +460,14 @@ namespace KeePass.Forms
 		{
 			if(m_thKdf == null) return false;
 
+#if NET
+			try { if(m_ctsKdf != null) m_ctsKdf.Cancel(); }
+			catch(Exception) { Debug.Assert(false); }
+			m_ctsKdf = null;
+#else
 			try { m_thKdf.Abort(); }
 			catch(Exception) { Debug.Assert(false); }
+#endif
 			m_thKdf = null;
 
 			return true;
@@ -672,7 +697,11 @@ namespace KeePass.Forms
 
 			try
 			{
+#if NET
+				m_thKdf = CreateKdfThread(this.Kdf1SecTh);
+#else
 				m_thKdf = new Thread(new ParameterizedThreadStart(this.Kdf1SecTh));
+#endif
 				EnableControlsEx(); // Disable controls (m_thKdf is not null)
 
 				m_thKdf.Start(kdf);
@@ -702,12 +731,22 @@ namespace KeePass.Forms
 				catch(Exception) { Debug.Assert(false); }
 				return;
 			}
+#if NET
+			catch(OperationCanceledException) { return; }
+#endif
 			catch(Exception ex)
 			{
 				Debug.Assert(false);
 				strMsg = StrUtil.FormatException(ex, null);
 			}
+#if NET
+			// A cancelled thread may finish after a new one has started
+			finally { if(m_thKdf == Thread.CurrentThread) m_thKdf = null; }
+
+			if(KdfCancellation.Current.IsCancellationRequested) return;
+#else
 			finally { m_thKdf = null; } // Before continuation, to enable controls
+#endif
 
 			try { m_btnOK.Invoke(new KdfpDelegate(this.Kdf1SecPost), p, strMsg); }
 			catch(Exception) { Debug.Assert(false); }
@@ -741,7 +780,11 @@ namespace KeePass.Forms
 			{
 				SetKdfParameters(p); // Show auto-adjusted parameters
 
+#if NET
+				m_thKdf = CreateKdfThread(this.KdfTestTh);
+#else
 				m_thKdf = new Thread(new ParameterizedThreadStart(this.KdfTestTh));
+#endif
 				EnableControlsEx(); // Disable controls (m_thKdf is not null)
 
 				m_thKdf.Start(p);
@@ -782,12 +825,22 @@ namespace KeePass.Forms
 				catch(Exception) { Debug.Assert(false); }
 				return;
 			}
+#if NET
+			catch(OperationCanceledException) { return; }
+#endif
 			catch(Exception ex)
 			{
 				Debug.Assert(false);
 				strMsg = StrUtil.FormatException(ex, null);
 			}
+#if NET
+			// A cancelled thread may finish after a new one has started
+			finally { if(m_thKdf == Thread.CurrentThread) m_thKdf = null; }
+
+			if(KdfCancellation.Current.IsCancellationRequested) return;
+#else
 			finally { m_thKdf = null; } // Before continuation, to enable controls
+#endif
 
 			try { m_btnOK.Invoke(new KdfsDelegate(this.KdfTestPost), strMsg); }
 			catch(Exception) { Debug.Assert(false); }

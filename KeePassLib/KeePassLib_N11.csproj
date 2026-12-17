@@ -19,6 +19,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Security\ProtectedMemory.NetCore.cs" />
+    <Compile Include="Cryptography\KeyDerivation\KdfCancellation.cs" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Collections\AutoTypeConfig.cs" />

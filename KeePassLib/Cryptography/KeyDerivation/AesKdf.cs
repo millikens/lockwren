@@ -163,16 +163,32 @@ namespace KeePassLib.Cryptography.KeyDerivation
 				pbDataR = MemUtil.Mid(pbData32, 16, 16);
 
 				Exception exL = null, exR = null;
+#if NET
+				// Pass the caller's cancellation token to the worker threads
+				CancellationToken ct = KdfCancellation.Current;
 
+				Thread thL = new Thread(new ThreadStart(() => {
+					KdfCancellation.Current = ct; exL =
+					TransformKeyManagedHalf(pbDataL, pbSeed32, uRounds); }));
+				Thread thR = new Thread(new ThreadStart(() => {
+					KdfCancellation.Current = ct; exR =
+					TransformKeyManagedHalf(pbDataR, pbSeed32, uRounds); }));
+				thL.IsBackground = true;
+				thR.IsBackground = true;
+#else
 				Thread thL = new Thread(new ThreadStart(() => { exL =
 					TransformKeyManagedHalf(pbDataL, pbSeed32, uRounds); }));
 				Thread thR = new Thread(new ThreadStart(() => { exR =
 					TransformKeyManagedHalf(pbDataR, pbSeed32, uRounds); }));
+#endif
 				thL.Start();
 				thR.Start();
 				thL.Join();
 				thR.Join();
 
+#if NET
+				ct.ThrowIfCancellationRequested();
+#endif
 				if(exL != null) throw new Exception(null, exL);
 				if(exR != null) throw new Exception(null, exR);
 
@@ -195,6 +211,9 @@ namespace KeePassLib.Cryptography.KeyDerivation
 			{
 				byte[] pbZero = new byte[AkcBufferBlocks * 16];
 				pbBuf = new byte[AkcBufferBlocks * 16];
+#if NET
+				CancellationToken ct = KdfCancellation.Current;
+#endif
 
 				using(SymmetricAlgorithm a = CryptoUtil.CreateAes(256, CipherMode.CBC,
 					PaddingMode.None))
@@ -207,6 +226,11 @@ namespace KeePassLib.Cryptography.KeyDerivation
 							int cBytes = (int)cBlocks << 4;
 
 							t.TransformBlock(pbZero, 0, cBytes, pbBuf, 0);
+#if NET
+							// The caller throws OperationCanceledException
+							// after joining both halves
+							if(ct.IsCancellationRequested) return null;
+#endif
 
 							uRounds -= cBlocks;
 							if(uRounds == 0)

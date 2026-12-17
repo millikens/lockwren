@@ -21,6 +21,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\KeePassLib\Security\ProtectedMemory.NetCore.cs" Link="KeePassLib\Security\ProtectedMemory.NetCore.cs" />
+    <Compile Include="..\KeePassLib\Cryptography\KeyDerivation\KdfCancellation.cs" Link="KeePassLib\Cryptography\KeyDerivation\KdfCancellation.cs" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\KeePassLib\Collections\AutoTypeConfig.cs">

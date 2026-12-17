@@ -456,11 +456,18 @@ namespace KeePassLib.Cryptography.KeyDerivation
 		{
 			int np = (int)ctx.Lanes;
 			Argon2ThreadInfo[] v = new Argon2ThreadInfo[np];
+#if NET
+			CancellationToken ct = KdfCancellation.Current;
+#endif
 
 			for(ulong r = 0; r < ctx.TCost; ++r)
 			{
 				for(ulong s = 0; s < NbSyncPoints; ++s)
 				{
+#if NET
+					// Checked at sync points, where no segment worker is running
+					ct.ThrowIfCancellationRequested();
+#endif
 					for(int l = 0; l < np; ++l)
 					{
 						Argon2ThreadInfo ti = new Argon2ThreadInfo();

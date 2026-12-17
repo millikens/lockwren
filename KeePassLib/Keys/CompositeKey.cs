@@ -281,10 +281,18 @@ namespace KeePassLib.Keys
 			if(sl == null) return GenerateKey32(p);
 
 			CkGkTaskInfo ti = new CkGkTaskInfo();
+#if NET
+			// Thread.Abort is not supported on modern .NET; the KDF engines
+			// poll this token instead
+			CancellationTokenSource cts = new CancellationTokenSource();
+#endif
 
 			ThreadStart f = delegate()
 			{
 				if(ti == null) { Debug.Assert(false); return; }
+#if NET
+				KdfCancellation.Current = cts.Token;
+#endif
 
 				try { ti.Key = GenerateKey32(p); }
 				catch(ThreadAbortException exAbort)
@@ -292,6 +300,9 @@ namespace KeePassLib.Keys
 					ti.Exception = exAbort;
 					Thread.ResetAbort();
 				}
+#if NET
+				catch(OperationCanceledException exCancel) { ti.Exception = exCancel; }
+#endif
 				catch(Exception ex)
 				{
 					Debug.Assert(false);
@@ -300,6 +311,9 @@ namespace KeePassLib.Keys
 			};
 
 			Thread th = new Thread(f);
+#if NET
+			th.IsBackground = true; // Never keep the process alive
+#endif
 			th.Start();
 
 			Debug.Assert(PwDefs.UIUpdateDelay >= 2);
@@ -307,8 +321,12 @@ namespace KeePassLib.Keys
 			{
 				if(!sl.ContinueWork())
 				{
+#if NET
+					cts.Cancel();
+#else
 					try { th.Abort(); }
 					catch(Exception) { Debug.Assert(false); }
+#endif
 
 					throw new OperationCanceledException();
 				}
