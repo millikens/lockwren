@@ -280,6 +280,77 @@ public sealed class DatabaseViewModel : ObservableObject
 		Reload();
 	}
 
+	/// <summary>True if the group can go inside pgNewParent: not the top-level
+	/// group or the recycle bin, and not into itself or its own subgroups.</summary>
+	public bool CanMoveGroup(PwGroup pg, PwGroup pgNewParent)
+	{
+		if(pg == Database.RootGroup || pg.ParentGroup == null || pg == RecycleBin) return false;
+		return pgNewParent != pg && !pgNewParent.IsContainedIn(pg);
+	}
+
+	/// <summary>Moves a group to pgNewParent at position iIndex among its
+	/// subgroups (-1 = at the end). Returns false if the move isn't allowed.</summary>
+	public bool MoveGroup(PwGroup pg, PwGroup pgNewParent, int iIndex = -1)
+	{
+		if(!CanMoveGroup(pg, pgNewParent)) return false;
+		PwGroup pgOld = pg.ParentGroup;
+		int iOld = pgOld.Groups.IndexOf(pg);
+
+		pgOld.Groups.Remove(pg);
+		if(pgOld == pgNewParent && iIndex > iOld) --iIndex;
+
+		try { pgNewParent.AddGroup(pg, true, true); } // Takes ownership, checks depth
+		catch(Exception)
+		{
+			pgOld.Groups.Insert((uint)Math.Max(0, iOld), pg); // Too deep: put it back
+			return false;
+		}
+		pgNewParent.Groups.Remove(pg);
+		int n = (int)pgNewParent.Groups.UCount;
+		pgNewParent.Groups.Insert((uint)(iIndex < 0 || iIndex > n ? n : iIndex), pg);
+
+		if(pgOld != pgNewParent) pg.PreviousParentGroup = pgOld.Uuid;
+		pgNewParent.IsExpanded = true;
+		IsModified = true;
+		Reload();
+		SelectGroup(pg);
+		return true;
+	}
+
+	/// <summary>Moves a group one place up or down among its visible
+	/// siblings (the recycle bin is skipped, as it isn't shown there).</summary>
+	public bool MoveGroupBy(PwGroup pg, int iDelta)
+	{
+		PwGroup? pgParent = pg.ParentGroup;
+		if(pgParent == null) return false;
+		int iSibling = FindVisibleSibling(pg, iDelta);
+		if(iSibling < 0) return false;
+		return MoveGroup(pg, pgParent, iDelta < 0 ? iSibling : iSibling + 1);
+	}
+
+	public bool CanMoveGroupBy(PwGroup pg, int iDelta) =>
+		CanMoveGroup(pg, pg.ParentGroup ?? pg) && FindVisibleSibling(pg, iDelta) >= 0;
+
+	private int FindVisibleSibling(PwGroup pg, int iDelta)
+	{
+		PwGroup? pgParent = pg.ParentGroup;
+		if(pgParent == null) return -1;
+		PwGroup? pgBin = RecycleBin;
+		int n = (int)pgParent.Groups.UCount;
+		for(int i = pgParent.Groups.IndexOf(pg) + iDelta; i >= 0 && i < n; i += iDelta)
+			if(pgParent.Groups.GetAt((uint)i) != pgBin) return i;
+		return -1;
+	}
+
+	/// <summary>Sorts the group's direct subgroups by name.</summary>
+	public void SortSubgroups(PwGroup pg)
+	{
+		if(pg.Groups.UCount < 2) return;
+		pg.SortSubGroups(false);
+		IsModified = true;
+		Reload();
+	}
+
 	/// <summary>Moves an entry to another group (drag and drop).</summary>
 	public void MoveEntry(EntryItem item, PwGroup pgTarget)
 	{

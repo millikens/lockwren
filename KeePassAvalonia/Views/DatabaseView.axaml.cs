@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using KeePassAvalonia.Services;
 using KeePassAvalonia.ViewModels;
@@ -33,6 +34,12 @@ public partial class DatabaseView : UserControl
 		EntryList.AddHandler(PointerMovedEvent, OnEntryPointerMoved, RoutingStrategies.Tunnel, true);
 		EntryList.AddHandler(PointerReleasedEvent, OnEntryPointerReleased, RoutingStrategies.Tunnel, true);
 		EntryList.AddHandler(PointerCaptureLostEvent, (_, _) => EndDrag(), RoutingStrategies.Direct, true);
+
+		// Drag groups to reorder them or put them inside other groups
+		NavList.AddHandler(PointerPressedEvent, OnNavPointerPressed, RoutingStrategies.Tunnel, true);
+		NavList.AddHandler(PointerMovedEvent, OnNavPointerMoved, RoutingStrategies.Tunnel, true);
+		NavList.AddHandler(PointerReleasedEvent, OnNavPointerReleased, RoutingStrategies.Tunnel, true);
+		NavList.AddHandler(PointerCaptureLostEvent, (_, _) => EndDrag(), RoutingStrategies.Direct, true);
 
 		AttachedToVisualTree += (_, _) =>
 		{
@@ -127,9 +134,169 @@ public partial class DatabaseView : UserControl
 		if(!m_bDragging) return;
 		m_bDragging = false;
 		m_dragItem = null;
+		m_dragGroup = null;
 		m_pointer = null;
 		DragGhost.IsVisible = false;
+		DropLine.IsVisible = false;
+		m_groupDrop = GroupDrop.None;
+		m_groupTarget = null;
 		SetDropTarget(null);
+	}
+
+	private void ShowGhost(string strText, string strInitial, IBrush brAvatar)
+	{
+		DragGhostText.Text = strText;
+		DragGhostInitial.Text = strInitial;
+		DragGhostAvatar.Background = brAvatar;
+		DragGhost.IsVisible = true;
+	}
+
+	private void MoveGhost(PointerEventArgs e)
+	{
+		Point ptLayer = e.GetPosition(DragLayer);
+		Canvas.SetLeft(DragGhost, ptLayer.X + 14);
+		Canvas.SetTop(DragGhost, ptLayer.Y + 10);
+	}
+
+	// ---- Dragging groups -----------------------------------------------
+
+	private enum GroupDrop { None, Inside, Before, After, RecycleBin }
+
+	private static readonly IBrush GroupGhostBrush = new SolidColorBrush(Color.Parse("#5B6B80"));
+	private NavItem? m_dragGroup;
+	private GroupDrop m_groupDrop;
+	private NavItem? m_groupTarget;
+
+	private void OnNavPointerPressed(object? sender, PointerPressedEventArgs e)
+	{
+		m_dragGroup = null;
+		if(m_vm == null || !e.GetCurrentPoint(NavList).Properties.IsLeftButtonPressed) return;
+
+		NavItem? nav = (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(true)?.DataContext as NavItem;
+		if(nav?.Kind != NavKind.Group || nav.Group == null || nav.Group == m_vm.Database.RootGroup) return;
+		m_dragGroup = nav;
+		m_ptDragStart = e.GetPosition(this);
+	}
+
+	private void OnNavPointerMoved(object? sender, PointerEventArgs e)
+	{
+		if(m_dragGroup == null) return;
+
+		if(!m_bDragging)
+		{
+			if(!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) { m_dragGroup = null; return; }
+			Point pt = e.GetPosition(this);
+			if(Math.Abs(pt.X - m_ptDragStart.X) < DragThreshold && Math.Abs(pt.Y - m_ptDragStart.Y) < DragThreshold) return;
+
+			m_bDragging = true;
+			m_pointer = e.Pointer;
+			e.Pointer.Capture(NavList);
+			string strName = m_dragGroup.Label;
+			ShowGhost(strName, strName.Length > 0 ? strName.Substring(0, 1).ToUpperInvariant() : "?", GroupGhostBrush);
+		}
+
+		MoveGhost(e);
+		UpdateGroupDrop(e.GetPosition(NavList));
+		e.Handled = true;
+	}
+
+	private void OnNavPointerReleased(object? sender, PointerReleasedEventArgs e)
+	{
+		if(!m_bDragging || m_dragGroup == null) { m_dragGroup = null; return; }
+
+		NavItem dragged = m_dragGroup;
+		NavItem? nav = m_groupTarget;
+		GroupDrop mode = m_groupDrop;
+		e.Pointer.Capture(null); // Ends the drag
+		EndDrag();
+		e.Handled = true;
+
+		if(nav != null && mode != GroupDrop.None) DropGroup(dragged, nav, mode);
+	}
+
+	/// <summary>Works out where the group would land: the top or bottom edge
+	/// of a row puts it before or after that group, the middle puts it inside.</summary>
+	private void UpdateGroupDrop(Point ptInNav)
+	{
+		NavItem? navTarget = null;
+		GroupDrop mode = GroupDrop.None;
+		ListBoxItem? lbi = null;
+
+		if(m_vm != null && m_dragGroup?.Group is PwGroup pg && ptInNav.X >= 0 && ptInNav.Y >= 0 &&
+			ptInNav.X <= NavList.Bounds.Width && ptInNav.Y <= NavList.Bounds.Height)
+		{
+			lbi = (NavList.InputHitTest(ptInNav) as Visual)?.FindAncestorOfType<ListBoxItem>(true);
+			NavItem? nav = lbi?.DataContext as NavItem;
+
+			if(nav?.Kind == NavKind.RecycleBin) { navTarget = nav; mode = GroupDrop.RecycleBin; }
+			else if(nav?.Kind == NavKind.Group && nav.Group is PwGroup pgT && pgT != pg && lbi != null)
+			{
+				PwGroup? pgTParent = pgT.ParentGroup;
+				Point? ptRow = NavList.TranslatePoint(ptInNav, lbi);
+				double f = (ptRow?.Y ?? 0) / Math.Max(1, lbi.Bounds.Height);
+				bool bHasChildren = pgT.Groups.Any(g => g != m_vm.RecycleBin);
+
+				if(pgTParent != null && f < 0.3) mode = GroupDrop.Before;
+				else if(pgTParent != null && f > 0.7 && !bHasChildren) mode = GroupDrop.After;
+				else mode = GroupDrop.Inside;
+
+				if(mode == GroupDrop.Inside)
+				{
+					// Dropping into its current group would only move it to the end
+					if(!m_vm.CanMoveGroup(pg, pgT) || pgT == pg.ParentGroup) mode = GroupDrop.None;
+				}
+				else if(pgTParent == null || !m_vm.CanMoveGroup(pg, pgTParent) || IsSamePlace(pg, pgT, mode))
+					mode = GroupDrop.None;
+
+				if(mode != GroupDrop.None) navTarget = nav;
+			}
+		}
+
+		m_groupDrop = mode;
+		SetDropTarget(mode is GroupDrop.Inside or GroupDrop.RecycleBin ? navTarget : null);
+
+		bool bLine = mode is GroupDrop.Before or GroupDrop.After && lbi != null && navTarget != null;
+		DropLine.IsVisible = bLine;
+		if(bLine && lbi!.TranslatePoint(new Point(0, 0), DragLayer) is Point ptTop)
+		{
+			double dIndent = 12 + navTarget!.Indent.Left;
+			Canvas.SetLeft(DropLine, ptTop.X + dIndent);
+			Canvas.SetTop(DropLine, ptTop.Y + (mode == GroupDrop.Before ? -1 : lbi.Bounds.Height - 1));
+			DropLine.Width = Math.Max(20, lbi.Bounds.Width - dIndent - 4);
+		}
+		m_groupTarget = navTarget;
+	}
+
+	/// <summary>True if putting pg before/after pgT leaves it where it is.</summary>
+	private bool IsSamePlace(PwGroup pg, PwGroup pgT, GroupDrop mode)
+	{
+		if(m_vm == null || pg.ParentGroup != pgT.ParentGroup) return false;
+		PwGroup? pgBin = m_vm.RecycleBin;
+		var lVisible = pg.ParentGroup!.Groups.Where(g => g != pgBin).ToList();
+		int iPg = lVisible.IndexOf(pg), iT = lVisible.IndexOf(pgT);
+		return mode == GroupDrop.Before ? iT == iPg + 1 : iT == iPg - 1;
+	}
+
+	private void DropGroup(NavItem dragged, NavItem nav, GroupDrop mode)
+	{
+		if(m_vm == null || dragged.Group is not PwGroup pg) return;
+		string strName = pg.Name;
+
+		if(mode == GroupDrop.RecycleBin) { _ = DeleteGroupAsync(pg); return; }
+		if(nav.Group is not PwGroup pgT) return;
+
+		bool bMoved;
+		if(mode == GroupDrop.Inside) bMoved = m_vm.MoveGroup(pg, pgT);
+		else
+		{
+			PwGroup pgParent = pgT.ParentGroup;
+			int iT = pgParent.Groups.IndexOf(pgT);
+			bMoved = m_vm.MoveGroup(pg, pgParent, mode == GroupDrop.Before ? iT : iT + 1);
+		}
+
+		if(!bMoved) ShowStatus($"“{strName}” can't go there.");
+		else if(mode == GroupDrop.Inside) ShowStatus($"Moved group “{strName}” into {nav.Label}.");
+		else ShowStatus($"Moved group “{strName}”.");
 	}
 
 	private void DropEntry(EntryItem item, NavItem nav)
@@ -188,6 +355,7 @@ public partial class DatabaseView : UserControl
 		if(e.Key == Key.Escape && m_bDragging)
 		{
 			m_navDrop = null;
+			m_groupTarget = null;
 			m_pointer?.Capture(null); // Ends the drag without dropping
 			e.Handled = true;
 		}
@@ -384,6 +552,15 @@ public partial class DatabaseView : UserControl
 			m_vm.SelectedNav = nav;
 			Add("New group inside…", () => NewGroupAsync(pg));
 			Add("Rename…", () => RenameGroupAsync(pg));
+			menu.Items.Add(new Separator());
+			Add("Move up", () => { m_vm.MoveGroupBy(pg, -1); return Task.CompletedTask; }, m_vm.CanMoveGroupBy(pg, -1));
+			Add("Move down", () => { m_vm.MoveGroupBy(pg, 1); return Task.CompletedTask; }, m_vm.CanMoveGroupBy(pg, 1));
+			Add("Sort subgroups A–Z", () =>
+			{
+				m_vm.SortSubgroups(pg);
+				ShowStatus($"Sorted the groups in {nav.Label}.");
+				return Task.CompletedTask;
+			}, pg.Groups.Count(g => g != m_vm.RecycleBin) > 1);
 			menu.Items.Add(new Separator());
 			Add("Delete group…", () => DeleteGroupAsync(pg), pg != pgRoot);
 		}

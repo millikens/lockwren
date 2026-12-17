@@ -219,8 +219,10 @@
       </Grid>
     </Grid>
 
-    <!-- Drag preview while moving an entry onto a group -->
+    <!-- Drag preview while moving an entry or group -->
     <Canvas x:Name="DragLayer" Grid.RowSpan="3" IsHitTestVisible="False">
+      <!-- Where a dragged group will land between two others -->
+      <Border x:Name="DropLine" IsVisible="False" Height="2" CornerRadius="1" Background="{DynamicResource KpLink}" />
       <Border x:Name="DragGhost" IsVisible="False" Background="{DynamicResource KpPaneBg}"
               BorderBrush="{DynamicResource KpBorder}" BorderThickness="1" CornerRadius="6" Padding="10,6"
               BoxShadow="0 4 14 0 #40000000">
