@@ -13,6 +13,9 @@ namespace KeePassAvalonia.Views;
 
 public partial class UnlockView : UserControl
 {
+	/// <summary>The app version, as set in the project file (e.g. 26.1.0).</summary>
+	private static string AppVersion => typeof(UnlockView).Assembly.GetName().Version?.ToString(3) ?? string.Empty;
+
 	private static readonly FilePickerFileType g_kdbx = new FilePickerFileType("KeePass database")
 	{
 		Patterns = new[] { "*.kdbx" }
@@ -61,7 +64,7 @@ public partial class UnlockView : UserControl
 		if(File.Exists(s.LastKeyFilePath)) m_strKeyFile = s.LastKeyFilePath;
 		if(s.RecentDatabases.Count == 0 && File.Exists(s.LastDatabasePath)) s.RecentDatabases.Add(s.LastDatabasePath!);
 
-		BrandIcon.Data = Icons.Lock;
+		VersionText.Text = $"Version {AppVersion} · Based on KeePass {PwDefs.VersionString}\nFree and open source (GPL)";
 		Check1.Data = Icons.Check;
 		Check2.Data = Icons.Check;
 		Check3.Data = Icons.Check;
@@ -92,7 +95,7 @@ public partial class UnlockView : UserControl
 		DatabaseLabel.Text = m_bCreate ? "Save as" : "Database";
 		ConfirmPanel.IsVisible = m_bCreate;
 		PrimaryButton.Content = m_bCreate ? "Create database" : "Unlock";
-		SwitchModePrompt.Text = m_bCreate ? "Already have a database?" : "New to KeePass?";
+		SwitchModePrompt.Text = m_bCreate ? "Already have a database?" : "New to Lockwren?";
 		SwitchModeButton.Content = m_bCreate ? "Open it instead" : "Create a database";
 
 		FileNameText.Text = m_strPath != null ? Path.GetFileName(m_strPath)

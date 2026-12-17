@@ -1,7 +1,7 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="KeePassAvalonia.App"
-             Name="KeePass"
+             Name="Lockwren"
              RequestedThemeVariant="Default">
   <!-- Default = follow the OS light/dark setting -->
   <Application.Resources>

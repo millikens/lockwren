@@ -78,7 +78,7 @@ public partial class MainWindow : Window
 		m_strInitialPath = null;
 		v.Unlocked += OpenDatabase;
 		Host.Content = v;
-		Title = "KeePass";
+		Title = "Lockwren";
 	}
 
 	/// <summary>Shows an already unlocked database.</summary>
@@ -119,7 +119,7 @@ public partial class MainWindow : Window
 
 		string? strChoice = await Dialogs.AskAsync(this, "Strengthen this database?",
 			"Its settings make it easier than it should be to guess the master password if someone gets hold of the file. " +
-			"KeePass can switch it to the current recommended settings. Your master password stays the same; " +
+			"Lockwren can switch it to the current recommended settings. Your master password stays the same; " +
 			"other apps that open this file need to support KDBX 4 (KeePass 2.35 or later).",
 			"Strengthen", "Not now", "Don't ask again");
 		if(strChoice == "Strengthen" && m_vm == vm)
@@ -199,7 +199,7 @@ public partial class MainWindow : Window
 		};
 		m_cover = cover;
 		Host.Content = cover;
-		Title = "KeePass";
+		Title = "Lockwren";
 
 		await SecureClipboard.Instance.ClearNowAsync();
 		await FinishCoverAsync();

@@ -13,14 +13,16 @@
     <RootNamespace>KeePassAvalonia</RootNamespace>
     <AssemblyName>KeePassAvalonia</AssemblyName>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
-    <Version>2.62.0</Version>
-    <Product>KeePass (Avalonia)</Product>
+    <Version>26.1.0</Version>
+    <Product>Lockwren</Product>
+    <ApplicationIcon>Assets\lockwren.ico</ApplicationIcon>
     <NuGetAudit>false</NuGetAudit>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks> <!-- SystemLibraries.cs -->
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="KeePassAvalonia.Tests" />
     <ProjectReference Include="..\KeePassLib\KeePassLib_Core.csproj" />
+    <AvaloniaResource Include="Assets\**" />
   </ItemGroup>
   <Import Project="..\ThirdParty\Avalonia.App.targets" />
 </Project>

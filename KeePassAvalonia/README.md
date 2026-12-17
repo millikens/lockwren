@@ -1,13 +1,18 @@
-# KeePass (Avalonia)
+# Lockwren
 
-A cross-platform KeePass front end (Windows, macOS, Linux) built with
+Lockwren is a cross-platform KeePass front end (Windows, macOS, Linux) built with
 [Avalonia](https://avaloniaui.net/) 12 on .NET 11, following the
-modernization comps. It uses the KeePass 2.62 core library (`KeePassLib`, with
+modernization comps. Lockwren 26.1.0 uses the KeePass 2.62 core library (`KeePassLib`, with
 small changes for .NET 11 and safer saving), built without WinForms as
 `KeePassLib/KeePassLib_Core.csproj`, and reads and writes standard `.kdbx` files.
 
 Avalonia is built from source in `ThirdParty/`; there are no NuGet packages.
 See `ThirdParty/README.md` for licences, changes and known vulnerabilities.
+
+The app icon is `Assets/lockwren.ico`, copied from `branding/lockwren/`, where
+`make-icons.ps1` draws it and the macOS `.icns` and PNG sizes. The project,
+assembly and settings folder keep the `KeePassAvalonia` name, so existing
+settings still load.
 
 ## Build and run
 

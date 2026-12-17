@@ -60,12 +60,30 @@
     <Border Background="{DynamicResource KpBrandBg}">
       <Grid Margin="48,56">
         <StackPanel VerticalAlignment="Top" Spacing="20">
-          <Border Width="56" Height="56" CornerRadius="14" Background="#26FFFFFF" HorizontalAlignment="Left">
-            <Path x:Name="BrandIcon" Width="28" Height="28" Stretch="Uniform" Stroke="White"
-                  StrokeThickness="1.8" StrokeLineCap="Round" StrokeJoin="Round" />
-          </Border>
+          <!-- Lockwren mark: the wren from the app icon, with the eye and keyhole cut through -->
+          <Path Width="72" Height="66" Stretch="Uniform" Fill="White" HorizontalAlignment="Left"
+                AutomationProperties.Name="Lockwren logo">
+            <Path.Data>
+              <CombinedGeometry GeometryCombineMode="Exclude">
+                <CombinedGeometry.Geometry1>
+                  <StreamGeometry>M90 40 C84 36 80 28 70 28 C60 28 55 36 53 42 C48 46 40 46 34 42 C30 34 26 22 22 14 C20 12 16 13 16 17 C17 30 20 44 24 54 C28 72 44 80 58 76 C72 72 80 60 80 50 C82 46 86 44 90 40 Z</StreamGeometry>
+                </CombinedGeometry.Geometry1>
+                <CombinedGeometry.Geometry2>
+                  <GeometryGroup FillRule="NonZero">
+                    <EllipseGeometry Center="74.5,37.5" RadiusX="2.5" RadiusY="2.5" />
+                    <EllipseGeometry Center="50.5,55.5" RadiusX="6.5" RadiusY="6.5" />
+                    <StreamGeometry>M47.5 59 L53.5 59 L56 72 L45 72 Z</StreamGeometry>
+                  </GeometryGroup>
+                </CombinedGeometry.Geometry2>
+              </CombinedGeometry>
+            </Path.Data>
+          </Path>
           <StackPanel Spacing="8">
-            <TextBlock Text="KeePass" FontSize="32" FontWeight="SemiBold" Foreground="White" />
+            <!-- Two-tone wordmark: "wren" in a lighter blue -->
+            <TextBlock FontSize="32" FontWeight="SemiBold" Foreground="White"
+                       AutomationProperties.Name="Lockwren">
+              <Run Text="Lock" /><Run Text="wren" Foreground="#A9D1F7" />
+            </TextBlock>
             <TextBlock Text="Your passwords, encrypted and kept only where you choose."
                        FontSize="15" Foreground="#E6FFFFFF" TextWrapping="Wrap" MaxWidth="280"
                        HorizontalAlignment="Left" LineHeight="22" />
@@ -85,7 +103,8 @@
             <Path x:Name="Check3" Classes="brandCheck" />
             <TextBlock Classes="brandPoint" Text="Works offline, no account needed" />
           </StackPanel>
-          <TextBlock Text="Version 2.62 · Free and open source (GPL)" FontSize="12"
+          <!-- Filled in from the app and KeePassLib versions -->
+          <TextBlock x:Name="VersionText" FontSize="12" LineHeight="18"
                      Foreground="#99FFFFFF" Margin="0,16,0,0" />
         </StackPanel>
       </Grid>

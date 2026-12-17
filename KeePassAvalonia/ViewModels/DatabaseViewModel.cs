@@ -26,7 +26,7 @@ public sealed class DatabaseViewModel : ObservableObject
 
 	public string DatabaseName => string.IsNullOrEmpty(Database.Name) ? Path.GetFileNameWithoutExtension(FilePath) : Database.Name;
 	public string FileName => Path.GetFileName(FilePath);
-	public string WindowTitle => (m_bModified ? "*" : string.Empty) + FileName + " – KeePass";
+	public string WindowTitle => (m_bModified ? "*" : string.Empty) + FileName + " – Lockwren";
 
 	public DatabaseViewModel(PwDatabase pd, string strPath)
 	{
