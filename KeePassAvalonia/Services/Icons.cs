@@ -2,15 +2,27 @@ using Avalonia.Media;
 
 namespace KeePassAvalonia.Services;
 
-/// <summary>Simple line icons drawn on a 20x20 grid (stroked, not filled).</summary>
+/// <summary>Simple line icons (stroked, not filled). Paths are scaled to fit their
+/// box, so each icon can use its own grid: the older ones use 20x20, the ones
+/// taken from the design comp use 24x24.</summary>
 public static class Icons
 {
-	public static readonly Geometry All = Geometry.Parse("M4,5 H16 M4,10 H16 M4,15 H16");
-	public static readonly Geometry Folder = Geometry.Parse("M2.5,5.5 H7.5 L9.5,7.5 H17.5 V15.5 H2.5 Z");
+	// Sidebar (from the comp)
+	public static readonly Geometry All = Geometry.Parse("M5,4 H19 A2,2 0 0 1 21,6 V18 A2,2 0 0 1 19,20 H5 A2,2 0 0 1 3,18 V6 A2,2 0 0 1 5,4 Z M3,9 H21");
+	public static readonly Geometry Folder = Geometry.Parse("M3,7 A2,2 0 0 1 5,5 H9 L11,7 H19 A2,2 0 0 1 21,9 V17 A2,2 0 0 1 19,19 H5 A2,2 0 0 1 3,17 Z");
 	public static readonly Geometry Clock = Geometry.Parse("M10,2.5 A7.5,7.5 0 1 1 9.99,2.5 Z M10,6 V10 L13,12");
-	public static readonly Geometry Warning = Geometry.Parse("M10,2.5 L18,17 H2 Z M10,8 V12 M10,14.5 V14.6");
-	public static readonly Geometry Reused = Geometry.Parse("M3,9 A7,7 0 0 1 16,7 M16,3 V7 H12 M17,11 A7,7 0 0 1 4,13 M4,17 V13 H8");
-	public static readonly Geometry Trash = Geometry.Parse("M3,5 H17 M8,5 V3 H12 V5 M5,5 L6,17.5 H14 L15,5");
+	public static readonly Geometry Warning = Geometry.Parse("M12,3 L4,6 V12 C4,17 7.5,20 12,21 C16.5,20 20,17 20,12 V6 Z M12,8 V12 M12,16 V16.01");
+	public static readonly Geometry Copy = Geometry.Parse("M10,8 H18 A2,2 0 0 1 20,10 V18 A2,2 0 0 1 18,20 H10 A2,2 0 0 1 8,18 V10 A2,2 0 0 1 10,8 Z M16,8 V6 A2,2 0 0 0 14,4 H6 A2,2 0 0 0 4,6 V14 A2,2 0 0 0 6,16 H8");
+	public static readonly Geometry Reused = Copy;
+	public static readonly Geometry Trash = Geometry.Parse("M4,7 H20 M10,11 V17 M14,11 V17 M6,7 L7,20 H17 L18,7 M9,7 V4 H15 V7");
+
+	// Commands (from the comp)
+	public static readonly Geometry User = Geometry.Parse("M12,4 A4,4 0 1 1 11.99,4 Z M4,21 A8,8 0 0 1 20,21");
+	public static readonly Geometry Password = Geometry.Parse("M8,11 A4,4 0 1 1 7.99,11 Z M11,12 L20,3 M17,6 L20,9 M14,9 L16,11");
+	public static readonly Geometry External = Geometry.Parse("M14,4 H20 V10 M20,4 L11,13 M18,14 V19 A1,1 0 0 1 17,20 H5 A1,1 0 0 1 4,19 V7 A1,1 0 0 1 5,6 H10");
+	public static readonly Geometry Save = Geometry.Parse("M5,4 H16 L20,8 V19 A1,1 0 0 1 19,20 H5 A1,1 0 0 1 4,19 V5 A1,1 0 0 1 5,4 Z M8,4 V9 H15 V4 M7,20 V14 H17 V20");
+	public static readonly Geometry Edit = Geometry.Parse("M14.5,5.5 L18.5,9.5 M4,20 L4.8,16 L16,4.8 A1.4,1.4 0 0 1 18,4.8 L19.2,6 A1.4,1.4 0 0 1 19.2,8 L8,19.2 Z");
+
 	public static readonly Geometry Search = Geometry.Parse("M8.5,3 A5.5,5.5 0 1 1 8.49,3 Z M12.5,12.5 L17,17");
 	public static readonly Geometry Plus = Geometry.Parse("M10,4 V16 M4,10 H16");
 	public static readonly Geometry Lock = Geometry.Parse("M6,9 V6.5 A4,4 0 0 1 14,6.5 V9 M4,9 H16 V17.5 H4 Z M10,12 V14.5");

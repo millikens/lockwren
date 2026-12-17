@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:KeePassAvalonia.ViewModels"
+             xmlns:svc="using:KeePassAvalonia.Services"
              x:Class="KeePassAvalonia.Views.DatabaseView"
              x:DataType="vm:DatabaseViewModel">
   <UserControl.Styles>
@@ -45,13 +46,43 @@
             BorderThickness="0,0,0,1" Padding="12,8">
       <Grid ColumnDefinitions="Auto,*,Auto">
         <StackPanel Orientation="Horizontal" Spacing="2">
-          <Button Classes="accent" Content="New entry" Click="OnNewEntry" ToolTip.Tip="Ctrl+N" Margin="0,0,8,0" />
-          <Button Classes="command" Content="Copy username" Click="OnCopyUserName" IsEnabled="{Binding HasSelection}" ToolTip.Tip="Ctrl+B" />
-          <Button Classes="command" Content="Copy password" Click="OnCopyPassword" IsEnabled="{Binding HasSelection}" ToolTip.Tip="Ctrl+C" />
-          <Button Classes="command" Content="Open website" Click="OnOpenUrl" IsEnabled="{Binding HasSelection}" ToolTip.Tip="Ctrl+U" />
+          <Button Classes="accent" Click="OnNewEntry" ToolTip.Tip="Ctrl+N" Margin="0,0,8,0">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Path Classes="icon" Width="13" Height="13" Data="{x:Static svc:Icons.Plus}" />
+              <TextBlock Text="New entry" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Classes="command" Click="OnCopyUserName" IsEnabled="{Binding HasSelection}" ToolTip.Tip="Ctrl+B">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Path Classes="icon" Data="{x:Static svc:Icons.User}" />
+              <TextBlock Text="Copy username" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Classes="command" Click="OnCopyPassword" IsEnabled="{Binding HasSelection}" ToolTip.Tip="Ctrl+C">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Path Classes="icon" Data="{x:Static svc:Icons.Password}" />
+              <TextBlock Text="Copy password" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Classes="command" Click="OnOpenUrl" IsEnabled="{Binding HasSelection}" ToolTip.Tip="Ctrl+U">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Path Classes="icon" Data="{x:Static svc:Icons.External}" />
+              <TextBlock Text="Open website" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
           <Rectangle Width="1" Fill="{DynamicResource KpBorder}" Margin="6,4" />
-          <Button Classes="command" Content="Save" Click="OnSave" IsEnabled="{Binding IsModified}" ToolTip.Tip="Ctrl+S" />
-          <Button Classes="command" Content="Lock" Click="OnLock" ToolTip.Tip="Ctrl+L" />
+          <Button Classes="command" Click="OnSave" IsEnabled="{Binding IsModified}" ToolTip.Tip="Ctrl+S">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Path Classes="icon" Data="{x:Static svc:Icons.Save}" />
+              <TextBlock Text="Save" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Classes="command" Click="OnLock" ToolTip.Tip="Ctrl+L">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Path Classes="icon" Data="{x:Static svc:Icons.Lock}" />
+              <TextBlock Text="Lock" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
         </StackPanel>
         <TextBox x:Name="SearchBox" Grid.Column="2" Width="340" PlaceholderText="Search all entries (Ctrl+F)"
                  Text="{Binding SearchText}">
@@ -156,7 +187,12 @@
                 <TextBlock Text="{Binding SelectedEntry.Title, FallbackValue=''}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" />
                 <TextBlock Text="{Binding SelectedEntry.GroupPath, FallbackValue=''}" Classes="caption" />
               </StackPanel>
-              <Button Grid.Column="2" Content="Edit" Click="OnEdit" VerticalAlignment="Center" ToolTip.Tip="Enter" />
+              <Button Grid.Column="2" Click="OnEdit" VerticalAlignment="Center" ToolTip.Tip="Enter">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Path Classes="icon" Data="{x:Static svc:Icons.Edit}" />
+                  <TextBlock Text="Edit" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
             </Grid>
 
             <Border Classes="field">
@@ -164,7 +200,9 @@
                 <TextBlock Text="Username" Classes="fieldLabel" />
                 <Grid ColumnDefinitions="*,Auto">
                   <SelectableTextBlock Text="{Binding SelectedEntry.UserName, FallbackValue=''}" VerticalAlignment="Center" TextWrapping="Wrap" />
-                  <Button Grid.Column="1" Classes="command" Content="Copy" Click="OnCopyUserName" />
+                  <Button Grid.Column="1" Classes="iconButton" Click="OnCopyUserName" ToolTip.Tip="Copy username" AutomationProperties.Name="Copy username">
+                    <Path Classes="icon" Data="{x:Static svc:Icons.Copy}" />
+                  </Button>
                 </Grid>
               </StackPanel>
             </Border>
@@ -175,8 +213,16 @@
                 <Grid ColumnDefinitions="*,Auto,Auto">
                   <SelectableTextBlock Text="{Binding PasswordDisplay}" FontFamily="{StaticResource KpMono}"
                                        VerticalAlignment="Center" TextWrapping="Wrap" />
-                  <ToggleButton Grid.Column="1" Classes="command" Content="Show" IsChecked="{Binding RevealPassword}" />
-                  <Button Grid.Column="2" Classes="command" Content="Copy" Click="OnCopyPassword" />
+                  <ToggleButton Grid.Column="1" Classes="iconButton" IsChecked="{Binding RevealPassword}"
+                                ToolTip.Tip="Show or hide password" AutomationProperties.Name="Show password">
+                    <Panel>
+                      <Path Classes="icon" Data="{x:Static svc:Icons.Eye}" IsVisible="{Binding !RevealPassword}" />
+                      <Path Classes="icon" Data="{x:Static svc:Icons.EyeOff}" IsVisible="{Binding RevealPassword}" />
+                    </Panel>
+                  </ToggleButton>
+                  <Button Grid.Column="2" Classes="iconButton" Click="OnCopyPassword" ToolTip.Tip="Copy password" AutomationProperties.Name="Copy password">
+                    <Path Classes="icon" Data="{x:Static svc:Icons.Copy}" />
+                  </Button>
                 </Grid>
                 <TextBlock Text="{Binding SelectedEntry.StrengthText, FallbackValue=''}" Classes="caption" Margin="0,2,0,0" />
               </StackPanel>
@@ -187,8 +233,12 @@
                 <TextBlock Text="Website" Classes="fieldLabel" />
                 <Grid ColumnDefinitions="*,Auto,Auto">
                   <SelectableTextBlock Text="{Binding SelectedEntry.Url, FallbackValue=''}" VerticalAlignment="Center" TextWrapping="Wrap" />
-                  <Button Grid.Column="1" Classes="command" Content="Open" Click="OnOpenUrl" />
-                  <Button Grid.Column="2" Classes="command" Content="Copy" Click="OnCopyUrl" />
+                  <Button Grid.Column="1" Classes="iconButton" Click="OnOpenUrl" ToolTip.Tip="Open website" AutomationProperties.Name="Open website">
+                    <Path Classes="icon" Data="{x:Static svc:Icons.External}" />
+                  </Button>
+                  <Button Grid.Column="2" Classes="iconButton" Click="OnCopyUrl" ToolTip.Tip="Copy website" AutomationProperties.Name="Copy website">
+                    <Path Classes="icon" Data="{x:Static svc:Icons.Copy}" />
+                  </Button>
                 </Grid>
               </StackPanel>
             </Border>
@@ -213,7 +263,12 @@
               <Run Text="Modified " /><Run Text="{Binding SelectedEntry.ModifiedText, FallbackValue=''}" />
             </TextBlock>
 
-            <Button Content="Delete entry" Click="OnDelete" Margin="0,20,0,0" ToolTip.Tip="Delete key" />
+            <Button Click="OnDelete" Margin="0,20,0,0" ToolTip.Tip="Delete key">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Path Classes="icon" Data="{x:Static svc:Icons.Trash}" />
+                <TextBlock Text="Delete entry" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
           </StackPanel>
         </ScrollViewer>
       </Grid>

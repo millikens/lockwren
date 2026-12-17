@@ -71,6 +71,9 @@
       <Setter Property="StrokeJoin" Value="Round" />
       <Setter Property="Stroke" Value="{DynamicResource TextControlForeground}" />
     </Style>
+    <Style Selector="Button.accent Path.icon">
+      <Setter Property="Stroke" Value="White" />
+    </Style>
     <Style Selector="TextBox.large">
       <Setter Property="MinHeight" Value="40" />
       <Setter Property="FontSize" Value="14" />
