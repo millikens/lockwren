@@ -221,6 +221,65 @@ public sealed class DatabaseViewModel : ObservableObject
 			?? Entries.FirstOrDefault();
 	}
 
+	// ---- Groups --------------------------------------------------------
+
+	public void SelectGroup(PwGroup pg)
+	{
+		NavItem? nav = Nav.FirstOrDefault(n => n.Kind == NavKind.Group && n.Group == pg);
+		if(nav != null) SelectedNav = nav;
+	}
+
+	public PwGroup AddGroup(PwGroup pgParent, string strName)
+	{
+		var pg = new PwGroup(true, true, strName, PwIcon.Folder);
+		pgParent.AddGroup(pg, true, true);
+		IsModified = true;
+		Reload();
+		SelectGroup(pg);
+		return pg;
+	}
+
+	public void RenameGroup(PwGroup pg, string strName)
+	{
+		if(pg.Name == strName) return;
+		pg.Name = strName;
+		pg.Touch(true, false);
+		IsModified = true;
+		Reload();
+	}
+
+	/// <summary>True if deleting the group removes it for good rather than
+	/// moving it to the recycle bin.</summary>
+	public bool IsGroupDeletePermanent(PwGroup pg)
+	{
+		PwGroup? pgBin = RecycleBin;
+		return !Database.RecycleBinEnabled || (pgBin != null && (pg == pgBin || pg.IsContainedIn(pgBin)));
+	}
+
+	/// <summary>Moves the group (with everything in it) to the recycle bin,
+	/// or deletes it for good. The top-level group can't be deleted.</summary>
+	public void DeleteGroup(PwGroup pg)
+	{
+		PwGroup? pgParent = pg.ParentGroup;
+		if(pgParent == null || pg == Database.RootGroup) return;
+
+		if(IsGroupDeletePermanent(pg))
+		{
+			pgParent.Groups.Remove(pg);
+			pg.DeleteAllObjects(Database);
+			Database.DeletedObjects.Add(new PwDeletedObject(pg.Uuid, DateTime.UtcNow));
+		}
+		else
+		{
+			PwGroup pgBin = EnsureRecycleBin();
+			pgParent.Groups.Remove(pg);
+			pgBin.AddGroup(pg, true, true);
+			pg.Touch(false);
+		}
+		IsModified = true;
+		Reload();
+	}
+
 	/// <summary>Moves an entry to another group (drag and drop).</summary>
 	public void MoveEntry(EntryItem item, PwGroup pgTarget)
 	{

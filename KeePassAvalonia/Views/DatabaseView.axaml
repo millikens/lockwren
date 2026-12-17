@@ -69,7 +69,8 @@
 
     <Grid Grid.Row="2" ColumnDefinitions="248,*,380">
       <!-- Sidebar -->
-      <ListBox x:Name="NavList" Background="Transparent" Padding="0,8"
+      <Grid RowDefinitions="*,Auto">
+      <ListBox x:Name="NavList" ContextRequested="OnNavContextRequested" Background="Transparent" Padding="0,8"
                ItemsSource="{Binding Nav}" SelectedItem="{Binding SelectedNav}">
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:NavItem">
@@ -88,6 +89,14 @@
           </DataTemplate>
         </ListBox.ItemTemplate>
       </ListBox>
+      <Button Grid.Row="1" Classes="command" Margin="8,4,8,10" HorizontalAlignment="Stretch"
+              Click="OnNewGroup" ToolTip.Tip="New group inside the selected group">
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <Path x:Name="NewGroupIcon" Classes="icon" />
+          <TextBlock Text="New group" VerticalAlignment="Center" />
+        </StackPanel>
+      </Button>
+      </Grid>
 
       <!-- Entry list -->
       <Border Grid.Column="1" Background="{DynamicResource KpPaneBg}" BorderBrush="{DynamicResource KpBorder}" BorderThickness="1,0,1,0">

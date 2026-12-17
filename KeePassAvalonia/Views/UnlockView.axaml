@@ -31,6 +31,15 @@
       <Setter Property="Padding" Value="14,10" />
       <Setter Property="CornerRadius" Value="6" />
     </Style>
+    <Style Selector="TextBox.error /template/ Border#PART_BorderElement">
+      <Setter Property="BorderBrush" Value="{DynamicResource KpBad}" />
+    </Style>
+    <Style Selector="TextBox.error:pointerover /template/ Border#PART_BorderElement">
+      <Setter Property="BorderBrush" Value="{DynamicResource KpBad}" />
+    </Style>
+    <Style Selector="TextBox.error:focus /template/ Border#PART_BorderElement">
+      <Setter Property="BorderBrush" Value="{DynamicResource KpBad}" />
+    </Style>
     <Style Selector="Button.link">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
@@ -120,6 +129,9 @@
                 </ToggleButton>
               </TextBox.InnerRightContent>
             </TextBox>
+            <!-- Always takes its line, so an error doesn't move anything -->
+            <TextBlock x:Name="ErrorText" Foreground="{DynamicResource KpBad}" FontSize="12.5" TextWrapping="Wrap"
+                       MinHeight="18" Margin="0,6,0,-14" />
           </StackPanel>
 
           <!-- New database: confirm password -->
@@ -142,16 +154,9 @@
             </Border>
           </StackPanel>
 
-          <Border x:Name="ErrorBar" IsVisible="False" Background="{DynamicResource KpBadBg}" CornerRadius="6" Padding="12,10">
-            <TextBlock x:Name="ErrorText" Foreground="{DynamicResource KpBad}" TextWrapping="Wrap" />
-          </Border>
-
-          <StackPanel Spacing="10">
-            <Button x:Name="PrimaryButton" Classes="accent" Content="Unlock" IsDefault="True"
-                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
-                    MinHeight="42" FontSize="15" FontWeight="SemiBold" Click="OnPrimary" />
-            <ProgressBar x:Name="Busy" IsIndeterminate="True" IsVisible="False" />
-          </StackPanel>
+          <Button x:Name="PrimaryButton" Classes="accent" Content="Unlock" IsDefault="True"
+                  HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                  MinHeight="42" FontSize="15" FontWeight="SemiBold" Click="OnPrimary" />
 
           <Rectangle Height="1" Fill="{DynamicResource KpBorder}" />
 

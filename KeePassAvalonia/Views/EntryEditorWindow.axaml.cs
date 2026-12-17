@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -29,16 +30,16 @@ public partial class EntryEditorWindow : Window
 
 		// Groups, indented by depth; the recycle bin is not offered
 		PwGroup? pgBin = db.RecycleBinEnabled ? db.RootGroup.FindGroup(db.RecycleBinUuid, true) : null;
-		var lLabels = new List<string>();
+		var lChoices = new List<GroupChoice>();
 		void AddGroup(PwGroup pg, int nDepth)
 		{
 			if(pg == pgBin) return;
 			m_lGroups.Add(pg);
-			lLabels.Add(new string(' ', nDepth * 4) + pg.Name);
+			lChoices.Add(new GroupChoice(pg.Name, new Thickness(nDepth * 18, 0, 0, 0)));
 			foreach(PwGroup pgSub in pg.Groups) AddGroup(pgSub, nDepth + 1);
 		}
 		AddGroup(db.RootGroup, 0);
-		GroupBox.ItemsSource = lLabels;
+		GroupBox.ItemsSource = lChoices;
 		int iGroup = m_lGroups.IndexOf(pe?.ParentGroup ?? pgDefault);
 		GroupBox.SelectedIndex = iGroup >= 0 ? iGroup : 0;
 
@@ -46,8 +47,6 @@ public partial class EntryEditorWindow : Window
 		Title = bNew ? "New entry" : "Edit entry";
 		RevealIcon.Data = Icons.Eye;
 		GenerateIcon.Data = Icons.Dice;
-		UpdateSubtitle();
-		GroupBox.SelectionChanged += (_, _) => UpdateSubtitle();
 
 		if(pe != null)
 		{
@@ -64,19 +63,20 @@ public partial class EntryEditorWindow : Window
 			}
 
 			uint uHist = pe.History.UCount;
-			HistoryText.Text = "Created " + EntryItem.FriendlyDate(pe.CreationTime.ToLocalTime()) +
-				" · modified " + EntryItem.FriendlyDate(pe.LastModificationTime.ToLocalTime()) +
-				(uHist == 0 ? string.Empty : uHist == 1 ? " · 1 earlier version kept" : $" · {uHist} earlier versions kept");
+			HistoryText.Text = "Modified " + EntryItem.FriendlyDate(pe.LastModificationTime.ToLocalTime()) +
+				" · created " + EntryItem.FriendlyDate(pe.CreationTime.ToLocalTime()) +
+				(uHist == 0 ? string.Empty : uHist == 1 ? " · 1 earlier version" : $" · {uHist} earlier versions");
 
 			var lOther = new List<string>();
 			int nCustom = pe.Strings.Count(kv => !PwDefs.IsStandardField(kv.Key));
 			if(nCustom > 0) lOther.Add(nCustom == 1 ? "1 custom field" : $"{nCustom} custom fields");
 			if(pe.Binaries.UCount > 0) lOther.Add(pe.Binaries.UCount == 1 ? "1 attachment" : $"{pe.Binaries.UCount} attachments");
 			OtherDataText.Text = lOther.Count > 0 ? $"This entry also has {string.Join(" and ", lOther)}, which are kept as they are." : string.Empty;
+			OtherDataText.IsVisible = lOther.Count > 0;
 		}
 		else
 		{
-			HistoryText.Text = "A strong password has been generated for you.";
+			HistoryText.Text = "New entry · a strong password has been filled in for you";
 			PasswordBox.Text = Generate(); // Like classic KeePass: new entries start with a strong password
 		}
 
@@ -105,18 +105,15 @@ public partial class EntryEditorWindow : Window
 			if(e.Key == Key.Escape) { Close(false); e.Handled = true; }
 			else if(e.Key == Key.S && e.KeyModifiers.HasFlag(KeyModifiers.Control)) { OnSave(this, e); e.Handled = true; }
 		};
-		Opened += (_, _) => { TitleBox.Focus(); TitleBox.SelectAll(); };
+		Opened += (_, _) =>
+		{
+			TitleBox.Focus();
+			TitleBox.CaretIndex = TitleBox.Text?.Length ?? 0; // No big selection on open
+		};
 
 		ExpiryPicker.IsEnabled = ExpiresCheck.IsChecked == true;
 		UpdateAvatar();
 		UpdateStrength();
-	}
-
-	private void UpdateSubtitle()
-	{
-		string strGroup = GroupBox.SelectedIndex >= 0 && GroupBox.SelectedIndex < m_lGroups.Count
-			? m_lGroups[GroupBox.SelectedIndex].Name : string.Empty;
-		SubtitleText.Text = (m_entry == null ? "New entry" : "Entry") + (strGroup.Length > 0 ? " in " + strGroup : string.Empty);
 	}
 
 	private void UpdateAvatar()
@@ -131,7 +128,8 @@ public partial class EntryEditorWindow : Window
 	{
 		uint u = PasswordStrength.EstimateBits(PasswordBox.Text);
 		StrengthBar.Value = PasswordStrength.Fraction(u);
-		StrengthText.Text = PasswordStrength.Describe(u) + (u > 0 ? $" ({u} bits)" : string.Empty);
+		StrengthText.Text = u > 0 ? $"{PasswordStrength.ShortLabel(u)} · {u} bits" : string.Empty;
+		ToolTip.SetTip(StrengthText, PasswordStrength.Describe(u));
 		StrengthLevel l = PasswordStrength.Level(u);
 		string strKey = l >= StrengthLevel.Strong ? "KpGood" : (l >= StrengthLevel.Fair ? "KpSubtle" : "KpWarn");
 		if(this.TryFindResource(strKey, ActualThemeVariant, out object? o) && o is IBrush br)
@@ -255,5 +253,19 @@ public partial class EntryEditorWindow : Window
 	{
 		ErrorText.Text = str;
 		ErrorText.IsVisible = true;
+	}
+}
+
+/// <summary>A row in the editor's group picker.</summary>
+public sealed class GroupChoice
+{
+	public string Name { get; }
+	public Thickness Indent { get; }
+	public Geometry Icon => Icons.Folder;
+
+	public GroupChoice(string strName, Thickness indent)
+	{
+		Name = strName;
+		Indent = indent;
 	}
 }

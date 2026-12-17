@@ -22,6 +22,7 @@ public partial class UnlockView : UserControl
 	private string? m_strPath;
 	private string? m_strKeyFile;
 	private bool m_bCreate;
+	private bool m_bBusy;
 
 	public event Action<PwDatabase, string>? Unlocked;
 
@@ -101,6 +102,7 @@ public partial class UnlockView : UserControl
 	/// Create mode: straight to the save dialog.</summary>
 	private void OnDatabaseButton(object? sender, RoutedEventArgs e)
 	{
+		if(m_bBusy) return;
 		if(m_bCreate) { ChooseFileAsync(); return; }
 
 		var menu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
@@ -170,6 +172,7 @@ public partial class UnlockView : UserControl
 
 	private async void OnChooseKeyFile(object? sender, RoutedEventArgs e)
 	{
+		if(m_bBusy) return;
 		IStorageProvider? sp = TopLevel.GetTopLevel(this)?.StorageProvider;
 		if(sp == null) return;
 
@@ -187,12 +190,14 @@ public partial class UnlockView : UserControl
 
 	private void OnRemoveKeyFile(object? sender, RoutedEventArgs e)
 	{
+		if(m_bBusy) return;
 		m_strKeyFile = null;
 		UpdateUi();
 	}
 
 	private void OnSwitchMode(object? sender, RoutedEventArgs e)
 	{
+		if(m_bBusy) return;
 		m_bCreate = !m_bCreate;
 		m_strPath = m_bCreate ? null : m_settings.RecentDatabases.FirstOrDefault(File.Exists);
 		PasswordBox.Text = string.Empty;
@@ -203,6 +208,7 @@ public partial class UnlockView : UserControl
 
 	private async void OnPrimary(object? sender, RoutedEventArgs e)
 	{
+		if(m_bBusy) return;
 		if(m_strPath == null) { ShowError(m_bCreate ? "Choose where to save the new database." : "Choose a database to open."); return; }
 
 		string strPassword = PasswordBox.Text ?? string.Empty;
@@ -274,21 +280,27 @@ public partial class UnlockView : UserControl
 		pd.Save(null);
 	}
 
+	/// <summary>Blocks input while opening without greying anything out,
+	/// so the screen does not flash.</summary>
+	/// <summary>Blocks input while opening without greying anything out,
+	/// so the screen does not flash.</summary>
 	private void SetBusy(bool b)
 	{
-		Busy.IsVisible = b;
-		PrimaryButton.IsEnabled = !b;
-		PasswordBox.IsEnabled = !b;
-		ConfirmBox.IsEnabled = !b;
-		DatabaseButton.IsEnabled = !b;
-		SwitchModeButton.IsEnabled = !b;
+		m_bBusy = b;
+		PrimaryButton.Content = b ? (m_bCreate ? "Creating…" : "Unlocking…") : (m_bCreate ? "Create database" : "Unlock");
+		PasswordBox.IsReadOnly = b;
+		ConfirmBox.IsReadOnly = b;
 	}
 
 	private void ShowError(string strMessage)
 	{
 		ErrorText.Text = strMessage;
-		ErrorBar.IsVisible = true;
+		PasswordBox.Classes.Set("error", true);
 	}
 
-	private void HideError() => ErrorBar.IsVisible = false;
+	private void HideError()
+	{
+		ErrorText.Text = string.Empty;
+		PasswordBox.Classes.Set("error", false);
+	}
 }

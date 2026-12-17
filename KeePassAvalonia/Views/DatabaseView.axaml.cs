@@ -23,6 +23,7 @@ public partial class DatabaseView : UserControl
 		m_vm = vm;
 		DataContext = vm;
 		SearchIcon.Data = Icons.Search;
+		NewGroupIcon.Data = Icons.Plus;
 
 		AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
 
@@ -309,5 +310,86 @@ public partial class DatabaseView : UserControl
 		m_vm.DeleteEntry(item);
 		ShowStatus(bPermanent ? $"Deleted “{item.Title}”." : $"Moved “{item.Title}” to the recycle bin.");
 		EntryList.Focus();
+	}
+
+	// ---- Groups --------------------------------------------------------
+
+	/// <summary>New groups go inside the selected group, or at the top level.</summary>
+	private void OnNewGroup(object? sender, RoutedEventArgs e)
+	{
+		if(m_vm == null) return;
+		NavItem? nav = m_vm.SelectedNav;
+		_ = NewGroupAsync(nav?.Kind == NavKind.Group && nav.Group != null ? nav.Group : m_vm.Database.RootGroup);
+	}
+
+	private async Task NewGroupAsync(PwGroup pgParent)
+	{
+		if(m_vm == null || Owner == null) return;
+		bool bTop = pgParent == m_vm.Database.RootGroup;
+		string? strName = await Dialogs.PromptAsync(Owner, "New group",
+			bTop ? "Name" : $"Name (inside {pgParent.Name})", "New group", "Create");
+		if(strName == null) return;
+
+		m_vm.AddGroup(pgParent, strName);
+		ShowStatus($"Created group “{strName}”.");
+	}
+
+	private async Task RenameGroupAsync(PwGroup pg)
+	{
+		if(m_vm == null || Owner == null) return;
+		string? strName = await Dialogs.PromptAsync(Owner, "Rename group", "Name", pg.Name, "Rename");
+		if(strName == null) return;
+		m_vm.RenameGroup(pg, strName);
+	}
+
+	private async Task DeleteGroupAsync(PwGroup pg)
+	{
+		if(m_vm == null || Owner == null) return;
+		uint uEntries = pg.GetEntriesCount(true);
+		uint uGroups = (uint)pg.GetGroups(true).UCount;
+		var lParts = new List<string>();
+		if(uEntries > 0) lParts.Add(uEntries == 1 ? "1 entry" : $"{uEntries} entries");
+		if(uGroups > 0) lParts.Add(uGroups == 1 ? "1 group" : $"{uGroups} groups");
+		string strContents = lParts.Count > 0 ? " and the " + string.Join(" and ", lParts) + " in it" : string.Empty;
+
+		bool bPermanent = m_vm.IsGroupDeletePermanent(pg);
+		string strMessage = bPermanent
+			? $"“{pg.Name}”{strContents} will be deleted for good when you save. This can't be undone."
+			: $"“{pg.Name}”{strContents} will be moved to the recycle bin.";
+		string? strChoice = await Dialogs.AskAsync(Owner, bPermanent ? "Delete group permanently?" : "Delete group?",
+			strMessage, "Delete", "Cancel");
+		if(strChoice != "Delete") return;
+
+		m_vm.DeleteGroup(pg);
+		ShowStatus(bPermanent ? $"Deleted group “{pg.Name}”." : $"Moved group “{pg.Name}” to the recycle bin.");
+	}
+
+	private void OnNavContextRequested(object? sender, ContextRequestedEventArgs e)
+	{
+		if(m_vm == null) return;
+		NavItem? nav = (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(true)?.DataContext as NavItem;
+		PwGroup pgRoot = m_vm.Database.RootGroup;
+
+		var menu = new ContextMenu();
+		void Add(string strHeader, Func<Task> f, bool bEnabled = true)
+		{
+			var mi = new MenuItem { Header = strHeader, IsEnabled = bEnabled };
+			mi.Click += (_, _) => _ = f();
+			menu.Items.Add(mi);
+		}
+
+		if(nav?.Kind == NavKind.Group && nav.Group != null)
+		{
+			PwGroup pg = nav.Group;
+			m_vm.SelectedNav = nav;
+			Add("New group inside…", () => NewGroupAsync(pg));
+			Add("Rename…", () => RenameGroupAsync(pg));
+			menu.Items.Add(new Separator());
+			Add("Delete group…", () => DeleteGroupAsync(pg), pg != pgRoot);
+		}
+		else Add("New group…", () => NewGroupAsync(pgRoot));
+
+		menu.Open(NavList);
+		e.Handled = true;
 	}
 }
