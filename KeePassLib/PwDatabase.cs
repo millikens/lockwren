@@ -693,6 +693,40 @@ namespace KeePassLib
 		}
 
 		/// <summary>
+		/// Save a snapshot of the database to the location it was opened from,
+		/// e.g. on a worker thread while the caller keeps editing the live tree.
+		/// <paramref name="pgSnapshot" /> is a <c>CloneDeep</c> of the root group
+		/// taken on the editing thread. The <c>Modified</c> flag is left alone,
+		/// as the live database may have changed since the snapshot.
+		/// </summary>
+		public void SaveSnapshot(PwGroup pgSnapshot, IStatusLogger slLogger)
+		{
+			if(pgSnapshot == null) throw new ArgumentNullException("pgSnapshot");
+
+			FileLock fl = null;
+			if(m_bUseFileLocks) fl = new FileLock(m_ioSource);
+			try
+			{
+				KdbxFile kdbx = new KdbxFile(this);
+
+				using(FileTransactionEx ft = new FileTransactionEx(m_ioSource,
+					m_bUseFileTransactions))
+				{
+					using(Stream s = ft.OpenWrite())
+					{
+						kdbx.Save(s, pgSnapshot, KdbxFormat.Default, slLogger);
+					}
+
+					ft.CommitWrite();
+				}
+
+				m_pbHashOfLastIO = kdbx.HashOfFileOnDisk;
+				m_pbHashOfFileOnDisk = kdbx.HashOfFileOnDisk;
+			}
+			finally { if(fl != null) fl.Dispose(); }
+		}
+
+		/// <summary>
 		/// Save the currently open database to a different location. If
 		/// <paramref name="bIsPrimaryNow" /> is <c>true</c>, the specified
 		/// location is made the default location for future saves

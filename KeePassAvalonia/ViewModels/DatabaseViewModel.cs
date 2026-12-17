@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Avalonia.Threading;
 using KeePassAvalonia.Services;
 using KeePassLib;
 
@@ -31,7 +32,170 @@ public sealed class DatabaseViewModel : ObservableObject
 	{
 		Database = pd;
 		FilePath = strPath;
+		m_saveTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+		m_saveTimer.Tick += (_, _) => { m_saveTimer.Stop(); _ = AutoSaveAsync(); };
+		m_undoTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
+		m_undoTimer.Tick += (_, _) => { m_undoTimer.Stop(); SetUndo(null, null); };
 		Reload();
+	}
+
+	// ---- Saving --------------------------------------------------------
+
+	private readonly DispatcherTimer m_saveTimer;
+	private ulong m_uChange; // Bumped by every change, so a save knows if it caught them all
+	private Task? m_tSaving;
+	private bool m_bAutoSave;
+	private string? m_strSaveError;
+
+	/// <summary>Write the file about a second after each change (a burst of
+	/// changes, like dragging several entries, is written once).</summary>
+	public bool AutoSave
+	{
+		get => m_bAutoSave;
+		set
+		{
+			if(!Set(ref m_bAutoSave, value)) return;
+			RaiseSaveState();
+			if(value && m_bModified) m_saveTimer.Start();
+			else m_saveTimer.Stop();
+		}
+	}
+
+	public bool IsSaving => m_tSaving != null;
+	public string? SaveError => m_strSaveError;
+
+	/// <summary>The toolbar's save button: "Save" when saving by hand; with
+	/// auto-save it reports the state instead.</summary>
+	public string SaveLabel =>
+		!m_bAutoSave ? "Save" :
+		m_strSaveError != null ? "Retry save" :
+		m_bModified ? "Saving…" : "Saved";
+	public bool CanSave => m_bModified || m_strSaveError != null;
+	public bool ShowSavedTick => m_bAutoSave && !m_bModified && m_strSaveError == null;
+	public string SaveTip =>
+		m_strSaveError != null ? "Couldn't save: " + m_strSaveError :
+		m_bAutoSave ? "Changes are saved automatically (Ctrl+S saves now)" : "Save changes (Ctrl+S)";
+
+	private void RaiseSaveState()
+	{
+		Raise(nameof(SaveLabel)); Raise(nameof(CanSave)); Raise(nameof(SaveTip));
+		Raise(nameof(IsSaving)); Raise(nameof(SaveError)); Raise(nameof(ShowSavedTick));
+	}
+
+	/// <summary>Writes the file on a worker thread; call from the UI thread.
+	/// It saves a copy of the tree taken now, so editing can carry on while
+	/// it's written. Waits for a save already under way first.</summary>
+	public async Task SaveAsync()
+	{
+		m_saveTimer.Stop();
+		while(m_tSaving is { IsCompleted: false } tRunning)
+		{
+			try { await tRunning; } catch(Exception) { }
+		}
+		if(!m_bModified && m_strSaveError == null) return;
+
+		ulong uChange = m_uChange;
+		PwDatabase pd = Database;
+		pd.MaintainBackups(); // Here, so the save's own pass over the live tree changes nothing
+		PwGroup pgSnapshot = pd.RootGroup.CloneDeep();
+
+		Task t = Task.Run(() =>
+		{
+			// The deleted-objects list and history pruning are still read from
+			// the live database; a change on the UI thread at that exact moment
+			// makes the write fail cleanly (the file is replaced only on success)
+			for(int i = 0; ; ++i)
+			{
+				try { pd.SaveSnapshot(pgSnapshot, null); return; }
+				catch(InvalidOperationException) when(i < 2) { }
+			}
+		});
+		m_tSaving = t;
+		RaiseSaveState();
+		try
+		{
+			await t;
+			m_strSaveError = null;
+			if(m_uChange == uChange) IsModified = false; // Else a newer change is still to be written
+		}
+		catch(Exception ex)
+		{
+			m_strSaveError = ex.Message;
+			throw;
+		}
+		finally
+		{
+			if(m_tSaving == t) m_tSaving = null;
+			RaiseSaveState();
+		}
+	}
+
+	private async Task AutoSaveAsync()
+	{
+		if(!m_bAutoSave) return;
+		try { await SaveAsync(); }
+		catch(Exception ex) { StatusMessage = "Couldn't save: " + ex.Message; }
+	}
+
+	// ---- Undo ----------------------------------------------------------
+
+	private readonly DispatcherTimer m_undoTimer;
+	private Action? m_undoNext; // Set by the last change that can be undone
+	private Action? m_undo;     // Offered in the status bar
+	private string? m_strUndoMessage;
+
+	/// <summary>Shows a status message for the change just made, with an Undo
+	/// link for a few seconds if that change can be undone.</summary>
+	public void OfferUndo(string strMessage)
+	{
+		Action? a = m_undoNext;
+		m_undoNext = null;
+		SetUndo(a, a != null ? strMessage : null);
+		StatusMessage = strMessage;
+		if(a != null) { m_undoTimer.Stop(); m_undoTimer.Start(); }
+	}
+
+	public bool CanUndo => m_undo != null;
+	public bool ShowUndo => m_undo != null && m_strStatus == m_strUndoMessage;
+
+	public bool Undo()
+	{
+		Action? a = m_undo;
+		if(a == null) return false;
+		SetUndo(null, null);
+		a();
+		IsModified = true;
+		Reload();
+		StatusMessage = "Undone.";
+		return true;
+	}
+
+	private void SetUndo(Action? a, string? strMessage)
+	{
+		m_undo = a;
+		m_strUndoMessage = strMessage;
+		if(a == null) m_undoTimer.Stop();
+		Raise(nameof(CanUndo));
+		Raise(nameof(ShowUndo));
+	}
+
+	/// <summary>Puts an entry back in pg at position i.</summary>
+	private static void PutEntry(PwEntry pe, PwGroup pg, int i)
+	{
+		pe.ParentGroup?.Entries.Remove(pe);
+		pg.AddEntry(pe, true, true);
+		pg.Entries.Remove(pe);
+		pg.Entries.Insert((uint)Math.Clamp(i, 0, (int)pg.Entries.UCount), pe);
+	}
+
+	/// <summary>Puts a group back in pgParent at position i.</summary>
+	private static void PutGroup(PwGroup pg, PwGroup pgParent, int i, PwUuid puPrevParent)
+	{
+		pg.ParentGroup?.Groups.Remove(pg);
+		pgParent.AddGroup(pg, true, true);
+		pgParent.Groups.Remove(pg);
+		pgParent.Groups.Insert((uint)Math.Clamp(i, 0, (int)pgParent.Groups.UCount), pg);
+		pg.PreviousParentGroup = puPrevParent;
 	}
 
 	public NavItem? SelectedNav
@@ -85,7 +249,19 @@ public sealed class DatabaseViewModel : ObservableObject
 	public bool IsModified
 	{
 		get => m_bModified;
-		set { if(Set(ref m_bModified, value)) Raise(nameof(WindowTitle)); }
+		set
+		{
+			// A new change: the undo on offer no longer applies, and with
+			// auto-save the file is written a moment later
+			if(value)
+			{
+				++m_uChange;
+				m_undoNext = null;
+				SetUndo(null, null);
+				if(m_bAutoSave) { m_saveTimer.Stop(); m_saveTimer.Start(); }
+			}
+			if(Set(ref m_bModified, value)) { Raise(nameof(WindowTitle)); RaiseSaveState(); }
+		}
 	}
 
 	public string ListTitle { get; private set; } = "All entries";
@@ -96,7 +272,7 @@ public sealed class DatabaseViewModel : ObservableObject
 	public string? StatusMessage
 	{
 		get => m_strStatus;
-		set { if(Set(ref m_strStatus, value)) Raise(nameof(HasStatus)); }
+		set { if(Set(ref m_strStatus, value)) { Raise(nameof(HasStatus)); Raise(nameof(ShowUndo)); } }
 	}
 	public bool HasStatus => !string.IsNullOrEmpty(m_strStatus);
 
@@ -264,10 +440,16 @@ public sealed class DatabaseViewModel : ObservableObject
 		}
 		else
 		{
+			int iOld = pgParent.Groups.IndexOf(pg);
+			PwUuid puPrev = pg.PreviousParentGroup;
 			PwGroup pgBin = EnsureRecycleBin();
 			pgParent.Groups.Remove(pg);
 			pgBin.AddGroup(pg, true, true);
 			pg.Touch(false);
+			IsModified = true;
+			m_undoNext = () => PutGroup(pg, pgParent, iOld, puPrev);
+			Reload();
+			return;
 		}
 		IsModified = true;
 		Reload();
@@ -288,6 +470,7 @@ public sealed class DatabaseViewModel : ObservableObject
 		if(!CanMoveGroup(pg, pgNewParent)) return false;
 		PwGroup pgOld = pg.ParentGroup;
 		int iOld = pgOld.Groups.IndexOf(pg);
+		PwUuid puPrev = pg.PreviousParentGroup;
 
 		pgOld.Groups.Remove(pg);
 		if(pgOld == pgNewParent && iIndex > iOld) --iIndex;
@@ -305,6 +488,7 @@ public sealed class DatabaseViewModel : ObservableObject
 		if(pgOld != pgNewParent) pg.PreviousParentGroup = pgOld.Uuid;
 		pgNewParent.IsExpanded = true;
 		IsModified = true;
+		m_undoNext = () => PutGroup(pg, pgOld, iOld, puPrev);
 		Reload();
 		SelectGroup(pg);
 		return true;
@@ -339,8 +523,14 @@ public sealed class DatabaseViewModel : ObservableObject
 	public void SortSubgroups(PwGroup pg)
 	{
 		if(pg.Groups.UCount < 2) return;
+		List<PwGroup> lOld = pg.Groups.ToList();
 		pg.SortSubGroups(false);
 		IsModified = true;
+		m_undoNext = () =>
+		{
+			pg.Groups.Clear();
+			foreach(PwGroup pgSub in lOld) if(pgSub.ParentGroup == pg) pg.Groups.Add(pgSub);
+		};
 		Reload();
 	}
 
@@ -351,9 +541,11 @@ public sealed class DatabaseViewModel : ObservableObject
 		PwGroup? pgSource = pe.ParentGroup;
 		if(pgSource == null || pgSource == pgTarget) return;
 
+		int iOld = pgSource.Entries.IndexOf(pe);
 		pgSource.Entries.Remove(pe);
 		pgTarget.AddEntry(pe, true, true); // Also updates LocationChanged
 		IsModified = true;
+		m_undoNext = () => PutEntry(pe, pgSource, iOld);
 		Reload();
 	}
 
@@ -366,6 +558,7 @@ public sealed class DatabaseViewModel : ObservableObject
 		if(pgParent == null) return false;
 
 		bool bPermanent = !Database.RecycleBinEnabled || item.IsRecycled;
+		int iOld = pgParent.Entries.IndexOf(pe);
 		if(bPermanent)
 		{
 			pgParent.Entries.Remove(pe);
@@ -381,6 +574,7 @@ public sealed class DatabaseViewModel : ObservableObject
 
 		m_entrySelected = null;
 		IsModified = true;
+		if(!bPermanent) m_undoNext = () => PutEntry(pe, pgParent, iOld);
 		Reload();
 		return bPermanent;
 	}
@@ -400,13 +594,5 @@ public sealed class DatabaseViewModel : ObservableObject
 		Database.RecycleBinUuid = pg.Uuid;
 		Database.RecycleBinChanged = DateTime.UtcNow;
 		return pg;
-	}
-
-	/// <summary>Writes the file on a worker thread; call from the UI thread.</summary>
-	public async Task SaveAsync()
-	{
-		PwDatabase pd = Database;
-		await Task.Run(() => pd.Save(null));
-		IsModified = false;
 	}
 }

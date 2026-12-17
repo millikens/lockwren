@@ -12,6 +12,9 @@ public sealed class AppSettings
 	public List<string> RecentDatabases { get; set; } = new List<string>();
 	public int AutoLockMinutes { get; set; } = 5;
 
+	/// <summary>Write the file a moment after each change.</summary>
+	public bool AutoSave { get; set; } = true;
+
 	/// <summary>System (follow the OS), Light or Dark.</summary>
 	public string Theme { get; set; } = "System";
 

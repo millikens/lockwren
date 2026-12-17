@@ -311,8 +311,8 @@ public partial class DatabaseView : UserControl
 		}
 
 		if(!bMoved) ShowStatus($"“{strName}” can't go there.");
-		else if(mode == GroupDrop.Inside) ShowStatus($"Moved group “{strName}” into {nav.Label}.");
-		else ShowStatus($"Moved group “{strName}”.");
+		else if(mode == GroupDrop.Inside) ShowUndoable($"Moved group “{strName}” into {nav.Label}.");
+		else ShowUndoable($"Moved group “{strName}”.");
 	}
 
 	private void DropEntry(EntryItem item, NavItem nav)
@@ -321,12 +321,12 @@ public partial class DatabaseView : UserControl
 		if(nav.Kind == NavKind.RecycleBin)
 		{
 			m_vm.DeleteEntry(item);
-			ShowStatus($"Moved “{item.Title}” to the recycle bin.");
+			ShowUndoable($"Moved “{item.Title}” to the recycle bin.");
 		}
 		else if(nav.Group != null)
 		{
 			m_vm.MoveEntry(item, nav.Group);
-			ShowStatus($"Moved “{item.Title}” to {nav.Label}.");
+			ShowUndoable($"Moved “{item.Title}” to {nav.Label}.");
 		}
 		EntryList.Focus();
 	}
@@ -345,6 +345,12 @@ public partial class DatabaseView : UserControl
 	{
 		if(m_vm != null && !SecureClipboard.Instance.IsPending) m_vm.StatusMessage = strMessage;
 	}
+
+	/// <summary>Status for a change that can be undone: it carries an Undo link
+	/// (and Ctrl+Z works) for a few seconds.</summary>
+	private void ShowUndoable(string strMessage) => m_vm?.OfferUndo(strMessage);
+
+	private void OnUndo(object? sender, RoutedEventArgs e) { m_vm?.Undo(); EntryList.Focus(); }
 
 	private async void OnPreviewKeyDown(object? sender, KeyEventArgs e)
 	{
@@ -369,6 +375,7 @@ public partial class DatabaseView : UserControl
 				case Key.C when !bInText: await CopyPasswordAsync(); break;
 				case Key.U: await OpenUrlAsync(); break;
 				case Key.S: await SaveAsync(); break;
+				case Key.Z when !bInText: if(m_vm == null || !m_vm.Undo()) return; break;
 				case Key.L: if(LockRequested != null) await LockRequested(); break;
 				default: return;
 			}
@@ -452,7 +459,7 @@ public partial class DatabaseView : UserControl
 		try
 		{
 			await m_vm.SaveAsync();
-			ShowStatus("Saved.");
+			if(!m_vm.AutoSave) ShowStatus("Saved.");
 		}
 		catch(Exception ex)
 		{
@@ -524,7 +531,7 @@ public partial class DatabaseView : UserControl
 		}
 
 		m_vm.DeleteEntry(item);
-		ShowStatus(bPermanent ? $"Deleted “{item.Title}”." : $"Moved “{item.Title}” to the recycle bin.");
+		ShowUndoable(bPermanent ? $"Deleted “{item.Title}”." : $"Moved “{item.Title}” to the recycle bin.");
 		EntryList.Focus();
 	}
 
@@ -577,7 +584,7 @@ public partial class DatabaseView : UserControl
 		if(strChoice != "Delete") return;
 
 		m_vm.DeleteGroup(pg);
-		ShowStatus(bPermanent ? $"Deleted group “{pg.Name}”." : $"Moved group “{pg.Name}” to the recycle bin.");
+		ShowUndoable(bPermanent ? $"Deleted group “{pg.Name}”." : $"Moved group “{pg.Name}” to the recycle bin.");
 	}
 
 	private void OnNavContextRequested(object? sender, ContextRequestedEventArgs e)
@@ -601,12 +608,12 @@ public partial class DatabaseView : UserControl
 			Add("New group inside…", () => NewGroupAsync(pg));
 			Add("Rename…", () => RenameGroupAsync(pg));
 			menu.Items.Add(new Separator());
-			Add("Move up", () => { m_vm.MoveGroupBy(pg, -1); return Task.CompletedTask; }, m_vm.CanMoveGroupBy(pg, -1));
-			Add("Move down", () => { m_vm.MoveGroupBy(pg, 1); return Task.CompletedTask; }, m_vm.CanMoveGroupBy(pg, 1));
+			Add("Move up", () => { if(m_vm.MoveGroupBy(pg, -1)) ShowUndoable($"Moved group “{pg.Name}” up."); return Task.CompletedTask; }, m_vm.CanMoveGroupBy(pg, -1));
+			Add("Move down", () => { if(m_vm.MoveGroupBy(pg, 1)) ShowUndoable($"Moved group “{pg.Name}” down."); return Task.CompletedTask; }, m_vm.CanMoveGroupBy(pg, 1));
 			Add("Sort subgroups A–Z", () =>
 			{
 				m_vm.SortSubgroups(pg);
-				ShowStatus($"Sorted the groups in {nav.Label}.");
+				ShowUndoable($"Sorted the groups in {nav.Label}.");
 				return Task.CompletedTask;
 			}, pg.Groups.Count(g => g != m_vm.RecycleBin) > 1);
 			menu.Items.Add(new Separator());

@@ -56,10 +56,16 @@ public partial class MainWindow : Window
 	/// <summary>Shows an already unlocked database.</summary>
 	public void OpenDatabase(PwDatabase pd, string strPath)
 	{
-		m_vm = new DatabaseViewModel(pd, strPath);
+		m_vm = new DatabaseViewModel(pd, strPath) { AutoSave = m_settings.AutoSave };
 		m_vm.PropertyChanged += (s, e) =>
 		{
-			if(e.PropertyName == nameof(DatabaseViewModel.WindowTitle) && m_vm != null) Title = m_vm.WindowTitle;
+			if(m_vm == null) return;
+			if(e.PropertyName == nameof(DatabaseViewModel.WindowTitle)) Title = m_vm.WindowTitle;
+			else if(e.PropertyName == nameof(DatabaseViewModel.AutoSave) && m_settings.AutoSave != m_vm.AutoSave)
+			{
+				m_settings.AutoSave = m_vm.AutoSave;
+				m_settings.Save();
+			}
 		};
 		Title = m_vm.WindowTitle;
 
@@ -92,6 +98,13 @@ public partial class MainWindow : Window
 			if(strEdit != "Discard") return false;
 		}
 		if(m_vm == null || !m_vm.IsModified) return true;
+
+		// Auto-save: write what's pending now; only ask if that fails
+		if(m_vm.AutoSave)
+		{
+			try { await m_vm.SaveAsync(); return true; }
+			catch(Exception) { } // Falls through to the question, which shows the error if saving fails again
+		}
 
 		string? strChoice = await Dialogs.AskAsync(this, "Save changes?",
 			$"{m_vm.FileName} has unsaved changes. Save them before you {strAction}?",
