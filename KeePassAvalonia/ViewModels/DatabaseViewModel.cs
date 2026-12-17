@@ -58,6 +58,16 @@ public sealed class DatabaseViewModel : ObservableObject
 		}
 	}
 
+	private bool m_bEditing;
+	/// <summary>True while the details panel is an editor; the rest of the
+	/// window is disabled until it is saved or cancelled.</summary>
+	public bool IsEditing
+	{
+		get => m_bEditing;
+		set { if(Set(ref m_bEditing, value)) Raise(nameof(IsBrowsing)); }
+	}
+	public bool IsBrowsing => !m_bEditing;
+
 	public bool HasSelection => m_entrySelected != null;
 	public bool CanEmptyOrDelete => m_entrySelected != null;
 

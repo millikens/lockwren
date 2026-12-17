@@ -71,6 +71,9 @@
       <Setter Property="StrokeJoin" Value="Round" />
       <Setter Property="Stroke" Value="{DynamicResource TextControlForeground}" />
     </Style>
+    <Style Selector="Path.icon:disabled">
+      <Setter Property="Opacity" Value="0.4" />
+    </Style>
     <Style Selector="Button.accent Path.icon">
       <Setter Property="Stroke" Value="White" />
     </Style>
@@ -90,6 +93,13 @@
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="Padding" Value="10,6" />
+    </Style>
+    <!-- Disabled toolbar buttons stay flat: just the dimmed text and icon -->
+    <Style Selector=":is(Button).command:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector=":is(Button).iconButton:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
     </Style>
   </Application.Styles>
 </Application>

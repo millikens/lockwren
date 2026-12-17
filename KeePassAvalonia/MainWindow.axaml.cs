@@ -36,7 +36,7 @@ public partial class MainWindow : Window
 		m_autoLockTimer.Tick += async (s, e) =>
 		{
 			// With unsaved changes, auto-lock waits rather than discarding them
-			if(m_vm == null || m_vm.IsModified || m_settings.AutoLockMinutes <= 0) return;
+			if(m_vm == null || m_vm.IsModified || m_vm.IsEditing || m_settings.AutoLockMinutes <= 0) return;
 			if(OwnedWindows.Count > 0) return; // A dialog is open
 			if((DateTime.UtcNow - m_dtLastInput).TotalMinutes >= m_settings.AutoLockMinutes)
 				await LockAsync();
@@ -84,6 +84,13 @@ public partial class MainWindow : Window
 
 	private async Task<bool> ConfirmUnsavedAsync(string strAction)
 	{
+		if(m_vm != null && m_vm.IsEditing)
+		{
+			string? strEdit = await Dialogs.AskAsync(this, "Discard your edits?",
+				$"You are editing an entry. If you {strAction} now, the changes to it are lost.",
+				"Discard", "Keep editing");
+			if(strEdit != "Discard") return false;
+		}
 		if(m_vm == null || !m_vm.IsModified) return true;
 
 		string? strChoice = await Dialogs.AskAsync(this, "Save changes?",
@@ -105,7 +112,7 @@ public partial class MainWindow : Window
 	protected override async void OnClosing(WindowClosingEventArgs e)
 	{
 		base.OnClosing(e);
-		if(m_bCloseConfirmed || m_vm == null || !m_vm.IsModified) { await SecureClipboard.Instance.ClearAsync(); return; }
+		if(m_bCloseConfirmed || m_vm == null || (!m_vm.IsModified && !m_vm.IsEditing)) { await SecureClipboard.Instance.ClearAsync(); return; }
 
 		e.Cancel = true;
 		if(!await ConfirmUnsavedAsync("close")) return;

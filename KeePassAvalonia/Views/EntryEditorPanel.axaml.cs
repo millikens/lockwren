@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Threading;
 using KeePassAvalonia.Services;
 using KeePassAvalonia.ViewModels;
 using KeePassLib;
@@ -11,18 +12,24 @@ using KeePassLib.Security;
 
 namespace KeePassAvalonia.Views;
 
-public partial class EntryEditorWindow : Window
+/// <summary>Edits an entry in place of the details panel (or a new one).
+/// Nothing is written to the entry until Save.</summary>
+public partial class EntryEditorPanel : UserControl
 {
 	private readonly PwDatabase m_db;
 	private readonly PwEntry? m_entry;
 	private readonly List<PwGroup> m_lGroups = new List<PwGroup>();
 
-	/// <summary>The saved entry, when the dialog returns true.</summary>
-	public PwEntry? ResultEntry { get; private set; }
+	/// <summary>Raised after Save with the saved entry, or null if nothing changed.</summary>
+	public event Action<PwEntry?>? Saved;
+	public event Action? Cancelled;
 
-	public EntryEditorWindow() { InitializeComponent(); m_db = new PwDatabase(); }
+	public bool IsNew => m_entry == null;
+	public PwEntry? Entry => m_entry;
 
-	public EntryEditorWindow(PwDatabase db, PwEntry? pe, PwGroup pgDefault)
+	public EntryEditorPanel() { InitializeComponent(); m_db = new PwDatabase(); }
+
+	public EntryEditorPanel(PwDatabase db, PwEntry? pe, PwGroup pgDefault)
 	{
 		InitializeComponent();
 		m_db = db;
@@ -44,7 +51,7 @@ public partial class EntryEditorWindow : Window
 		GroupBox.SelectedIndex = iGroup >= 0 ? iGroup : 0;
 
 		bool bNew = pe == null;
-		Title = bNew ? "New entry" : "Edit entry";
+		ModeText.Text = bNew ? "NEW ENTRY" : "EDITING";
 		RevealIcon.Data = Icons.Eye;
 		GenerateIcon.Data = Icons.Dice;
 
@@ -76,7 +83,7 @@ public partial class EntryEditorWindow : Window
 		}
 		else
 		{
-			HistoryText.Text = "New entry · a strong password has been filled in for you";
+			HistoryText.Text = "A strong password is filled in for you";
 			PasswordBox.Text = Generate(); // Like classic KeePass: new entries start with a strong password
 		}
 
@@ -100,16 +107,12 @@ public partial class EntryEditorWindow : Window
 		foreach(CheckBox cb in new[] { UpperCheck, LowerCheck, DigitCheck, SymbolCheck, LookAlikeCheck })
 			cb.IsCheckedChanged += (_, _) => Regenerate();
 
-		KeyDown += (_, e) =>
-		{
-			if(e.Key == Key.Escape) { Close(false); e.Handled = true; }
-			else if(e.Key == Key.S && e.KeyModifiers.HasFlag(KeyModifiers.Control)) { OnSave(this, e); e.Handled = true; }
-		};
-		Opened += (_, _) =>
+		KeyDown += OnKeyDown;
+		AttachedToVisualTree += (_, _) => Dispatcher.UIThread.Post(() =>
 		{
 			TitleBox.Focus();
 			TitleBox.CaretIndex = TitleBox.Text?.Length ?? 0; // No big selection on open
-		};
+		});
 
 		ExpiryPicker.IsEnabled = ExpiresCheck.IsChecked == true;
 		UpdateAvatar();
@@ -179,9 +182,24 @@ public partial class EntryEditorWindow : Window
 		GenerateButton.Flyout!.Hide();
 	}
 
-	private void OnCancel(object? sender, RoutedEventArgs e) => Close(false);
+	private void OnKeyDown(object? sender, KeyEventArgs e)
+	{
+		if(e.Key == Key.Escape) { Cancel(); e.Handled = true; }
+		else if(e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None && e.Source is TextBox tb && tb != NotesBox)
+		{
+			Save(); // Enter in a single-line field saves, as the dialog's default button did
+			e.Handled = true;
+		}
+	}
 
-	private void OnSave(object? sender, RoutedEventArgs e)
+	private void OnCancel(object? sender, RoutedEventArgs e) => Cancel();
+	private void OnSave(object? sender, RoutedEventArgs e) => Save();
+
+	public void Cancel() => Cancelled?.Invoke();
+
+	/// <summary>Checks the fields and writes them to the entry (a new one is
+	/// added to the chosen group). Raises Saved unless something is wrong.</summary>
+	public void Save()
 	{
 		string strTitle = TitleBox.Text ?? string.Empty;
 		string strUser = UserNameBox.Text ?? string.Empty;
@@ -205,7 +223,7 @@ public partial class EntryEditorWindow : Window
 
 		if(pe != null && !IsChanged(pe, strTitle, strUser, strPassword, strUrl, strNotes, lTags, odtExpiry, pgTarget))
 		{
-			Close(false);
+			Saved?.Invoke(null);
 			return;
 		}
 
@@ -231,8 +249,7 @@ public partial class EntryEditorWindow : Window
 		}
 		pe.Touch(true, false);
 
-		ResultEntry = pe;
-		Close(true);
+		Saved?.Invoke(pe);
 	}
 
 	private static bool IsChanged(PwEntry pe, string strTitle, string strUser, string strPassword,

@@ -257,7 +257,7 @@ public partial class DatabaseView : UserControl
 
 		bool bLine = mode is GroupDrop.Before or GroupDrop.After && lbi != null && navTarget != null;
 		DropLine.IsVisible = bLine;
-		if(bLine && lbi!.TranslatePoint(new Point(0, 0), DragLayer) is Point ptTop)
+		if(bLine && lbi != null && lbi.TranslatePoint(new Point(0, 0), DragLayer) is Point ptTop)
 		{
 			double dIndent = 12 + navTarget!.Indent.Left;
 			Canvas.SetLeft(DropLine, ptTop.X + dIndent);
@@ -334,6 +334,14 @@ public partial class DatabaseView : UserControl
 	{
 		bool bCtrl = e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Meta);
 		bool bInText = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is TextBox;
+
+		// While editing, the editor gets the keys; only save and lock reach here
+		if(m_editor != null)
+		{
+			if(bCtrl && e.Key == Key.S) { m_editor.Save(); e.Handled = true; }
+			else if(bCtrl && e.Key == Key.L && LockRequested != null) { e.Handled = true; await LockRequested(); }
+			return;
+		}
 
 		if(bCtrl)
 		{
@@ -438,28 +446,56 @@ public partial class DatabaseView : UserControl
 
 	private void OnEntryDoubleTapped(object? sender, TappedEventArgs e) => OnEdit(sender, e);
 
-	private async void OnNewEntry(object? sender, RoutedEventArgs e)
+	private void OnNewEntry(object? sender, RoutedEventArgs e)
 	{
-		if(m_vm == null || Owner == null) return;
-		var w = new EntryEditorWindow(m_vm.Database, null, m_vm.TargetGroup);
-		if(await w.ShowDialog<bool>(Owner)) AfterEdit(w.ResultEntry);
+		if(m_vm == null || m_vm.IsEditing) return;
+		BeginEdit(null);
 	}
 
-	private async void OnEdit(object? sender, RoutedEventArgs e)
+	private void OnEdit(object? sender, RoutedEventArgs e)
 	{
-		if(m_vm == null || Owner == null || Selected == null) return;
-		var w = new EntryEditorWindow(m_vm.Database, Selected.Entry, m_vm.TargetGroup);
-		if(await w.ShowDialog<bool>(Owner)) AfterEdit(w.ResultEntry);
+		if(m_vm == null || m_vm.IsEditing || Selected == null) return;
+		BeginEdit(Selected.Entry);
 	}
 
-	private void AfterEdit(PwEntry? pe)
+	// ---- Editing in the details panel ----------------------------------
+
+	private EntryEditorPanel? m_editor;
+
+	/// <summary>Swaps the details for an editor. The list, sidebar and command
+	/// bar are disabled until it's saved or cancelled, like a dialog would.</summary>
+	private void BeginEdit(PwEntry? pe)
+	{
+		if(m_vm == null) return;
+		var ed = new EntryEditorPanel(m_vm.Database, pe, m_vm.TargetGroup);
+		ed.Saved += peSaved => EndEdit(peSaved);
+		ed.Cancelled += () => EndEdit(null);
+		m_editor = ed;
+		EditorHost.Content = ed;
+		m_vm.StatusMessage = null;
+		m_vm.IsEditing = true;
+	}
+
+	private void EndEdit(PwEntry? peSaved)
+	{
+		if(m_vm == null) return;
+		bool bNew = m_editor?.IsNew == true;
+		m_editor = null;
+		EditorHost.Content = null;
+		m_vm.IsEditing = false;
+		if(peSaved != null) AfterEdit(peSaved, bNew);
+		EntryList.Focus();
+	}
+
+	private void AfterEdit(PwEntry pe, bool bNew)
 	{
 		if(m_vm == null) return;
 		m_vm.IsModified = true;
 		m_vm.Reload();
-		EntryItem? item = pe != null ? m_vm.Entries.FirstOrDefault(i => i.Entry == pe) : null;
+		EntryItem? item = m_vm.Entries.FirstOrDefault(i => i.Entry == pe);
 		if(item != null) m_vm.SelectedEntry = item;
-		EntryList.Focus();
+		if(bNew && item == null) // Added somewhere the current view doesn't show
+			ShowStatus($"Added “{pe.Strings.ReadSafe(PwDefs.TitleField)}” to {pe.ParentGroup?.Name}.");
 	}
 
 	private async void OnDelete(object? sender, RoutedEventArgs e)

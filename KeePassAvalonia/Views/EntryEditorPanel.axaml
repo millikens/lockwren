@@ -1,11 +1,8 @@
-<Window xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:local="using:KeePassAvalonia.Views"
-        x:Class="KeePassAvalonia.Views.EntryEditorWindow"
-        Title="Edit entry" Width="600" MinWidth="520" SizeToContent="Height" MaxHeight="900"
-        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
-        Background="{DynamicResource KpPaneBg}">
-  <Window.Styles>
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:KeePassAvalonia.Views"
+             x:Class="KeePassAvalonia.Views.EntryEditorPanel">
+  <UserControl.Styles>
     <Style Selector="TextBlock.fieldLabel">
       <Setter Property="FontSize" Value="12" />
       <Setter Property="FontWeight" Value="SemiBold" />
@@ -13,50 +10,52 @@
       <Setter Property="Margin" Value="0,0,0,6" />
     </Style>
     <Style Selector="TextBox.field">
-      <Setter Property="MinHeight" Value="36" />
+      <Setter Property="MinHeight" Value="34" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
-    <!-- Title in the header: reads as a heading until you edit it -->
+    <!-- Title in the header: reads as a heading, with an underline to show it's editable -->
     <Style Selector="TextBox.headerTitle">
-      <Setter Property="FontSize" Value="20" />
+      <Setter Property="FontSize" Value="18" />
       <Setter Property="FontWeight" Value="SemiBold" />
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0,0,0,1" />
-      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{DynamicResource KpBorder}" />
       <Setter Property="Padding" Value="0,2" />
       <Setter Property="MinHeight" Value="0" />
     </Style>
     <Style Selector="TextBox.headerTitle:pointerover /template/ Border#PART_BorderElement">
       <Setter Property="Background" Value="Transparent" />
-      <Setter Property="BorderBrush" Value="{DynamicResource KpBorder}" />
     </Style>
     <Style Selector="TextBox.headerTitle:focus /template/ Border#PART_BorderElement">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0,0,0,2" />
     </Style>
-  </Window.Styles>
+  </UserControl.Styles>
 
-  <Grid RowDefinitions="Auto,*,Auto">
-    <!-- Header -->
-    <Border Background="{DynamicResource KpWindowBg}" BorderBrush="{DynamicResource KpBorder}" BorderThickness="0,0,0,1"
-            Padding="24,18">
-      <Grid ColumnDefinitions="Auto,*">
-        <Border x:Name="Avatar" Width="44" Height="44" CornerRadius="22" VerticalAlignment="Center">
-          <TextBlock x:Name="AvatarText" Foreground="White" FontWeight="SemiBold" FontSize="18"
-                     HorizontalAlignment="Center" VerticalAlignment="Center" />
-        </Border>
-        <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
-          <TextBox x:Name="TitleBox" Classes="headerTitle" PlaceholderText="Title, e.g. Bank or Email" />
-          <TextBlock x:Name="HistoryText" Classes="caption" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" />
-        </StackPanel>
-      </Grid>
+  <Grid RowDefinitions="Auto,Auto,*,Auto">
+    <!-- Which mode the panel is in -->
+    <Border Background="{DynamicResource KpInfoBg}" Padding="24,6">
+      <TextBlock x:Name="ModeText" Foreground="{DynamicResource KpInfoFg}" FontSize="12" FontWeight="SemiBold" />
     </Border>
 
-    <ScrollViewer Grid.Row="1">
-      <StackPanel Margin="24,20,24,24" Spacing="16">
+    <!-- Header: same place as the title in the details view -->
+    <Grid Grid.Row="1" ColumnDefinitions="Auto,*" Margin="24,16,24,4">
+      <Border x:Name="Avatar" Width="44" Height="44" CornerRadius="22" VerticalAlignment="Center">
+        <TextBlock x:Name="AvatarText" Foreground="White" FontWeight="SemiBold" FontSize="18"
+                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+      </Border>
+      <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+        <TextBox x:Name="TitleBox" Classes="headerTitle" PlaceholderText="Title, e.g. Bank or Email"
+                 AutomationProperties.Name="Title" />
+        <TextBlock x:Name="HistoryText" Classes="caption" Margin="0,4,0,0" TextTrimming="CharacterEllipsis" />
+      </StackPanel>
+    </Grid>
+
+    <ScrollViewer Grid.Row="2">
+      <StackPanel Margin="24,12,24,20" Spacing="14">
         <StackPanel>
           <TextBlock Text="Username" Classes="fieldLabel" />
-          <TextBox x:Name="UserNameBox" Classes="field" />
+          <TextBox x:Name="UserNameBox" Classes="field" AutomationProperties.Name="Username" />
         </StackPanel>
 
         <StackPanel>
@@ -64,7 +63,8 @@
             <TextBlock Text="Password" Classes="fieldLabel" />
             <TextBlock x:Name="StrengthText" Grid.Column="1" FontSize="12" FontWeight="SemiBold" />
           </Grid>
-          <TextBox x:Name="PasswordBox" Classes="field" PasswordChar="•" FontFamily="{StaticResource KpMono}">
+          <TextBox x:Name="PasswordBox" Classes="field" PasswordChar="•" FontFamily="{StaticResource KpMono}"
+                   AutomationProperties.Name="Password">
             <TextBox.InnerRightContent>
               <StackPanel Orientation="Horizontal">
                 <ToggleButton x:Name="RevealToggle" Classes="iconButton" ToolTip.Tip="Show password">
@@ -108,50 +108,51 @@
 
         <StackPanel>
           <TextBlock Text="Website" Classes="fieldLabel" />
-          <TextBox x:Name="UrlBox" Classes="field" PlaceholderText="https://" />
+          <TextBox x:Name="UrlBox" Classes="field" PlaceholderText="https://" AutomationProperties.Name="Website" />
         </StackPanel>
 
-        <Grid ColumnDefinitions="*,16,*">
-          <StackPanel>
-            <TextBlock Text="Group" Classes="fieldLabel" />
-            <ComboBox x:Name="GroupBox" HorizontalAlignment="Stretch" MinHeight="36" MaxDropDownHeight="360">
-              <ComboBox.ItemTemplate>
-                <DataTemplate x:DataType="local:GroupChoice">
-                  <StackPanel Orientation="Horizontal" Spacing="8" Margin="{Binding Indent}">
-                    <Path Classes="icon" Data="{Binding Icon}" Width="14" Height="14" />
-                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
-                  </StackPanel>
-                </DataTemplate>
-              </ComboBox.ItemTemplate>
-              <ComboBox.SelectionBoxItemTemplate>
-                <DataTemplate x:DataType="local:GroupChoice">
-                  <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Path Classes="icon" Data="{Binding Icon}" Width="14" Height="14" />
-                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
-                  </StackPanel>
-                </DataTemplate>
-              </ComboBox.SelectionBoxItemTemplate>
-            </ComboBox>
-          </StackPanel>
-          <StackPanel Grid.Column="2">
-            <TextBlock Text="Expires" Classes="fieldLabel" />
-            <Grid ColumnDefinitions="Auto,*">
-              <CheckBox x:Name="ExpiresCheck" ToolTip.Tip="This entry expires" MinWidth="0" Margin="0,0,4,0" />
-              <CalendarDatePicker x:Name="ExpiryPicker" Grid.Column="1" HorizontalAlignment="Stretch" MinHeight="36"
-                                  IsEnabled="False" Watermark="Never" />
-            </Grid>
-          </StackPanel>
-        </Grid>
+        <StackPanel>
+          <TextBlock Text="Group" Classes="fieldLabel" />
+          <ComboBox x:Name="GroupBox" HorizontalAlignment="Stretch" MinHeight="34" MaxDropDownHeight="360"
+                    AutomationProperties.Name="Group">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="local:GroupChoice">
+                <StackPanel Orientation="Horizontal" Spacing="8" Margin="{Binding Indent}">
+                  <Path Classes="icon" Data="{Binding Icon}" Width="14" Height="14" />
+                  <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                </StackPanel>
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+            <ComboBox.SelectionBoxItemTemplate>
+              <DataTemplate x:DataType="local:GroupChoice">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Path Classes="icon" Data="{Binding Icon}" Width="14" Height="14" />
+                  <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                </StackPanel>
+              </DataTemplate>
+            </ComboBox.SelectionBoxItemTemplate>
+          </ComboBox>
+        </StackPanel>
+
+        <StackPanel>
+          <TextBlock Text="Expires" Classes="fieldLabel" />
+          <Grid ColumnDefinitions="Auto,*">
+            <CheckBox x:Name="ExpiresCheck" ToolTip.Tip="This entry expires" AutomationProperties.Name="Expires"
+                      MinWidth="0" Margin="0,0,4,0" />
+            <CalendarDatePicker x:Name="ExpiryPicker" Grid.Column="1" HorizontalAlignment="Stretch" MinHeight="34"
+                                IsEnabled="False" Watermark="Never" />
+          </Grid>
+        </StackPanel>
 
         <StackPanel>
           <TextBlock Text="Tags" Classes="fieldLabel" />
-          <TextBox x:Name="TagsBox" Classes="field" PlaceholderText="Separate tags with commas" />
+          <TextBox x:Name="TagsBox" Classes="field" PlaceholderText="Separate tags with commas" AutomationProperties.Name="Tags" />
         </StackPanel>
 
         <StackPanel>
           <TextBlock Text="Notes" Classes="fieldLabel" />
           <TextBox x:Name="NotesBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="88" MaxHeight="220"
-                   PlaceholderText="Recovery codes, security questions, anything else" />
+                   PlaceholderText="Recovery codes, security questions, anything else" AutomationProperties.Name="Notes" />
         </StackPanel>
 
         <TextBlock x:Name="OtherDataText" Classes="caption" TextWrapping="Wrap" IsVisible="False" />
@@ -159,14 +160,14 @@
       </StackPanel>
     </ScrollViewer>
 
-    <!-- Footer -->
-    <Border Grid.Row="2" Background="{DynamicResource KpWindowBg}" BorderBrush="{DynamicResource KpBorder}"
-            BorderThickness="0,1,0,0" Padding="24,12">
-      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-        <Button Content="Cancel" MinWidth="96" HorizontalContentAlignment="Center" Click="OnCancel" />
-        <Button Content="Save" Classes="accent" MinWidth="96" HorizontalContentAlignment="Center"
-                IsDefault="True" Click="OnSave" ToolTip.Tip="Ctrl+S" />
-      </StackPanel>
+    <!-- Footer stays put while the fields scroll -->
+    <Border Grid.Row="3" BorderBrush="{DynamicResource KpBorder}" BorderThickness="0,1,0,0" Padding="24,12">
+      <Grid ColumnDefinitions="*,Auto,Auto">
+        <TextBlock Text="Esc to cancel" Classes="caption" VerticalAlignment="Center" />
+        <Button Grid.Column="1" Content="Cancel" MinWidth="88" HorizontalContentAlignment="Center" Click="OnCancel" Margin="0,0,8,0" />
+        <Button x:Name="SaveButton" Grid.Column="2" Content="Save" Classes="accent" MinWidth="88"
+                HorizontalContentAlignment="Center" Click="OnSave" ToolTip.Tip="Ctrl+S" />
+      </Grid>
     </Border>
   </Grid>
-</Window>
+</UserControl>

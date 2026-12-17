@@ -45,7 +45,7 @@
     <Border Background="{DynamicResource KpPaneBg}" BorderBrush="{DynamicResource KpBorder}"
             BorderThickness="0,0,0,1" Padding="12,8">
       <Grid ColumnDefinitions="Auto,*,Auto">
-        <StackPanel Orientation="Horizontal" Spacing="2">
+        <StackPanel Orientation="Horizontal" Spacing="2" IsEnabled="{Binding IsBrowsing}">
           <Button Classes="accent" Click="OnNewEntry" ToolTip.Tip="Ctrl+N" Margin="0,0,8,0">
             <StackPanel Orientation="Horizontal" Spacing="8">
               <Path Classes="icon" Width="13" Height="13" Data="{x:Static svc:Icons.Plus}" />
@@ -85,7 +85,7 @@
           </Button>
         </StackPanel>
         <TextBox x:Name="SearchBox" Grid.Column="2" Width="340" PlaceholderText="Search all entries (Ctrl+F)"
-                 Text="{Binding SearchText}">
+                 Text="{Binding SearchText}" IsEnabled="{Binding IsBrowsing}">
           <TextBox.InnerLeftContent>
             <Path x:Name="SearchIcon" Classes="icon" Margin="10,0,0,0" Width="14" Height="14" />
           </TextBox.InnerLeftContent>
@@ -100,7 +100,7 @@
 
     <Grid Grid.Row="2" ColumnDefinitions="248,*,380">
       <!-- Sidebar -->
-      <Grid RowDefinitions="*,Auto">
+      <Grid RowDefinitions="*,Auto" IsEnabled="{Binding IsBrowsing}">
       <ListBox x:Name="NavList" ContextRequested="OnNavContextRequested" Background="Transparent" Padding="0,8"
                ItemsSource="{Binding Nav}" SelectedItem="{Binding SelectedNav}">
         <ListBox.ItemTemplate>
@@ -130,7 +130,8 @@
       </Grid>
 
       <!-- Entry list -->
-      <Border Grid.Column="1" Background="{DynamicResource KpPaneBg}" BorderBrush="{DynamicResource KpBorder}" BorderThickness="1,0,1,0">
+      <Border Grid.Column="1" Background="{DynamicResource KpPaneBg}" BorderBrush="{DynamicResource KpBorder}" BorderThickness="1,0,1,0"
+              IsEnabled="{Binding IsBrowsing}">
         <Grid RowDefinitions="Auto,Auto,*">
           <Grid ColumnDefinitions="*,Auto" Margin="16,14,16,8">
             <StackPanel>
@@ -174,6 +175,7 @@
 
       <!-- Details -->
       <Grid Grid.Column="2">
+        <Panel IsVisible="{Binding IsBrowsing}">
         <TextBlock Text="Select an entry to see its details." Classes="caption" IsVisible="{Binding !HasSelection}"
                    HorizontalAlignment="Center" VerticalAlignment="Center" />
         <ScrollViewer IsVisible="{Binding HasSelection}">
@@ -271,6 +273,9 @@
             </Button>
           </StackPanel>
         </ScrollViewer>
+        </Panel>
+        <!-- The entry editor replaces the details while editing -->
+        <ContentControl x:Name="EditorHost" IsVisible="{Binding IsEditing}" />
       </Grid>
     </Grid>
 
