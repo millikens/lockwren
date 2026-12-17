@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/Tools/">
+    <Project Path="Tools/SampleDb/SampleDb.csproj" />
+  </Folder>
+  <Project Path="Lockwren/Lockwren.csproj" />
+  <Project Path="Lockwren.Tests/Lockwren.Tests.csproj" />
+  <Project Path="KeePassLib/KeePassLib_Core.csproj" />
+</Solution>

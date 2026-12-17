@@ -1,0 +1,45 @@
+# Lockwren app: developer notes
+
+This is the Lockwren app itself. The [top-level README](../README.md) covers what
+Lockwren is, why it exists, and how to build and run it.
+
+It's built with [Avalonia](https://avaloniaui.net/) 12 on .NET 11, on top of
+KeePass 2.62's core library (`../KeePassLib/KeePassLib_Core.csproj`, built
+without Windows Forms). Avalonia is built from source in `../ThirdParty/`;
+there are no NuGet packages.
+
+## Layout
+
+- `Views/`: the unlock screen (`UnlockView`), the database window
+  (`DatabaseView`), the entry panel (`EntryPanel`) and dialogs.
+- `ViewModels/`: `DatabaseViewModel` holds the open database, the sidebar,
+  search and saving.
+- `Services/`: settings, safe saving (`DatabaseFile`), the clipboard that
+  clears itself (`SecureClipboard`, `WinClipboard`), auto-lock on Windows
+  session events (`WinSession`), password strength, icons, and the checks on
+  which native libraries are loaded (`SystemLibraries`).
+- `Assets/lockwren.ico`: the app and window icon. It's copied from
+  `../branding/lockwren/`, where `make-icons.ps1` draws it along with the macOS
+  `.icns` and the PNG sizes. To change the icon, run the script, then copy the
+  new `.ico` here.
+
+## Settings
+
+Settings are kept in `%APPDATA%\Lockwren\settings.json`, or the matching folder
+on macOS and Linux. If that file doesn't exist yet, the settings from builds
+made before the rename (`%APPDATA%\KeePassAvalonia\settings.json`) are read
+once, and the next save writes the new file.
+
+Settings you can only change in the file:
+
+- `AutoLockMinutes`: lock after this many minutes without input (default 5).
+- `LockWithSystem`: on Windows, also lock when Windows locks or the computer
+  sleeps.
+- `WarnWeakKeySettings`: offer stronger key settings when a database has weak
+  ones.
+- `Theme`: `System`, `Light` or `Dark`.
+
+## Version
+
+The version is set once, in `Lockwren.csproj` (`<Version>`). The unlock screen
+reads it, and KeePassLib's version (`PwDefs.VersionString`), from the builds.

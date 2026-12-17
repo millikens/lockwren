@@ -1,0 +1,155 @@
+using System.Security.Cryptography;
+using System.Text;
+using Avalonia.Controls;
+using Avalonia.Input.Platform;
+using Avalonia.Threading;
+
+namespace Lockwren.Services;
+
+/// <summary>
+/// Copies secrets and clears them from the clipboard after a delay, but
+/// only if the clipboard still holds what this app put there. All copying in
+/// the app goes through here, including Ctrl+C in text boxes.
+/// </summary>
+public sealed class SecureClipboard
+{
+	public const int ClearAfterSeconds = 12;
+
+	private readonly DispatcherTimer m_timer;
+	private TopLevel? m_top;
+	private int m_nSecondsLeft;
+	private string m_strWhat = string.Empty;
+	private uint m_uWinSequence;
+
+	// Non-Windows only: recognises our text without keeping it
+	private static readonly byte[] g_pbTagKey = RandomNumberGenerator.GetBytes(32);
+	private byte[]? m_pbOwnTag;
+
+	public static SecureClipboard Instance { get; } = new SecureClipboard();
+
+	/// <summary>Status text to show, or null when nothing is pending.</summary>
+	public event Action<string?>? StatusChanged;
+
+	private SecureClipboard()
+	{
+		m_timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+		m_timer.Tick += async (s, e) =>
+		{
+			if(--m_nSecondsLeft > 0) { Report(); return; }
+			if(!await ClearAsync()) m_timer.Start(); // Clipboard busy: try again in a second
+		};
+	}
+
+	public bool IsPending => m_timer.IsEnabled;
+
+	/// <summary>Sends copy and cut in every text box through this class.</summary>
+	public static void RouteTextBoxes()
+	{
+		TextBox.CopyingToClipboardEvent.AddClassHandler<TextBox>((tb, e) => { e.Handled = true; CopySelection(tb, false); });
+		TextBox.CuttingToClipboardEvent.AddClassHandler<TextBox>((tb, e) => { e.Handled = true; CopySelection(tb, true); });
+		SelectableTextBlock.CopyingToClipboardEvent.AddClassHandler<SelectableTextBlock>((tb, e) =>
+		{
+			e.Handled = true;
+			if(TopLevel.GetTopLevel(tb) is TopLevel top && !string.IsNullOrEmpty(tb.SelectedText))
+				_ = Instance.CopyAsync(top, tb.SelectedText, "Text");
+		});
+	}
+
+	private static async void CopySelection(TextBox tb, bool bCut)
+	{
+		if(tb.PasswordChar != default || TopLevel.GetTopLevel(tb) is not TopLevel top) return;
+		string str = tb.SelectedText;
+		if(string.IsNullOrEmpty(str)) return;
+		// Cut removes the text only once it is safely on the clipboard
+		if(await Instance.CopyAsync(top, str, "Text") && bCut && !tb.IsReadOnly) tb.SelectedText = string.Empty;
+	}
+
+	/// <summary>Returns false, with nothing copied, if the clipboard can't be
+	/// used or (on Windows) can't be told to keep the text out of its history.</summary>
+	public async Task<bool> CopyAsync(TopLevel top, string strText, string strWhat)
+	{
+		// A popup such as the password generator can close before the text is cleared
+		if(top is not Window && Avalonia.Application.Current?.ApplicationLifetime is
+			Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime { MainWindow: Window wMain })
+			top = wMain;
+
+		uint uSequence = 0;
+		byte[]? pbTag = null;
+		if(OperatingSystem.IsWindows())
+		{
+			IntPtr hWnd = top.TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
+			if(!WinClipboard.TrySetText(hWnd, strText, out uSequence)) return Failed(strWhat);
+		}
+		else
+		{
+			IClipboard? cb = top.Clipboard;
+			if(cb == null) return Failed(strWhat);
+			try { await cb.SetTextAsync(strText); }
+			catch(Exception) { return Failed(strWhat); }
+			pbTag = Tag(strText);
+		}
+
+		m_top = top;
+		m_uWinSequence = uSequence;
+		m_pbOwnTag = pbTag;
+		m_strWhat = strWhat;
+		m_nSecondsLeft = ClearAfterSeconds;
+		m_timer.Stop();
+		m_timer.Start();
+		Report();
+		return true;
+	}
+
+	private bool Failed(string strWhat)
+	{
+		StatusChanged?.Invoke($"{strWhat} not copied: another program is using the clipboard. Try again.");
+		return false;
+	}
+
+	private static byte[] Tag(string str) => HMACSHA256.HashData(g_pbTagKey, Encoding.UTF8.GetBytes(str));
+
+	/// <summary>Clears the clipboard now if it still holds our text. Returns
+	/// false if that has to be tried again.</summary>
+	public async Task<bool> ClearAsync()
+	{
+		m_timer.Stop();
+		TopLevel? top = m_top;
+
+		try
+		{
+			if(m_uWinSequence != 0 && OperatingSystem.IsWindows())
+			{
+				if(WinClipboard.GetClipboardSequenceNumber() == m_uWinSequence &&
+					!WinClipboard.Clear(top?.TryGetPlatformHandle()?.Handle ?? IntPtr.Zero)) return false;
+			}
+			else if(m_pbOwnTag != null && top?.Clipboard != null)
+			{
+				string? strNow = await top.Clipboard.TryGetTextAsync();
+				if(strNow != null && CryptographicOperations.FixedTimeEquals(Tag(strNow), m_pbOwnTag))
+					await top.Clipboard.ClearAsync();
+			}
+		}
+		catch(Exception) { return false; }
+
+		m_pbOwnTag = null;
+		m_uWinSequence = 0;
+		StatusChanged?.Invoke(null);
+		return true;
+	}
+
+	/// <summary>Clears the clipboard before locking or closing: a few tries,
+	/// then (while the app keeps running) the timer carries on.</summary>
+	public async Task ClearNowAsync()
+	{
+		for(int i = 0; i < 5; ++i)
+		{
+			if(await ClearAsync()) return;
+			await Task.Delay(200);
+		}
+		m_nSecondsLeft = 1;
+		m_timer.Start();
+	}
+
+	private void Report() =>
+		StatusChanged?.Invoke($"{m_strWhat} copied · clipboard clears in {m_nSecondsLeft} s");
+}

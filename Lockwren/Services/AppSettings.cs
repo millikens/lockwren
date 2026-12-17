@@ -1,0 +1,72 @@
+using System.Text.Json;
+
+namespace Lockwren.Services;
+
+/// <summary>Small per-user settings file; never holds secrets.</summary>
+public sealed class AppSettings
+{
+	public string? LastDatabasePath { get; set; }
+	public string? LastKeyFilePath { get; set; }
+
+	/// <summary>Most recently opened first.</summary>
+	public List<string> RecentDatabases { get; set; } = new List<string>();
+	public int AutoLockMinutes { get; set; } = 5;
+
+	/// <summary>Lock when Windows is locked or the computer goes to sleep.</summary>
+	public bool LockWithSystem { get; set; } = true;
+
+	/// <summary>Offer to strengthen databases with weak key settings.</summary>
+	public bool WarnWeakKeySettings { get; set; } = true;
+
+	/// <summary>Write the file a moment after each change.</summary>
+	public bool AutoSave { get; set; } = true;
+
+	/// <summary>System (follow the OS), Light or Dark.</summary>
+	public string Theme { get; set; } = "System";
+
+	private static readonly string g_strDefaultPath = Path.Combine(
+		Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+		"Lockwren", "settings.json");
+
+	/// <summary>Where builds before the Lockwren rename kept their settings.
+	/// Read once if there is no Lockwren file yet; the next save writes the new one.</summary>
+	private static readonly string g_strLegacyPath = Path.Combine(
+		Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+		"KeePassAvalonia", "settings.json");
+
+	/// <summary>Set by the tests, so they leave the user's settings alone.</summary>
+	internal static string FilePath { get; set; } = g_strDefaultPath;
+
+	public static AppSettings Load()
+	{
+		try
+		{
+			string strPath = FilePath;
+			if(!File.Exists(strPath) && (strPath == g_strDefaultPath) && File.Exists(g_strLegacyPath))
+				strPath = g_strLegacyPath;
+			if(File.Exists(strPath))
+				return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(strPath)) ?? new AppSettings();
+		}
+		catch(Exception) { } // Corrupt or unreadable: start fresh
+		return new AppSettings();
+	}
+
+	public void AddRecent(string strPath)
+	{
+		RecentDatabases.RemoveAll(s => string.Equals(s, strPath, StringComparison.OrdinalIgnoreCase));
+		RecentDatabases.Insert(0, strPath);
+		if(RecentDatabases.Count > 6) RecentDatabases.RemoveRange(6, RecentDatabases.Count - 6);
+		LastDatabasePath = strPath;
+	}
+
+	public void Save()
+	{
+		try
+		{
+			Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+			File.WriteAllText(FilePath, JsonSerializer.Serialize(this,
+				new JsonSerializerOptions { WriteIndented = true }));
+		}
+		catch(Exception) { } // Settings are a convenience only
+	}
+}

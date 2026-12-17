@@ -1,0 +1,190 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Lockwren.Views.UnlockView">
+  <UserControl.Styles>
+    <Style Selector="TextBlock.brandPoint">
+      <Setter Property="Foreground" Value="#E6FFFFFF" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Path.brandCheck">
+      <Setter Property="Width" Value="14" />
+      <Setter Property="Height" Value="14" />
+      <Setter Property="Stretch" Value="Uniform" />
+      <Setter Property="Stroke" Value="#BFFFFFFF" />
+      <Setter Property="StrokeThickness" Value="1.8" />
+      <Setter Property="StrokeLineCap" Value="Round" />
+      <Setter Property="StrokeJoin" Value="Round" />
+      <Setter Property="Margin" Value="0,0,10,0" />
+    </Style>
+    <Style Selector="TextBlock.fieldLabel">
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Margin" Value="0,0,0,6" />
+    </Style>
+    <Style Selector="Button.databasePicker">
+      <Setter Property="Background" Value="{DynamicResource KpWindowBg}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource KpBorder}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Padding" Value="14,10" />
+      <Setter Property="CornerRadius" Value="6" />
+    </Style>
+    <Style Selector="TextBox.error /template/ Border#PART_BorderElement">
+      <Setter Property="BorderBrush" Value="{DynamicResource KpBad}" />
+    </Style>
+    <Style Selector="TextBox.error:pointerover /template/ Border#PART_BorderElement">
+      <Setter Property="BorderBrush" Value="{DynamicResource KpBad}" />
+    </Style>
+    <Style Selector="TextBox.error:focus /template/ Border#PART_BorderElement">
+      <Setter Property="BorderBrush" Value="{DynamicResource KpBad}" />
+    </Style>
+    <Style Selector="Button.link">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Foreground" Value="{DynamicResource KpLink}" />
+    </Style>
+    <Style Selector="Button.link:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource KpLink}" />
+    </Style>
+    <Style Selector="Button.link:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid ColumnDefinitions="400,*">
+    <!-- Brand panel -->
+    <Border Background="{DynamicResource KpBrandBg}">
+      <Grid Margin="48,56">
+        <StackPanel VerticalAlignment="Top" Spacing="20">
+          <!-- Lockwren mark: the wren from the app icon, with the eye and keyhole cut through -->
+          <Path Width="72" Height="66" Stretch="Uniform" Fill="White" HorizontalAlignment="Left"
+                AutomationProperties.Name="Lockwren logo">
+            <Path.Data>
+              <CombinedGeometry GeometryCombineMode="Exclude">
+                <CombinedGeometry.Geometry1>
+                  <StreamGeometry>M90 40 C84 36 80 28 70 28 C60 28 55 36 53 42 C48 46 40 46 34 42 C30 34 26 22 22 14 C20 12 16 13 16 17 C17 30 20 44 24 54 C28 72 44 80 58 76 C72 72 80 60 80 50 C82 46 86 44 90 40 Z</StreamGeometry>
+                </CombinedGeometry.Geometry1>
+                <CombinedGeometry.Geometry2>
+                  <GeometryGroup FillRule="NonZero">
+                    <EllipseGeometry Center="74.5,37.5" RadiusX="2.5" RadiusY="2.5" />
+                    <EllipseGeometry Center="50.5,55.5" RadiusX="6.5" RadiusY="6.5" />
+                    <StreamGeometry>M47.5 59 L53.5 59 L56 72 L45 72 Z</StreamGeometry>
+                  </GeometryGroup>
+                </CombinedGeometry.Geometry2>
+              </CombinedGeometry>
+            </Path.Data>
+          </Path>
+          <StackPanel Spacing="8">
+            <!-- Two-tone wordmark: "wren" in a lighter blue -->
+            <TextBlock FontSize="32" FontWeight="SemiBold" Foreground="White"
+                       AutomationProperties.Name="Lockwren">
+              <Run Text="Lock" /><Run Text="wren" Foreground="#A9D1F7" />
+            </TextBlock>
+            <TextBlock Text="Your passwords, encrypted and kept only where you choose."
+                       FontSize="15" Foreground="#E6FFFFFF" TextWrapping="Wrap" MaxWidth="280"
+                       HorizontalAlignment="Left" LineHeight="22" />
+          </StackPanel>
+        </StackPanel>
+
+        <StackPanel VerticalAlignment="Bottom" Spacing="12">
+          <StackPanel Orientation="Horizontal">
+            <Path x:Name="Check1" Classes="brandCheck" />
+            <TextBlock Classes="brandPoint" Text="AES-256 or ChaCha20 encryption" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal">
+            <Path x:Name="Check2" Classes="brandCheck" />
+            <TextBlock Classes="brandPoint" Text="Argon2 protects your master password" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal">
+            <Path x:Name="Check3" Classes="brandCheck" />
+            <TextBlock Classes="brandPoint" Text="Works offline, no account needed" />
+          </StackPanel>
+          <!-- Filled in from the app and KeePassLib versions -->
+          <TextBlock x:Name="VersionText" FontSize="12" LineHeight="18"
+                     Foreground="#99FFFFFF" Margin="0,16,0,0" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- Form -->
+    <Border Grid.Column="1" Background="{DynamicResource KpPaneBg}">
+      <ScrollViewer>
+        <StackPanel Width="400" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,40" Spacing="22">
+          <StackPanel Spacing="6">
+            <TextBlock x:Name="Heading" Text="Welcome back" FontSize="28" FontWeight="SemiBold" />
+            <TextBlock x:Name="Subheading" Foreground="{DynamicResource KpSubtle}" FontSize="14" TextWrapping="Wrap" />
+          </StackPanel>
+
+          <!-- Database -->
+          <StackPanel>
+            <TextBlock x:Name="DatabaseLabel" Text="Database" Classes="fieldLabel" />
+            <Button x:Name="DatabaseButton" Classes="databasePicker" Click="OnDatabaseButton">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <Path x:Name="DatabaseIcon" Classes="icon" Width="22" Height="22" Margin="0,0,12,0" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                  <TextBlock x:Name="FileNameText" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                  <TextBlock x:Name="FilePathText" Classes="caption" TextTrimming="PathSegmentEllipsis" />
+                </StackPanel>
+                <Path x:Name="ChevronIcon" Grid.Column="2" Classes="icon" Width="12" Height="12" Margin="12,0,0,0" />
+              </Grid>
+            </Button>
+          </StackPanel>
+
+          <!-- Master password -->
+          <StackPanel>
+            <TextBlock Text="Master password" Classes="fieldLabel" />
+            <TextBox x:Name="PasswordBox" Classes="large" PasswordChar="•" IsUndoEnabled="False">
+              <TextBox.InnerLeftContent>
+                <Path x:Name="KeyIcon" Classes="icon" Margin="12,0,2,0" Opacity="0.7" />
+              </TextBox.InnerLeftContent>
+              <TextBox.InnerRightContent>
+                <ToggleButton x:Name="RevealToggle" Classes="iconButton" IsCheckedChanged="OnRevealChanged"
+                              ToolTip.Tip="Show password">
+                  <Path x:Name="RevealIcon" Classes="icon" />
+                </ToggleButton>
+              </TextBox.InnerRightContent>
+            </TextBox>
+            <!-- Always takes its line, so an error doesn't move anything -->
+            <TextBlock x:Name="ErrorText" Foreground="{DynamicResource KpBad}" FontSize="12.5" TextWrapping="Wrap"
+                       MinHeight="18" Margin="0,6,0,-14" />
+          </StackPanel>
+
+          <!-- New database: confirm password -->
+          <StackPanel x:Name="ConfirmPanel" IsVisible="False">
+            <TextBlock Text="Repeat master password" Classes="fieldLabel" />
+            <TextBox x:Name="ConfirmBox" Classes="large" PasswordChar="•" IsUndoEnabled="False" />
+            <ProgressBar x:Name="NewStrengthBar" Minimum="0" Maximum="1" Height="4" MinHeight="4" Margin="0,10,0,4" />
+            <TextBlock x:Name="NewStrengthText" Classes="caption" />
+          </StackPanel>
+
+          <!-- Optional key file -->
+          <StackPanel>
+            <Button x:Name="AddKeyFileButton" Content="Use a key file as well" Classes="link" Click="OnChooseKeyFile" />
+            <Border x:Name="KeyFileRow" IsVisible="False" Background="{DynamicResource KpChipBg}" CornerRadius="6" Padding="12,8">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <Path x:Name="KeyFileIcon" Classes="icon" Margin="0,0,10,0" />
+                <TextBlock x:Name="KeyFileText" Grid.Column="1" VerticalAlignment="Center" TextTrimming="PathSegmentEllipsis" />
+                <Button Grid.Column="2" Content="Remove" Classes="link" Margin="12,0,0,0" Click="OnRemoveKeyFile" />
+              </Grid>
+            </Border>
+          </StackPanel>
+
+          <Button x:Name="PrimaryButton" Classes="accent" Content="Unlock" IsDefault="True"
+                  HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                  MinHeight="42" FontSize="15" FontWeight="SemiBold" Click="OnPrimary" />
+
+          <Rectangle x:Name="SwitchModeLine" Height="1" Fill="{DynamicResource KpBorder}" />
+
+          <StackPanel x:Name="SwitchModeRow" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="6">
+            <TextBlock x:Name="SwitchModePrompt" Foreground="{DynamicResource KpSubtle}" VerticalAlignment="Center" />
+            <Button x:Name="SwitchModeButton" Classes="link" Click="OnSwitchMode" />
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+    </Border>
+  </Grid>
+</UserControl>

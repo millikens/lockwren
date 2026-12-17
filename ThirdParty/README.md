@@ -1,6 +1,6 @@
 # Third-party code bundled with KeePass (Avalonia UI)
 
-The cross-platform UI (`KeePassAvalonia`) is built on the Avalonia UI toolkit.
+The cross-platform UI (`Lockwren`) is built on the Avalonia UI toolkit.
 Like the original KeePass, the solution uses **no NuGet packages**. Every
 library is built here from source, except for a few prebuilt native graphics
 libraries (listed below with checksums). The toolkit's own network code has been
@@ -11,7 +11,7 @@ succeeds and downloads nothing:
 
 ```powershell
 $env:NUGET_PACKAGES = "$env:TEMP\empty-pkgs"
-dotnet build KeePassAvalonia\KeePassAvalonia.csproj -c Release -p:RestoreSources="$env:TEMP\empty-feed"
+dotnet build Lockwren\Lockwren.csproj -c Release -p:RestoreSources="$env:TEMP\empty-feed"
 ```
 
 Requirements: the .NET 11 SDK. The XAML compiler and the code generator are
@@ -138,7 +138,7 @@ Security changes (behaviour differs from upstream on purpose):
   a masked box, which replaced the password with bullets.
 * `BclLauncher.cs`: `xdg-open` and `open` are started by full path.
 * `UnmanagedMethods.cs`: `LoadLibrary` only looks in the Windows system folder.
-  (For other imports see `KeePassAvalonia/Services/SystemLibraries.cs`.)
+  (For other imports see `Lockwren/Services/SystemLibraries.cs`.)
 * `OleDataObjectHelper.cs`: clipboard text is never read past its end.
 
 SkiaSharp is 4.159.0, newer than the 3.119.4 that Avalonia 12.2.2 ships with.
@@ -151,7 +151,7 @@ changes are the ones described above.
 
 ## How the app uses it
 
-`KeePassAvalonia.csproj` imports `Avalonia.App.props` at the top and
+`Lockwren.csproj` imports `Avalonia.App.props` at the top and
 `Avalonia.App.targets` at the bottom. These replace the Avalonia NuGet
 packages. They:
 

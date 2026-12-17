@@ -1,0 +1,134 @@
+<p align="center">
+  <img src="branding/lockwren/png/lockwren-128.png" width="96" height="96" alt="Lockwren icon: a white wren with a keyhole on a blue tile">
+</p>
+
+<h1 align="center">Lockwren</h1>
+
+<p align="center">
+  The KeePass engine you already trust, with a modern, easier and better-looking app around it.<br>
+  Windows, macOS and Linux · .NET 11 · Avalonia · opens and saves standard <code>.kdbx</code> files
+</p>
+
+---
+
+## Why Lockwren
+
+I've trusted KeePass with my passwords for years. It's open source, it works
+offline, nobody holds my vault but me, and its encryption has stood up to
+scrutiny for over two decades. I didn't want to give any of that up.
+
+But the app around that engine shows its age: a Windows Forms window built on
+the .NET Framework, dense menus and dialogs, and no real home on macOS or
+Linux. Lockwren keeps KeePass's core and replaces everything you look at:
+
+- **The same security.** The encryption, key derivation and `.kdbx` file
+  format come from KeePass's own library, `KeePassLib` 2.62, not a
+  reimplementation. Your existing databases open as they are, and KeePass and
+  other KeePass apps can still open them.
+- **Easier to use.** One window with a sidebar, search as you type, and an
+  entry panel you view and edit in place. Changes save on their own. Common
+  jobs take one click instead of a trip through menus and dialogs.
+- **Nicer to look at.** A clean Windows 11-style design that follows your
+  light or dark setting, with a calm unlock screen.
+- **Up to date.** .NET 11 and the Avalonia UI toolkit, so one codebase runs on
+  Windows, macOS and Linux.
+
+## What stays from KeePass
+
+Lockwren 26.1.0 is built on **KeePass 2.62** by Dominik Reichl.
+
+- `KeePassLib/` is the KeePass 2.62 source, imported unmodified in the first
+  commit (`a113786`). Since then it has changed in 14 files, about 590 lines,
+  almost all of them additions. The changes:
+  - Replace .NET Framework and Windows Forms pieces that don't exist on .NET 11.
+  - Let a slow key derivation be cancelled, in place of `Thread.Abort`.
+  - Make saving safer: write a new file, then swap it in.
+  - Fix one finding from a security review: a damaged or crafted file could
+    make the reader set aside far more memory than the file holds.
+
+  The encryption ciphers, key derivation and file format code are KeePass's.
+  To see every line that changed, run `git diff a113786 -- KeePassLib`.
+- The original KeePass app (`KeePass/`) and its solutions are kept for
+  reference and comparison. Lockwren doesn't use them.
+- Like KeePass, the app uses **no NuGet packages**. The UI toolkit is built
+  here from source, with its network code removed. See
+  [ThirdParty/README.md](ThirdParty/README.md) for what is bundled, the
+  licences, and the few prebuilt native graphics libraries, with their
+  checksums.
+
+## What Lockwren adds
+
+- Unlock with a master password, a key file or both, or create a new database
+  with Argon2id and KeePass's default settings.
+- A sidebar of groups, plus smart views for entries that are expiring soon,
+  weak, or reused.
+- Search as you type across title, username, website, notes, tags and group.
+- An entry panel that views and edits in place, with a password generator and
+  strength meter. Every edit keeps the previous version in the entry's history.
+- Auto-save, with Undo for moves and deletes. If the file changed somewhere
+  else, it asks first and can merge both versions.
+- Copied passwords are cleared from the clipboard after 12 seconds. On
+  Windows they also stay out of clipboard history and cloud clipboard sync.
+- Locks after 5 minutes without input and, on Windows, when Windows locks or
+  the computer sleeps. Unsaved changes wait behind the lock screen.
+- Offers stronger key settings when a database has weak ones.
+
+## Status
+
+Lockwren is new, so set your expectations accordingly:
+
+- **Only Windows has been run so far.** macOS and Linux builds compile but
+  haven't been tested.
+- **It hasn't had an independent security audit.** The database engine is
+  KeePass's, but the app around it is new code.
+- **Not there yet:** auto-type, browser integration, OTP codes, editing
+  attachments and custom fields (they're kept intact), import and export,
+  changing the master key, plugins, translations, and installers.
+
+Keep a backup of your database, and keep classic KeePass at hand while
+Lockwren matures.
+
+## Build and run
+
+You need the [.NET 11 SDK](https://dotnet.microsoft.com/download). Nothing
+else is downloaded.
+
+```powershell
+dotnet build Lockwren.slnx -c Release
+dotnet Lockwren\bin\Release\net11.0\Lockwren.dll [database.kdbx] [--theme=system|light|dark]
+```
+
+The security and data-safety tests run on Windows. They use made-up data,
+their own settings and their own clipboard:
+
+```powershell
+dotnet run --project Lockwren.Tests -c Release
+```
+
+To get a throwaway database with made-up entries for trying the app:
+
+```powershell
+dotnet run --project Tools\SampleDb -c Release -- test.kdbx <password>
+```
+
+## Repository layout
+
+| Folder | What it is |
+|---|---|
+| `Lockwren/` | The app: views, view models and services. Developer notes are in [Lockwren/README.md](Lockwren/README.md). |
+| `Lockwren.Tests/` | Security and data-safety tests |
+| `KeePassLib/` | KeePass 2.62's core library, built for .NET 11 without Windows Forms (`KeePassLib_Core.csproj`) |
+| `ThirdParty/` | Avalonia and its dependencies, built from source |
+| `branding/lockwren/` | The app icon in every size, and `make-icons.ps1`, which draws it |
+| `Tools/SampleDb/` | Writes a sample database |
+| `KeePass/`, `KeePass*.sln`, `Build/`, `Docs/`, `Ext/`, `Translation/`, `ShInstUtil/` | The original KeePass 2.62 source, kept for reference |
+
+## Licence and credits
+
+Lockwren is free software under the **GNU General Public License, version 2
+or later**, the same licence as KeePass. See [Docs/License.txt](Docs/License.txt).
+
+KeePass is Copyright © 2003–2026 Dominik Reichl. Lockwren isn't made or
+endorsed by the KeePass project. It's an independent app built on KeePass's
+open-source library. The bundled third-party code is under MIT, BSD or similar
+licences, listed in [ThirdParty/README.md](ThirdParty/README.md).

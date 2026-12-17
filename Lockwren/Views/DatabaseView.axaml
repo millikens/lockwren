@@ -1,0 +1,244 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Lockwren.ViewModels"
+             xmlns:svc="using:Lockwren.Services"
+             xmlns:local="using:Lockwren.Views"
+             x:Class="Lockwren.Views.DatabaseView"
+             x:DataType="vm:DatabaseViewModel">
+  <UserControl.Styles>
+    <Style Selector="ListBox#NavList ListBoxItem" x:DataType="vm:NavItem">
+      <Setter Property="IsEnabled" Value="{Binding IsSelectable}" />
+      <Setter Property="Padding" Value="12,7" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Margin" Value="6,1" />
+    </Style>
+    <Style Selector="ListBox#EntryList ListBoxItem">
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Padding" Value="16,6" />
+    </Style>
+    <Style Selector="TextBlock.caption.warn">
+      <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
+    </Style>
+    <Style Selector="Border.navRow">
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.navRow.drop">
+      <Setter Property="Background" Value="{DynamicResource KpInfoBg}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource KpLink}" />
+    </Style>
+    <Style Selector="Border.toast">
+      <Setter Property="Opacity" Value="0" />
+      <Setter Property="RenderTransform" Value="translateY(10px)" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <DoubleTransition Property="Opacity" Duration="0:0:0.2" />
+          <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.2" Easing="CubicEaseOut" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Border.toast.shown">
+      <Setter Property="Opacity" Value="1" />
+      <Setter Property="RenderTransform" Value="translateY(0px)" />
+    </Style>
+    <!-- Undo stays readable on hover rather than taking a button background -->
+    <Style Selector="Border.toast Button:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource KpLink}" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid RowDefinitions="Auto,Auto,*">
+    <!-- Command bar -->
+    <Border Background="{DynamicResource KpPaneBg}" BorderBrush="{DynamicResource KpBorder}"
+            BorderThickness="0,0,0,1" Padding="12,8">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <StackPanel Orientation="Horizontal" Spacing="2" IsEnabled="{Binding IsBrowsing}">
+          <Button Classes="accent" Click="OnNewEntry" ToolTip.Tip="Ctrl+N" Margin="0,0,8,0">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Path Classes="icon" Width="13" Height="13" Data="{x:Static svc:Icons.Plus}" />
+              <TextBlock Text="New entry" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Classes="command" Click="OnCopyUserName" IsEnabled="{Binding HasSelection}" ToolTip.Tip="Ctrl+B">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Path Classes="icon" Data="{x:Static svc:Icons.User}" />
+              <TextBlock Text="Copy username" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Classes="command" Click="OnCopyPassword" IsEnabled="{Binding HasSelection}" ToolTip.Tip="Ctrl+C">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Path Classes="icon" Data="{x:Static svc:Icons.Password}" />
+              <TextBlock Text="Copy password" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Classes="command" Click="OnOpenUrl" IsEnabled="{Binding HasSelection}" ToolTip.Tip="Ctrl+U">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Path Classes="icon" Data="{x:Static svc:Icons.External}" />
+              <TextBlock Text="Open website" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Rectangle Width="1" Fill="{DynamicResource KpBorder}" Margin="6,4" />
+          <!-- With auto-save this reports the state ("Saved", "Saving…"); the
+               chevron holds the switch for it -->
+          <Button x:Name="SaveButton" Classes="command" Click="OnSave" IsEnabled="{Binding CanSave}"
+                  ToolTip.Tip="{Binding SaveTip}" MinWidth="104" HorizontalContentAlignment="Left">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Panel>
+                <Path Classes="icon" Data="{x:Static svc:Icons.Save}" IsVisible="{Binding !ShowSavedTick}" />
+                <Path Classes="icon saved" Data="{x:Static svc:Icons.Check}" IsVisible="{Binding ShowSavedTick}" />
+              </Panel>
+              <TextBlock Text="{Binding SaveLabel}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Classes="command" Padding="4,0" Margin="-2,0,0,0" ToolTip.Tip="Save options"
+                  AutomationProperties.Name="Save options">
+            <Path Classes="icon" Width="10" Height="10" Data="{x:Static svc:Icons.ChevronDown}" />
+            <Button.Flyout>
+              <Flyout Placement="BottomEdgeAlignedLeft">
+                <StackPanel Width="280" Spacing="6" Margin="4">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="Save changes automatically" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <ToggleSwitch Grid.Column="1" IsChecked="{Binding AutoSave}" OnContent="" OffContent=""
+                                  MinWidth="0" AutomationProperties.Name="Save changes automatically" />
+                  </Grid>
+                  <TextBlock Classes="caption" TextWrapping="Wrap"
+                             Text="Each change is written to the file a moment after you make it. Moves and deletes can be undone from the message that appears." />
+                </StackPanel>
+              </Flyout>
+            </Button.Flyout>
+          </Button>
+          <Button Classes="command" Click="OnLock" ToolTip.Tip="Ctrl+L">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Path Classes="icon" Data="{x:Static svc:Icons.Lock}" />
+              <TextBlock Text="Lock" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+        <TextBox x:Name="SearchBox" Grid.Column="2" Width="340" PlaceholderText="Search all entries (Ctrl+F)"
+                 Text="{Binding SearchText}" IsEnabled="{Binding IsBrowsing}">
+          <TextBox.InnerLeftContent>
+            <Path x:Name="SearchIcon" Classes="icon" Margin="10,0,0,0" Width="14" Height="14" />
+          </TextBox.InnerLeftContent>
+        </TextBox>
+      </Grid>
+    </Border>
+
+    <Grid Grid.Row="2" ColumnDefinitions="248,*,380">
+      <!-- Sidebar -->
+      <Grid RowDefinitions="*,Auto" IsEnabled="{Binding IsBrowsing}">
+      <ListBox x:Name="NavList" ContextRequested="OnNavContextRequested" Background="Transparent" Padding="0,8"
+               ItemsSource="{Binding Nav}" SelectedItem="{Binding SelectedNav}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:NavItem">
+            <!-- Fills the item's padding so the drop highlight covers the whole row -->
+            <Border Classes="navRow" Classes.drop="{Binding IsDropTarget}" Margin="-12,-7" Padding="12,7">
+              <Grid ColumnDefinitions="Auto,*,Auto" Margin="{Binding Indent}">
+                <Path Classes="icon" Data="{Binding Icon}" IsVisible="{Binding !IsHeader}" Margin="0,0,12,0" />
+                <TextBlock Grid.Column="1" Text="{Binding Label}" IsVisible="{Binding !IsHeader}"
+                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="1" Text="{Binding Label}" IsVisible="{Binding IsHeader}"
+                           FontSize="12" FontWeight="SemiBold" Margin="0,8,0,0" />
+                <TextBlock Grid.Column="2" Text="{Binding Count}" IsVisible="{Binding ShowCount}"
+                           Classes="caption" Classes.warn="{Binding IsAttention}" VerticalAlignment="Center" />
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <Button Grid.Row="1" Classes="command" Margin="8,4,8,10" HorizontalAlignment="Stretch"
+              Click="OnNewGroup" ToolTip.Tip="New group inside the selected group">
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <Path x:Name="NewGroupIcon" Classes="icon" />
+          <TextBlock Text="New group" VerticalAlignment="Center" />
+        </StackPanel>
+      </Button>
+      </Grid>
+
+      <!-- Entry list -->
+      <Border Grid.Column="1" Background="{DynamicResource KpPaneBg}" BorderBrush="{DynamicResource KpBorder}" BorderThickness="1,0,1,0"
+              IsEnabled="{Binding IsBrowsing}">
+        <Grid RowDefinitions="Auto,Auto,*">
+          <Grid ColumnDefinitions="*,Auto" Margin="16,14,16,8">
+            <StackPanel>
+              <TextBlock Text="{Binding ListTitle}" FontSize="20" FontWeight="SemiBold" />
+              <TextBlock Text="{Binding ListCountText}" Classes="caption" />
+            </StackPanel>
+            <ComboBox Grid.Column="1" VerticalAlignment="Center" ItemsSource="{Binding SortOptions}"
+                      SelectedIndex="{Binding SortIndex}" />
+          </Grid>
+          <Grid Grid.Row="1" ColumnDefinitions="44,2*,1.3*,120" Margin="16,0,16,4">
+            <TextBlock Grid.Column="1" Text="Name" Classes="caption" />
+            <TextBlock Grid.Column="2" Text="Website" Classes="caption" />
+            <TextBlock Grid.Column="3" Text="Modified" Classes="caption" />
+          </Grid>
+          <ListBox x:Name="EntryList" Grid.Row="2" Background="Transparent"
+                   ItemsSource="{Binding Entries}" SelectedItem="{Binding SelectedEntry}"
+                   DoubleTapped="OnEntryDoubleTapped">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:EntryItem">
+                <Grid ColumnDefinitions="44,2*,1.3*,120" Height="40">
+                  <Border Width="30" Height="30" CornerRadius="15" Background="{Binding AvatarBrush}" HorizontalAlignment="Left">
+                    <TextBlock Text="{Binding Initial}" Foreground="White" FontWeight="SemiBold"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                  </Border>
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
+                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding DisplayUserName}" Classes="caption" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                  <TextBlock Grid.Column="2" Text="{Binding DisplayHost}" Classes="caption"
+                             VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" />
+                  <TextBlock Grid.Column="3" Text="{Binding ListDetail}" Classes="caption"
+                             Classes.warn="{Binding NeedsAttention}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <TextBlock Grid.Row="2" Text="{Binding EmptyText}" IsVisible="{Binding IsListEmpty}" Classes="caption"
+                     HorizontalAlignment="Center" Margin="0,48,0,0" />
+        </Grid>
+      </Border>
+
+      <!-- Details: one panel that views and edits the entry in place -->
+      <Grid Grid.Column="2">
+        <TextBlock Text="Select an entry to see its details." Classes="caption" IsVisible="{Binding ShowEmptyDetails}"
+                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+        <local:EntryPanel x:Name="DetailsPanel" />
+      </Grid>
+    </Grid>
+
+    <!-- Drag preview while moving an entry or group -->
+    <Canvas x:Name="DragLayer" Grid.RowSpan="3" IsHitTestVisible="False">
+      <!-- Where a dragged group will land between two others -->
+      <Border x:Name="DropLine" IsVisible="False" Height="2" CornerRadius="1" Background="{DynamicResource KpLink}" />
+      <Border x:Name="DragGhost" IsVisible="False" Background="{DynamicResource KpPaneBg}"
+              BorderBrush="{DynamicResource KpBorder}" BorderThickness="1" CornerRadius="6" Padding="10,6"
+              BoxShadow="0 4 14 0 #40000000">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Border x:Name="DragGhostAvatar" Width="22" Height="22" CornerRadius="11">
+            <TextBlock x:Name="DragGhostInitial" Foreground="White" FontSize="11" FontWeight="SemiBold"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <TextBlock x:Name="DragGhostText" VerticalAlignment="Center" />
+        </StackPanel>
+      </Border>
+    </Canvas>
+
+    <!-- Clipboard and status messages float over the content, so nothing
+         moves when one appears; they fade away on their own -->
+    <Border x:Name="Toast" Grid.Row="2" Classes="toast" Classes.shown="{Binding HasStatus}"
+            IsHitTestVisible="{Binding HasStatus}" HorizontalAlignment="Center" VerticalAlignment="Bottom"
+            Margin="0,0,0,24" Padding="16,10" MaxWidth="560" CornerRadius="8" BorderThickness="1"
+            Background="{DynamicResource KpToastBg}" BorderBrush="{DynamicResource KpBorder}"
+            BoxShadow="0 6 20 0 #33000000">
+      <StackPanel Orientation="Horizontal" Spacing="16">
+        <TextBlock Text="{Binding ToastText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        <Button Content="Undo" Click="OnUndo" IsVisible="{Binding ShowUndo}" ToolTip.Tip="Ctrl+Z"
+                Padding="0" MinHeight="0" Background="Transparent" BorderThickness="0"
+                Foreground="{DynamicResource KpLink}" FontWeight="SemiBold" Cursor="Hand" VerticalAlignment="Center" />
+      </StackPanel>
+    </Border>
+  </Grid>
+</UserControl>
