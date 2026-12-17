@@ -29,7 +29,9 @@ using System.Text.RegularExpressions;
 #if !KeePassUAP
 using System.IO;
 using System.Threading;
+#if !KeePassLibCore
 using System.Windows.Forms;
+#endif
 #endif
 
 using KeePassLib.Resources;
@@ -399,6 +401,7 @@ namespace KeePassLib.Native
 				return null;
 			};
 
+#if !KeePassLibCore
 			if((f & AppRunFlags.DoEvents) != AppRunFlags.None)
 			{
 				List<Form> lDisabledForms = new List<Form>();
@@ -428,6 +431,7 @@ namespace KeePassLib.Native
 
 				return strRet;
 			}
+#endif
 
 			return fnRun();
 		}

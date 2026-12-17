@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/Tools/">
+    <Project Path="Tools/SampleDb/SampleDb.csproj" />
+  </Folder>
+  <Project Path="KeePassAvalonia/KeePassAvalonia.csproj" />
+  <Project Path="KeePassLib/KeePassLib_Core.csproj" />
+</Solution>

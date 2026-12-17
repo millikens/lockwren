@@ -106,3 +106,49 @@ Convert-Project "$Root\Translation\TrlUtil\TrlUtil_N48.csproj" "$Root\Translatio
 '@)
 
 
+
+# Cross-platform KeePassLib (no WinForms / System.Drawing) for the Avalonia app
+Convert-Project "$Root\KeePassLib\KeePassLib_N48.csproj" "$Root\KeePassLib\KeePassLib_Core.csproj" -extra @'
+  <ItemGroup>
+    <Compile Include="Security\ProtectedMemory.NetCore.cs" />
+    <Compile Include="Cryptography\KeyDerivation\KdfCancellation.cs" />
+    <Compile Include="Utility\CoreServices.cs" />
+  </ItemGroup>
+
+'@ -props @'
+    <TargetFramework>net11.0</TargetFramework>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <SignAssembly>false</SignAssembly>
+    <OutputType>Library</OutputType>
+    <RootNamespace>KeePassLib</RootNamespace>
+    <AssemblyName>KeePassLib</AssemblyName>
+    <DefineConstants>$(DefineConstants);KeePassLibCore</DefineConstants>
+    <NoWarn>$(NoWarn);1591;CA1416;SYSLIB0006;SYSLIB0014;SYSLIB0021;SYSLIB0022;SYSLIB0023;SYSLIB0041;SYSLIB0045;SYSLIB0057</NoWarn>
+
+'@
+# WinForms-only helpers are left out of the cross-platform library, and DPAPI
+# comes from the ProtectedData package (it is in-box only for net*-windows)
+$core = "$Root\KeePassLib\KeePassLib_Core.csproj"
+$coreTail = @'
+  <ItemGroup>
+    <Compile Remove="Utility\GfxUtil.cs" />
+    <Compile Remove="Utility\MessageService.cs" />
+    <Compile Remove="Utility\MonoWorkarounds.cs" />
+    <Compile Remove="Translation\KPControlCustomization.cs" />
+    <Compile Remove="Translation\KPFormCustomization.cs" />
+    <Compile Remove="Translation\KPStringTable.cs" />
+    <Compile Remove="Translation\KPTranslation.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />
+  </ItemGroup>
+</Project>
+'@
+$t = [IO.File]::ReadAllText($core)
+$t = $t.Substring(0, $t.LastIndexOf('</Project>')) + $coreTail
+[IO.File]::WriteAllText($core, $t, (New-Object Text.UTF8Encoding $false))
+"Patched $core"

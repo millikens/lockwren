@@ -1759,7 +1759,7 @@ namespace KeePassLib
 
 			return null;
 		}
-#elif !KeePassLibSD
+#elif !KeePassLibSD && !KeePassLibCore
 		[Obsolete("Additionally specify the size.")]
 		public Image GetCustomIcon(PwUuid pwIconId)
 		{

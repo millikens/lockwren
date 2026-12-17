@@ -1,0 +1,200 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:KeePassAvalonia.ViewModels"
+             x:Class="KeePassAvalonia.Views.DatabaseView"
+             x:DataType="vm:DatabaseViewModel">
+  <UserControl.Styles>
+    <Style Selector="ListBox#NavList ListBoxItem" x:DataType="vm:NavItem">
+      <Setter Property="IsEnabled" Value="{Binding IsSelectable}" />
+      <Setter Property="Padding" Value="12,7" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Margin" Value="6,1" />
+    </Style>
+    <Style Selector="ListBox#EntryList ListBoxItem">
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Padding" Value="16,6" />
+    </Style>
+    <Style Selector="TextBlock.caption.warn">
+      <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
+    </Style>
+    <Style Selector="TextBlock.fieldLabel">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Foreground" Value="{DynamicResource KpSubtle}" />
+      <Setter Property="Margin" Value="0,0,0,2" />
+    </Style>
+    <Style Selector="Border.field">
+      <Setter Property="BorderBrush" Value="{DynamicResource KpBorder}" />
+      <Setter Property="BorderThickness" Value="0,0,0,1" />
+      <Setter Property="Padding" Value="0,10" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid RowDefinitions="Auto,Auto,*">
+    <!-- Command bar -->
+    <Border Background="{DynamicResource KpPaneBg}" BorderBrush="{DynamicResource KpBorder}"
+            BorderThickness="0,0,0,1" Padding="12,8">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <StackPanel Orientation="Horizontal" Spacing="2">
+          <Button Classes="accent" Content="New entry" Click="OnNewEntry" ToolTip.Tip="Ctrl+N" Margin="0,0,8,0" />
+          <Button Classes="command" Content="Copy username" Click="OnCopyUserName" IsEnabled="{Binding HasSelection}" ToolTip.Tip="Ctrl+B" />
+          <Button Classes="command" Content="Copy password" Click="OnCopyPassword" IsEnabled="{Binding HasSelection}" ToolTip.Tip="Ctrl+C" />
+          <Button Classes="command" Content="Open website" Click="OnOpenUrl" IsEnabled="{Binding HasSelection}" ToolTip.Tip="Ctrl+U" />
+          <Rectangle Width="1" Fill="{DynamicResource KpBorder}" Margin="6,4" />
+          <Button Classes="command" Content="Save" Click="OnSave" IsEnabled="{Binding IsModified}" ToolTip.Tip="Ctrl+S" />
+          <Button Classes="command" Content="Lock" Click="OnLock" ToolTip.Tip="Ctrl+L" />
+        </StackPanel>
+        <TextBox x:Name="SearchBox" Grid.Column="2" Width="340" PlaceholderText="Search all entries (Ctrl+F)"
+                 Text="{Binding SearchText}">
+          <TextBox.InnerLeftContent>
+            <Path x:Name="SearchIcon" Classes="icon" Margin="10,0,0,0" Width="14" Height="14" />
+          </TextBox.InnerLeftContent>
+        </TextBox>
+      </Grid>
+    </Border>
+
+    <!-- Clipboard / status messages -->
+    <Border Grid.Row="1" IsVisible="{Binding HasStatus}" Background="{DynamicResource KpInfoBg}" Padding="16,8">
+      <TextBlock Text="{Binding StatusMessage}" Foreground="{DynamicResource KpInfoFg}" />
+    </Border>
+
+    <Grid Grid.Row="2" ColumnDefinitions="248,*,380">
+      <!-- Sidebar -->
+      <ListBox x:Name="NavList" Background="Transparent" Padding="0,8"
+               ItemsSource="{Binding Nav}" SelectedItem="{Binding SelectedNav}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:NavItem">
+            <Grid ColumnDefinitions="Auto,*,Auto" Margin="{Binding Indent}">
+              <Path Classes="icon" Data="{Binding Icon}" IsVisible="{Binding !IsHeader}" Margin="0,0,12,0" />
+              <TextBlock Grid.Column="1" Text="{Binding Label}" IsVisible="{Binding !IsHeader}"
+                         VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              <TextBlock Grid.Column="1" Text="{Binding Label}" IsVisible="{Binding IsHeader}"
+                         FontSize="12" FontWeight="SemiBold" Margin="0,8,0,0" />
+              <TextBlock Grid.Column="2" Text="{Binding Count}" IsVisible="{Binding ShowCount}"
+                         Classes="caption" Classes.warn="{Binding IsAttention}" VerticalAlignment="Center" />
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+
+      <!-- Entry list -->
+      <Border Grid.Column="1" Background="{DynamicResource KpPaneBg}" BorderBrush="{DynamicResource KpBorder}" BorderThickness="1,0,1,0">
+        <Grid RowDefinitions="Auto,Auto,*">
+          <Grid ColumnDefinitions="*,Auto" Margin="16,14,16,8">
+            <StackPanel>
+              <TextBlock Text="{Binding ListTitle}" FontSize="20" FontWeight="SemiBold" />
+              <TextBlock Text="{Binding ListCountText}" Classes="caption" />
+            </StackPanel>
+            <ComboBox Grid.Column="1" VerticalAlignment="Center" ItemsSource="{Binding SortOptions}"
+                      SelectedIndex="{Binding SortIndex}" />
+          </Grid>
+          <Grid Grid.Row="1" ColumnDefinitions="44,2*,1.3*,120" Margin="16,0,16,4">
+            <TextBlock Grid.Column="1" Text="Name" Classes="caption" />
+            <TextBlock Grid.Column="2" Text="Website" Classes="caption" />
+            <TextBlock Grid.Column="3" Text="Modified" Classes="caption" />
+          </Grid>
+          <ListBox x:Name="EntryList" Grid.Row="2" Background="Transparent"
+                   ItemsSource="{Binding Entries}" SelectedItem="{Binding SelectedEntry}"
+                   DoubleTapped="OnEntryDoubleTapped">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:EntryItem">
+                <Grid ColumnDefinitions="44,2*,1.3*,120" Height="40">
+                  <Border Width="30" Height="30" CornerRadius="15" Background="{Binding AvatarBrush}" HorizontalAlignment="Left">
+                    <TextBlock Text="{Binding Initial}" Foreground="White" FontWeight="SemiBold"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                  </Border>
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
+                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding DisplayUserName}" Classes="caption" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                  <TextBlock Grid.Column="2" Text="{Binding DisplayHost}" Classes="caption"
+                             VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" />
+                  <TextBlock Grid.Column="3" Text="{Binding ListDetail}" Classes="caption"
+                             Classes.warn="{Binding NeedsAttention}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <TextBlock Grid.Row="2" Text="{Binding EmptyText}" IsVisible="{Binding IsListEmpty}" Classes="caption"
+                     HorizontalAlignment="Center" Margin="0,48,0,0" />
+        </Grid>
+      </Border>
+
+      <!-- Details -->
+      <Grid Grid.Column="2">
+        <TextBlock Text="Select an entry to see its details." Classes="caption" IsVisible="{Binding !HasSelection}"
+                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+        <ScrollViewer IsVisible="{Binding HasSelection}">
+          <StackPanel Margin="24,20" Spacing="4">
+            <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,12">
+              <Border Width="44" Height="44" CornerRadius="22" Background="{Binding SelectedEntry.AvatarBrush, FallbackValue={x:Null}}">
+                <TextBlock Text="{Binding SelectedEntry.Initial, FallbackValue=''}" Foreground="White" FontSize="18" FontWeight="SemiBold"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Border>
+              <StackPanel Grid.Column="1" Margin="12,0" VerticalAlignment="Center">
+                <TextBlock Text="{Binding SelectedEntry.Title, FallbackValue=''}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding SelectedEntry.GroupPath, FallbackValue=''}" Classes="caption" />
+              </StackPanel>
+              <Button Grid.Column="2" Content="Edit" Click="OnEdit" VerticalAlignment="Center" ToolTip.Tip="Enter" />
+            </Grid>
+
+            <Border Classes="field">
+              <StackPanel>
+                <TextBlock Text="Username" Classes="fieldLabel" />
+                <Grid ColumnDefinitions="*,Auto">
+                  <SelectableTextBlock Text="{Binding SelectedEntry.UserName, FallbackValue=''}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                  <Button Grid.Column="1" Classes="command" Content="Copy" Click="OnCopyUserName" />
+                </Grid>
+              </StackPanel>
+            </Border>
+
+            <Border Classes="field">
+              <StackPanel>
+                <TextBlock Text="Password" Classes="fieldLabel" />
+                <Grid ColumnDefinitions="*,Auto,Auto">
+                  <SelectableTextBlock Text="{Binding PasswordDisplay}" FontFamily="{StaticResource KpMono}"
+                                       VerticalAlignment="Center" TextWrapping="Wrap" />
+                  <ToggleButton Grid.Column="1" Classes="command" Content="Show" IsChecked="{Binding RevealPassword}" />
+                  <Button Grid.Column="2" Classes="command" Content="Copy" Click="OnCopyPassword" />
+                </Grid>
+                <TextBlock Text="{Binding SelectedEntry.StrengthText, FallbackValue=''}" Classes="caption" Margin="0,2,0,0" />
+              </StackPanel>
+            </Border>
+
+            <Border Classes="field">
+              <StackPanel>
+                <TextBlock Text="Website" Classes="fieldLabel" />
+                <Grid ColumnDefinitions="*,Auto,Auto">
+                  <SelectableTextBlock Text="{Binding SelectedEntry.Url, FallbackValue=''}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                  <Button Grid.Column="1" Classes="command" Content="Open" Click="OnOpenUrl" />
+                  <Button Grid.Column="2" Classes="command" Content="Copy" Click="OnCopyUrl" />
+                </Grid>
+              </StackPanel>
+            </Border>
+
+            <Border Classes="field">
+              <StackPanel>
+                <TextBlock Text="Notes" Classes="fieldLabel" />
+                <SelectableTextBlock Text="{Binding SelectedEntry.Notes, FallbackValue=''}" TextWrapping="Wrap" />
+              </StackPanel>
+            </Border>
+
+            <Border Classes="field">
+              <StackPanel>
+                <TextBlock Text="Tags" Classes="fieldLabel" />
+                <TextBlock Text="{Binding SelectedEntry.Tags, FallbackValue=''}" TextWrapping="Wrap" />
+              </StackPanel>
+            </Border>
+
+            <TextBlock Text="{Binding SelectedEntry.ExpiryText, FallbackValue=''}" Classes="caption"
+                       Classes.warn="{Binding SelectedEntry.NeedsAttention, FallbackValue=False}" Margin="0,10,0,0" />
+            <TextBlock Classes="caption" Margin="0,6,0,0">
+              <Run Text="Modified " /><Run Text="{Binding SelectedEntry.ModifiedText, FallbackValue=''}" />
+            </TextBlock>
+
+            <Button Content="Delete entry" Click="OnDelete" Margin="0,20,0,0" ToolTip.Tip="Delete key" />
+          </StackPanel>
+        </ScrollViewer>
+      </Grid>
+    </Grid>
+  </Grid>
+</UserControl>

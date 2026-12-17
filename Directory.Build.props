@@ -1,0 +1,7 @@
+<Project>
+  <!-- Several SDK-style projects share a folder (e.g. KeePassLib_N11 and
+       KeePassLib_Core), so give each its own obj folder -->
+  <PropertyGroup>
+    <BaseIntermediateOutputPath>obj\$(MSBuildProjectName)\</BaseIntermediateOutputPath>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,113 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="KeePassAvalonia.Views.EntryEditorWindow"
+        Title="Edit entry" Width="1000" Height="760" MinWidth="680" MinHeight="520"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{DynamicResource KpWindowBg}">
+  <Window.Styles>
+    <Style Selector="TextBlock.fieldLabel">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Foreground" Value="{DynamicResource KpSubtle}" />
+      <Setter Property="Margin" Value="0,0,0,4" />
+    </Style>
+  </Window.Styles>
+
+  <Grid RowDefinitions="Auto,*">
+    <!-- Header -->
+    <Border Background="{DynamicResource KpPaneBg}" BorderBrush="{DynamicResource KpBorder}" BorderThickness="0,0,0,1" Padding="20,12">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <Border x:Name="Avatar" Width="36" Height="36" CornerRadius="18" Background="#0F6CBD">
+          <TextBlock x:Name="AvatarText" Foreground="White" FontWeight="SemiBold" FontSize="16"
+                     HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Border>
+        <TextBlock x:Name="HeaderText" Grid.Column="1" Text="Edit entry" FontSize="18" FontWeight="SemiBold"
+                   VerticalAlignment="Center" Margin="12,0" />
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+          <Button Content="Cancel" Click="OnCancel" />
+          <Button Content="Save" Classes="accent" Click="OnSave" ToolTip.Tip="Ctrl+S" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
+      <ScrollViewer>
+        <StackPanel Margin="28,20" Spacing="16" MaxWidth="640" HorizontalAlignment="Stretch">
+          <StackPanel>
+            <TextBlock Text="Title" Classes="fieldLabel" />
+            <TextBox x:Name="TitleBox" />
+          </StackPanel>
+          <StackPanel>
+            <TextBlock Text="Group" Classes="fieldLabel" />
+            <ComboBox x:Name="GroupBox" HorizontalAlignment="Stretch" />
+          </StackPanel>
+          <StackPanel>
+            <TextBlock Text="Username" Classes="fieldLabel" />
+            <TextBox x:Name="UserNameBox" />
+          </StackPanel>
+          <StackPanel>
+            <TextBlock Text="Password" Classes="fieldLabel" />
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBox x:Name="PasswordBox" PasswordChar="•" FontFamily="{StaticResource KpMono}">
+                <TextBox.InnerRightContent>
+                  <ToggleButton x:Name="RevealToggle" Content="Show" Classes="command" Margin="2" Padding="8,2" />
+                </TextBox.InnerRightContent>
+              </TextBox>
+              <ToggleButton x:Name="GenerateToggle" Grid.Column="1" Content="Generate" Margin="8,0,0,0" />
+            </Grid>
+            <ProgressBar x:Name="StrengthBar" Minimum="0" Maximum="1" Height="4" MinHeight="4" Margin="0,8,0,4" />
+            <TextBlock x:Name="StrengthText" FontSize="12" />
+          </StackPanel>
+          <StackPanel>
+            <TextBlock Text="Website" Classes="fieldLabel" />
+            <TextBox x:Name="UrlBox" PlaceholderText="https://" />
+          </StackPanel>
+          <StackPanel>
+            <TextBlock Text="Notes" Classes="fieldLabel" />
+            <TextBox x:Name="NotesBox" AcceptsReturn="True" TextWrapping="Wrap" Height="110" />
+          </StackPanel>
+          <StackPanel>
+            <TextBlock Text="Tags" Classes="fieldLabel" />
+            <TextBox x:Name="TagsBox" PlaceholderText="Separate tags with commas" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="12">
+            <CheckBox x:Name="ExpiresCheck" Content="Expires on" />
+            <CalendarDatePicker x:Name="ExpiryPicker" IsEnabled="False" />
+          </StackPanel>
+          <Expander x:Name="HistoryExpander" Header="History" HorizontalAlignment="Stretch">
+            <ItemsControl x:Name="HistoryList" />
+          </Expander>
+          <TextBlock x:Name="OtherDataText" Classes="caption" TextWrapping="Wrap" />
+          <TextBlock x:Name="ErrorText" Foreground="{DynamicResource KpBad}" IsVisible="False" />
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- Inline password generator -->
+      <Border x:Name="GeneratorPanel" Grid.Column="1" Width="340" IsVisible="False"
+              Background="{DynamicResource KpPaneBg}" BorderBrush="{DynamicResource KpBorder}" BorderThickness="1,0,0,0">
+        <StackPanel Margin="20" Spacing="14">
+          <TextBlock Text="Generate password" FontSize="16" FontWeight="SemiBold" />
+          <Border Background="{DynamicResource KpMonoBg}" CornerRadius="6" Padding="12">
+            <SelectableTextBlock x:Name="GeneratedText" FontFamily="{StaticResource KpMono}" FontSize="16" TextWrapping="Wrap" />
+          </Border>
+          <TextBlock x:Name="GeneratedStrengthText" FontSize="12" />
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="Length" VerticalAlignment="Center" />
+            <TextBlock x:Name="LengthText" Grid.Column="1" FontWeight="SemiBold" />
+          </Grid>
+          <Slider x:Name="LengthSlider" Minimum="8" Maximum="64" Value="20" TickFrequency="1" IsSnapToTickEnabled="True" />
+          <WrapPanel>
+            <CheckBox x:Name="UpperCheck" Content="A–Z" IsChecked="True" Margin="0,0,16,0" />
+            <CheckBox x:Name="LowerCheck" Content="a–z" IsChecked="True" Margin="0,0,16,0" />
+            <CheckBox x:Name="DigitCheck" Content="0–9" IsChecked="True" Margin="0,0,16,0" />
+            <CheckBox x:Name="SymbolCheck" Content="Symbols" IsChecked="True" />
+          </WrapPanel>
+          <CheckBox x:Name="LookAlikeCheck" Content="Avoid look-alikes (l, 1, O, 0)" IsChecked="True" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Content="Regenerate" Click="OnRegenerate" />
+            <Button Content="Use password" Classes="accent" Click="OnUseGenerated" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Grid>
+  </Grid>
+</Window>

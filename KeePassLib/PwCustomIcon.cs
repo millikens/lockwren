@@ -20,8 +20,10 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+#if !KeePassLibCore
 using System.Drawing;
 using System.Drawing.Imaging;
+#endif
 
 using KeePassLib.Utility;
 
@@ -39,8 +41,10 @@ namespace KeePassLib
 		private string m_strName = string.Empty;
 		private DateTime? m_odtLastMod = null;
 
+#if !KeePassLibCore
 		private bool? m_obImageValid = null;
 		private readonly Dictionary<long, Image> m_dImageCache = new Dictionary<long, Image>();
+#endif
 
 		public PwUuid Uuid
 		{
@@ -69,6 +73,20 @@ namespace KeePassLib
 			set { m_odtLastMod = value; }
 		}
 
+#if KeePassLibCore
+		// The cross-platform library has no System.Drawing; UIs decode
+		// ImageDataPng with their own imaging API. Only the PNG
+		// signature is checked here.
+		internal bool IsImageValid
+		{
+			get
+			{
+				byte[] pb = m_pbImageDataPng;
+				return ((pb != null) && (pb.Length >= 8) && (pb[0] == 0x89) &&
+					(pb[1] == 0x50) && (pb[2] == 0x4E) && (pb[3] == 0x47));
+			}
+		}
+#else
 		internal bool IsImageValid
 		{
 			get
@@ -78,7 +96,9 @@ namespace KeePassLib
 				return (m_obImageValid ?? false);
 			}
 		}
+#endif
 
+#if !KeePassLibCore
 		[Obsolete("Use GetImage instead.")]
 		public Image Image
 		{
@@ -88,6 +108,7 @@ namespace KeePassLib
 			get { return GetImage(); } // Backward compatibility
 #endif
 		}
+#endif
 
 		public PwCustomIcon(PwUuid pu, byte[] pbImageDataPng)
 		{
@@ -104,6 +125,7 @@ namespace KeePassLib
 			return (((long)w << 32) ^ (long)h);
 		}
 
+#if !KeePassLibCore
 		/// <summary>
 		/// Get the icon as an <c>Image</c> (original size).
 		/// </summary>
@@ -160,6 +182,7 @@ namespace KeePassLib
 			return img;
 		}
 #endif
+#endif // !KeePassLibCore
 
 		internal PwCustomIcon Clone()
 		{

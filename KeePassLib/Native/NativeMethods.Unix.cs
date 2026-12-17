@@ -24,7 +24,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 
-#if !KeePassUAP
+#if !KeePassUAP && !KeePassLibCore
 using System.Windows.Forms;
 #endif
 
@@ -32,7 +32,7 @@ namespace KeePassLib.Native
 {
 	internal static partial class NativeMethods
 	{
-#if (!KeePassLibSD && !KeePassUAP)
+#if (!KeePassLibSD && !KeePassUAP && !KeePassLibCore)
 		[StructLayout(LayoutKind.Sequential)]
 		private struct XClassHint
 		{

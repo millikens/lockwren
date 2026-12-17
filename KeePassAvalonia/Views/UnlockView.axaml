@@ -1,0 +1,66 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="KeePassAvalonia.Views.UnlockView">
+  <Grid>
+    <Border Width="440" HorizontalAlignment="Center" VerticalAlignment="Center"
+            Background="{DynamicResource KpPaneBg}" BorderBrush="{DynamicResource KpBorder}"
+            BorderThickness="1" CornerRadius="8" Padding="32"
+            BoxShadow="0 8 24 0 #22000000">
+      <StackPanel Spacing="14">
+        <TextBlock Text="KeePass" Classes="caption" />
+        <TextBlock x:Name="Heading" Text="Unlock database" FontSize="24" FontWeight="SemiBold" />
+
+        <!-- Database file -->
+        <Border Background="{DynamicResource KpChipBg}" CornerRadius="6" Padding="12,10">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock x:Name="FileNameText" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+              <TextBlock x:Name="FilePathText" Classes="caption" TextTrimming="PathSegmentEllipsis" />
+            </StackPanel>
+            <Button x:Name="ChooseFileButton" Grid.Column="1" Content="Open…" Margin="12,0,0,0" Click="OnChooseFile" />
+          </Grid>
+        </Border>
+
+        <!-- Master password -->
+        <StackPanel Spacing="6">
+          <TextBlock Text="Master password" Classes="caption" />
+          <TextBox x:Name="PasswordBox" PasswordChar="•" PlaceholderText="Enter your master password">
+            <TextBox.InnerRightContent>
+              <ToggleButton x:Name="RevealToggle" Content="Show" Classes="command" Margin="2" Padding="8,2"
+                            IsCheckedChanged="OnRevealChanged" ToolTip.Tip="Show password" />
+            </TextBox.InnerRightContent>
+          </TextBox>
+        </StackPanel>
+
+        <!-- New database: confirm password -->
+        <StackPanel x:Name="ConfirmPanel" Spacing="6" IsVisible="False">
+          <TextBlock Text="Repeat master password" Classes="caption" />
+          <TextBox x:Name="ConfirmBox" PasswordChar="•" />
+          <TextBlock x:Name="NewStrengthText" Classes="caption" />
+        </StackPanel>
+
+        <!-- Optional key file -->
+        <StackPanel Spacing="6">
+          <Button x:Name="AddKeyFileButton" Content="Use a key file too…" Classes="command" Padding="0"
+                  Foreground="{DynamicResource SystemAccentColor}" Click="OnChooseKeyFile" />
+          <Grid x:Name="KeyFileRow" ColumnDefinitions="*,Auto" IsVisible="False">
+            <TextBlock x:Name="KeyFileText" VerticalAlignment="Center" TextTrimming="PathSegmentEllipsis" />
+            <Button Grid.Column="1" Content="Remove" Classes="command" Click="OnRemoveKeyFile" />
+          </Grid>
+        </StackPanel>
+
+        <TextBlock x:Name="ErrorText" Foreground="{DynamicResource KpBad}" TextWrapping="Wrap" IsVisible="False" />
+        <ProgressBar x:Name="Busy" IsIndeterminate="True" IsVisible="False" />
+
+        <Button x:Name="PrimaryButton" Classes="accent" Content="Unlock" IsDefault="True"
+                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,8"
+                Click="OnPrimary" />
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="4">
+          <Button x:Name="SwitchModeButton" Content="Create a new database…" Classes="command"
+                  Foreground="{DynamicResource SystemAccentColor}" Click="OnSwitchMode" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </Grid>
+</UserControl>
