@@ -129,7 +129,8 @@ dotnet run --project Tools\Lockwren.SampleDb -c Release -- test.kdbx <password>
 ## Licence and credits
 
 Lockwren is free software under the **GNU General Public License, version 2
-or later**, the same licence as KeePass. See [LICENSE.txt](LICENSE.txt).
+or later**, the same licence as KeePass. See [LICENSE](LICENSE). KeePass's own licence notice is in
+[KeePass-2.62/Docs/License.txt](KeePass-2.62/Docs/License.txt).
 
 KeePass is Copyright © 2003–2026 Dominik Reichl. Lockwren isn't made or
 endorsed by the KeePass project. It's an independent app built on KeePass's
