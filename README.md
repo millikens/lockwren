@@ -40,6 +40,10 @@ Linux. Lockwren keeps KeePass's core and replaces everything you look at:
 - **Up to date.** .NET 11 and the Avalonia UI toolkit, so one codebase runs on
   Windows, macOS and Linux.
 
+I started Lockwren because I couldn't find what I wanted out there: KeePass's
+security in an app that feels like it belongs on a computer today. So I'm
+building it. I hope someone else finds it useful too.
+
 ## A look around
 
 <table>
