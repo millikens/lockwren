@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Dev tool: writes a throwaway database with made-up entries for
-       trying out the UI. Usage: SampleDb <file.kdbx> <master password> -->
+       trying out the UI. Usage: Lockwren.SampleDb <file.kdbx> <master password> -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net11.0</TargetFramework>
@@ -8,6 +8,6 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\KeePassLib\KeePassLib_Core.csproj" />
+    <ProjectReference Include="..\..\KeePassLib\Lockwren.KeePassLib.csproj" />
   </ItemGroup>
 </Project>

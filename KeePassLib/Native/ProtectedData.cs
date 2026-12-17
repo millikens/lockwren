@@ -18,7 +18,7 @@
 */
 
 // Replaces the System.Security.Cryptography.ProtectedData NuGet package for
-// KeePassLib_Core, so the cross-platform build needs no external packages.
+// Lockwren.KeePassLib, so the cross-platform build needs no external packages.
 // It has the same names and behaviour as that package, so KeePassLib's
 // callers are unchanged: Windows DPAPI (crypt32.dll) on Windows, and
 // PlatformNotSupportedException elsewhere (where CryptoUtil

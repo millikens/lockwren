@@ -1,6 +1,8 @@
 <Project>
-  <!-- Several SDK-style projects share a folder (e.g. KeePassLib_N11 and
-       KeePassLib_Core), so give each its own obj folder -->
+  <!-- Give each project its own obj folder (obj\<project name>). Lockwren's
+       projects each have a folder of their own, but the original KeePass
+       projects in KeePass-2.62 share folders (e.g. KeePassLib_N11 and
+       KeePassLib_N48), so this keeps them apart too. -->
   <PropertyGroup>
     <BaseIntermediateOutputPath>obj\$(MSBuildProjectName)\</BaseIntermediateOutputPath>
   </PropertyGroup>

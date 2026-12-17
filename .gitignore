@@ -2,8 +2,8 @@ bin/
 obj/
 .vs/
 *.user
-Build/KeePass/
-Build/KeePassLib/
-Build/KeePass_Distrib/
-Build/KeePassMsi/
+KeePass-2.62/Build/KeePass/
+KeePass-2.62/Build/KeePassLib/
+KeePass-2.62/Build/KeePass_Distrib/
+KeePass-2.62/Build/KeePassMsi/
 Test_db/

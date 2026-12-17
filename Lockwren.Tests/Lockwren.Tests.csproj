@@ -15,7 +15,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Lockwren\Lockwren.csproj" />
-    <ProjectReference Include="..\KeePassLib\KeePassLib_Core.csproj" />
+    <ProjectReference Include="..\KeePassLib\Lockwren.KeePassLib.csproj" />
   </ItemGroup>
   <Import Project="..\ThirdParty\Avalonia.App.targets" />
 </Project>

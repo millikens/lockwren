@@ -4,7 +4,7 @@ using KeePassLib.Keys;
 using KeePassLib.Security;
 using KeePassLib.Serialization;
 
-if(args.Length < 2) { Console.Error.WriteLine("Usage: SampleDb <file.kdbx> <master password>"); return 1; }
+if(args.Length < 2) { Console.Error.WriteLine("Usage: Lockwren.SampleDb <file.kdbx> <master password>"); return 1; }
 string strPath = Path.GetFullPath(args[0]);
 if(File.Exists(strPath)) { Console.Error.WriteLine("Refusing to overwrite " + strPath); return 1; }
 

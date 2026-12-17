@@ -47,9 +47,10 @@ Lockwren 26.1.0 is built on **KeePass 2.62** by Dominik Reichl.
     make the reader set aside far more memory than the file holds.
 
   The encryption ciphers, key derivation and file format code are KeePass's.
-  To see every line that changed, run `git diff a113786 -- KeePassLib`.
-- The original KeePass app (`KeePass/`) and its solutions are kept for
-  reference and comparison. Lockwren doesn't use them.
+  To see every line that changed, run `git diff a113786 -- "KeePassLib/*.cs"`.
+- Everything else from KeePass 2.62 (the classic app, its solutions, docs,
+  build scripts and translations) is in [KeePass-2.62/](KeePass-2.62/README.md),
+  kept for reference and comparison. Lockwren doesn't build or use it.
 - Like KeePass, the app uses **no NuGet packages**. The UI toolkit is built
   here from source, with its network code removed. See
   [ThirdParty/README.md](ThirdParty/README.md) for what is bundled, the
@@ -108,25 +109,27 @@ dotnet run --project Lockwren.Tests -c Release
 To get a throwaway database with made-up entries for trying the app:
 
 ```powershell
-dotnet run --project Tools\SampleDb -c Release -- test.kdbx <password>
+dotnet run --project Tools\Lockwren.SampleDb -c Release -- test.kdbx <password>
 ```
 
 ## Repository layout
 
-| Folder | What it is |
-|---|---|
-| `Lockwren/` | The app: views, view models and services. Developer notes are in [Lockwren/README.md](Lockwren/README.md). |
-| `Lockwren.Tests/` | Security and data-safety tests |
-| `KeePassLib/` | KeePass 2.62's core library, built for .NET 11 without Windows Forms (`KeePassLib_Core.csproj`) |
-| `ThirdParty/` | Avalonia and its dependencies, built from source |
-| `branding/lockwren/` | The app icon in every size, and `make-icons.ps1`, which draws it |
-| `Tools/SampleDb/` | Writes a sample database |
-| `KeePass/`, `KeePass*.sln`, `Build/`, `Docs/`, `Ext/`, `Translation/`, `ShInstUtil/` | The original KeePass 2.62 source, kept for reference |
+`Lockwren.slnx` builds everything Lockwren needs:
+
+| Folder | Project | What it is |
+|---|---|---|
+| `Lockwren/` | `Lockwren.csproj` | The app: views, view models and services. Developer notes are in [Lockwren/README.md](Lockwren/README.md). |
+| `Lockwren.Tests/` | `Lockwren.Tests.csproj` | Security and data-safety tests |
+| `KeePassLib/` | `Lockwren.KeePassLib.csproj` | KeePass 2.62's core library source, built for .NET 11 without Windows Forms |
+| `Tools/Lockwren.SampleDb/` | `Lockwren.SampleDb.csproj` | Writes a sample database |
+| `ThirdParty/` | | Avalonia and its dependencies, built from source |
+| `branding/lockwren/` | | The app icon in every size, and `make-icons.ps1`, which draws it |
+| `KeePass-2.62/` | | The rest of the original KeePass 2.62 source, kept for reference and not built |
 
 ## Licence and credits
 
 Lockwren is free software under the **GNU General Public License, version 2
-or later**, the same licence as KeePass. See [Docs/License.txt](Docs/License.txt).
+or later**, the same licence as KeePass. See [LICENSE.txt](LICENSE.txt).
 
 KeePass is Copyright © 2003–2026 Dominik Reichl. Lockwren isn't made or
 endorsed by the KeePass project. It's an independent app built on KeePass's

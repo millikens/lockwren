@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Generated from KeePassLib_N48.csproj for .NET 11 -->
+  <!-- KeePass 2.62's core library, built for .NET 11 without Windows Forms. Generated
+       from the original KeePassLib_N48.csproj, now in ../KeePass-2.62/KeePassLib/ -->
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <EnableDefaultItems>false</EnableDefaultItems>

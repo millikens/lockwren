@@ -4,7 +4,7 @@ This is the Lockwren app itself. The [top-level README](../README.md) covers wha
 Lockwren is, why it exists, and how to build and run it.
 
 It's built with [Avalonia](https://avaloniaui.net/) 12 on .NET 11, on top of
-KeePass 2.62's core library (`../KeePassLib/KeePassLib_Core.csproj`, built
+KeePass 2.62's core library (`../KeePassLib/Lockwren.KeePassLib.csproj`, built
 without Windows Forms). Avalonia is built from source in `../ThirdParty/`;
 there are no NuGet packages.
 
