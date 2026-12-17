@@ -1,6 +1,8 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using KeePassAvalonia.Services;
 using KeePassAvalonia.ViewModels;
 using KeePassLib;
@@ -23,6 +25,14 @@ public partial class DatabaseView : UserControl
 		SearchIcon.Data = Icons.Search;
 
 		AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
+
+		// Drag entries onto sidebar groups (handledEventsToo: the list items
+		// handle pointer presses for selection themselves)
+		EntryList.AddHandler(PointerPressedEvent, OnEntryPointerPressed, RoutingStrategies.Tunnel, true);
+		EntryList.AddHandler(PointerMovedEvent, OnEntryPointerMoved, RoutingStrategies.Tunnel, true);
+		EntryList.AddHandler(PointerReleasedEvent, OnEntryPointerReleased, RoutingStrategies.Tunnel, true);
+		EntryList.AddHandler(PointerCaptureLostEvent, (_, _) => EndDrag(), RoutingStrategies.Direct, true);
+
 		AttachedToVisualTree += (_, _) =>
 		{
 			SecureClipboard.Instance.StatusChanged += OnClipboardStatus;
@@ -30,6 +40,114 @@ public partial class DatabaseView : UserControl
 		};
 		DetachedFromVisualTree += (_, _) => SecureClipboard.Instance.StatusChanged -= OnClipboardStatus;
 	}
+
+	// ---- Drag and drop -------------------------------------------------
+
+	private const double DragThreshold = 6;
+	private EntryItem? m_dragItem;
+	private Point m_ptDragStart;
+	private bool m_bDragging;
+	private IPointer? m_pointer;
+	private NavItem? m_navDrop;
+
+	private void OnEntryPointerPressed(object? sender, PointerPressedEventArgs e)
+	{
+		m_dragItem = null;
+		if(!e.GetCurrentPoint(EntryList).Properties.IsLeftButtonPressed) return;
+
+		ListBoxItem? lbi = (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(true);
+		m_dragItem = lbi?.DataContext as EntryItem;
+		m_ptDragStart = e.GetPosition(this);
+	}
+
+	private void OnEntryPointerMoved(object? sender, PointerEventArgs e)
+	{
+		if(m_dragItem == null) return;
+
+		if(!m_bDragging)
+		{
+			if(!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) { m_dragItem = null; return; }
+			Point pt = e.GetPosition(this);
+			if(Math.Abs(pt.X - m_ptDragStart.X) < DragThreshold && Math.Abs(pt.Y - m_ptDragStart.Y) < DragThreshold) return;
+
+			m_bDragging = true;
+			m_pointer = e.Pointer;
+			e.Pointer.Capture(EntryList); // Keep getting moves outside the list
+			DragGhostText.Text = m_dragItem.Title;
+			DragGhostInitial.Text = m_dragItem.Initial;
+			DragGhostAvatar.Background = m_dragItem.AvatarBrush;
+			DragGhost.IsVisible = true;
+		}
+
+		Point ptLayer = e.GetPosition(DragLayer);
+		Canvas.SetLeft(DragGhost, ptLayer.X + 14);
+		Canvas.SetTop(DragGhost, ptLayer.Y + 10);
+		SetDropTarget(FindDropTarget(e.GetPosition(NavList)));
+		e.Handled = true;
+	}
+
+	private void OnEntryPointerReleased(object? sender, PointerReleasedEventArgs e)
+	{
+		if(!m_bDragging) { m_dragItem = null; return; }
+
+		EntryItem? item = m_dragItem;
+		NavItem? nav = m_navDrop;
+		e.Pointer.Capture(null); // Raises capture lost, which ends the drag
+		EndDrag();
+		e.Handled = true;
+
+		if(item != null && nav != null) DropEntry(item, nav);
+	}
+
+	private NavItem? FindDropTarget(Point ptInNav)
+	{
+		if(m_dragItem == null || ptInNav.X < 0 || ptInNav.Y < 0 ||
+			ptInNav.X > NavList.Bounds.Width || ptInNav.Y > NavList.Bounds.Height) return null;
+
+		ListBoxItem? lbi = (NavList.InputHitTest(ptInNav) as Visual)?.FindAncestorOfType<ListBoxItem>(true);
+		if(lbi?.DataContext is not NavItem nav || !nav.AcceptsDrop) return null;
+
+		// Dropping where it already is does nothing, so don't offer it
+		if(nav.Kind == NavKind.Group && nav.Group == m_dragItem.Entry.ParentGroup) return null;
+		if(nav.Kind == NavKind.RecycleBin && m_dragItem.IsRecycled) return null;
+		return nav;
+	}
+
+	private void SetDropTarget(NavItem? nav)
+	{
+		if(nav == m_navDrop) return;
+		if(m_navDrop != null) m_navDrop.IsDropTarget = false;
+		m_navDrop = nav;
+		if(nav != null) nav.IsDropTarget = true;
+	}
+
+	private void EndDrag()
+	{
+		if(!m_bDragging) return;
+		m_bDragging = false;
+		m_dragItem = null;
+		m_pointer = null;
+		DragGhost.IsVisible = false;
+		SetDropTarget(null);
+	}
+
+	private void DropEntry(EntryItem item, NavItem nav)
+	{
+		if(m_vm == null) return;
+		if(nav.Kind == NavKind.RecycleBin)
+		{
+			m_vm.DeleteEntry(item);
+			ShowStatus($"Moved “{item.Title}” to the recycle bin.");
+		}
+		else if(nav.Group != null)
+		{
+			m_vm.MoveEntry(item, nav.Group);
+			ShowStatus($"Moved “{item.Title}” to {nav.Label}.");
+		}
+		EntryList.Focus();
+	}
+
+	// --------------------------------------------------------------------
 
 	private Window? Owner => TopLevel.GetTopLevel(this) as Window;
 	private EntryItem? Selected => m_vm?.SelectedEntry;
@@ -66,7 +184,13 @@ public partial class DatabaseView : UserControl
 			return;
 		}
 
-		if(e.Key == Key.Escape && SearchBox.IsFocused && m_vm != null)
+		if(e.Key == Key.Escape && m_bDragging)
+		{
+			m_navDrop = null;
+			m_pointer?.Capture(null); // Ends the drag without dropping
+			e.Handled = true;
+		}
+		else if(e.Key == Key.Escape && SearchBox.IsFocused && m_vm != null)
 		{
 			m_vm.SearchText = string.Empty;
 			EntryList.Focus();

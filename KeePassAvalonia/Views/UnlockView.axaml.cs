@@ -1,4 +1,6 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Media;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using KeePassAvalonia.Services;
@@ -33,6 +35,17 @@ public partial class UnlockView : UserControl
 		if(strPath != null) m_strPath = Path.GetFullPath(strPath);
 		else if(File.Exists(s.LastDatabasePath)) m_strPath = s.LastDatabasePath;
 		if(File.Exists(s.LastKeyFilePath)) m_strKeyFile = s.LastKeyFilePath;
+		if(s.RecentDatabases.Count == 0 && File.Exists(s.LastDatabasePath)) s.RecentDatabases.Add(s.LastDatabasePath!);
+
+		BrandIcon.Data = Icons.Lock;
+		Check1.Data = Icons.Check;
+		Check2.Data = Icons.Check;
+		Check3.Data = Icons.Check;
+		DatabaseIcon.Data = Icons.Database;
+		ChevronIcon.Data = Icons.ChevronDown;
+		KeyIcon.Data = Icons.Key;
+		KeyFileIcon.Data = Icons.Key;
+		RevealIcon.Data = Icons.Eye;
 
 		PasswordBox.TextChanged += (_, _) => { HideError(); UpdateNewStrength(); };
 		ConfirmBox.TextChanged += (_, _) => HideError();
@@ -45,18 +58,25 @@ public partial class UnlockView : UserControl
 
 	private void UpdateUi()
 	{
-		Heading.Text = m_bCreate ? "Create a database" : "Unlock database";
+		Heading.Text = m_bCreate ? "Create a database" : "Welcome back";
+		Subheading.Text = m_bCreate
+			? "Choose where to save it and pick a master password. It's the only password you'll need to remember."
+			: "Enter your master password to unlock your database.";
+		DatabaseLabel.Text = m_bCreate ? "Save as" : "Database";
 		ConfirmPanel.IsVisible = m_bCreate;
-		PrimaryButton.Content = m_bCreate ? "Create" : "Unlock";
-		SwitchModeButton.Content = m_bCreate ? "Open an existing database instead" : "Create a new database…";
-		ChooseFileButton.Content = m_strPath == null ? (m_bCreate ? "Choose…" : "Open…") : "Change…";
+		PrimaryButton.Content = m_bCreate ? "Create database" : "Unlock";
+		SwitchModePrompt.Text = m_bCreate ? "Already have a database?" : "New to KeePass?";
+		SwitchModeButton.Content = m_bCreate ? "Open it instead" : "Create a database";
 
-		FileNameText.Text = m_strPath != null ? Path.GetFileName(m_strPath) : "No database selected";
-		FilePathText.Text = m_strPath != null ? Path.GetDirectoryName(m_strPath) : "Choose a .kdbx file to unlock";
+		FileNameText.Text = m_strPath != null ? Path.GetFileName(m_strPath)
+			: (m_bCreate ? "Choose a location…" : "Choose a database…");
+		FilePathText.Text = m_strPath != null ? Path.GetDirectoryName(m_strPath)
+			: (m_bCreate ? "A new .kdbx file" : "Open a .kdbx file");
+		ChevronIcon.IsVisible = !m_bCreate;
 
 		KeyFileRow.IsVisible = m_strKeyFile != null;
 		AddKeyFileButton.IsVisible = m_strKeyFile == null;
-		KeyFileText.Text = m_strKeyFile != null ? "Key file: " + Path.GetFileName(m_strKeyFile) : string.Empty;
+		KeyFileText.Text = m_strKeyFile != null ? Path.GetFileName(m_strKeyFile) : string.Empty;
 		UpdateNewStrength();
 	}
 
@@ -65,17 +85,59 @@ public partial class UnlockView : UserControl
 		if(!m_bCreate) return;
 		uint u = PasswordStrength.EstimateBits(PasswordBox.Text);
 		NewStrengthText.Text = PasswordStrength.Describe(u);
+		NewStrengthBar.Value = PasswordStrength.Fraction(u);
 	}
 
 	private void OnRevealChanged(object? sender, RoutedEventArgs e)
 	{
-		char ch = RevealToggle.IsChecked == true ? '\0' : '•';
-		PasswordBox.PasswordChar = ch;
-		ConfirmBox.PasswordChar = ch;
-		RevealToggle.Content = RevealToggle.IsChecked == true ? "Hide" : "Show";
+		bool bShow = RevealToggle.IsChecked == true;
+		PasswordBox.PasswordChar = bShow ? '\0' : '•';
+		ConfirmBox.PasswordChar = bShow ? '\0' : '•';
+		RevealIcon.Data = bShow ? Icons.EyeOff : Icons.Eye;
+		ToolTip.SetTip(RevealToggle, bShow ? "Hide password" : "Show password");
 	}
 
-	private async void OnChooseFile(object? sender, RoutedEventArgs e)
+	/// <summary>Unlock mode: menu of recent databases plus Browse.
+	/// Create mode: straight to the save dialog.</summary>
+	private void OnDatabaseButton(object? sender, RoutedEventArgs e)
+	{
+		if(m_bCreate) { ChooseFileAsync(); return; }
+
+		var menu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
+		foreach(string strRecent in m_settings.RecentDatabases.Where(File.Exists))
+		{
+			var mi = new MenuItem
+			{
+				Header = new StackPanel
+				{
+					Children =
+					{
+						new TextBlock { Text = Path.GetFileName(strRecent), FontWeight = FontWeight.SemiBold },
+						new TextBlock { Text = Path.GetDirectoryName(strRecent), Classes = { "caption" } }
+					}
+				},
+				Icon = new Avalonia.Controls.Shapes.Path { Data = Icons.Database, Classes = { "icon" } }
+			};
+			mi.Click += (_, _) => SelectDatabase(strRecent);
+			menu.Items.Add(mi);
+		}
+		if(menu.Items.Count > 0) menu.Items.Add(new Separator());
+		var miBrowse = new MenuItem { Header = "Browse for a database…" };
+		miBrowse.Click += (_, _) => ChooseFileAsync();
+		menu.Items.Add(miBrowse);
+
+		menu.ShowAt(DatabaseButton);
+	}
+
+	private void SelectDatabase(string strPath)
+	{
+		m_strPath = strPath;
+		HideError();
+		UpdateUi();
+		PasswordBox.Focus();
+	}
+
+	private async void ChooseFileAsync()
 	{
 		IStorageProvider? sp = TopLevel.GetTopLevel(this)?.StorageProvider;
 		if(sp == null) return;
@@ -103,11 +165,7 @@ public partial class UnlockView : UserControl
 			strPath = l.Count > 0 ? l[0].TryGetLocalPath() : null;
 		}
 
-		if(strPath == null) return;
-		m_strPath = strPath;
-		HideError();
-		UpdateUi();
-		PasswordBox.Focus();
+		if(strPath != null) SelectDatabase(strPath);
 	}
 
 	private async void OnChooseKeyFile(object? sender, RoutedEventArgs e)
@@ -136,7 +194,7 @@ public partial class UnlockView : UserControl
 	private void OnSwitchMode(object? sender, RoutedEventArgs e)
 	{
 		m_bCreate = !m_bCreate;
-		m_strPath = m_bCreate ? null : (File.Exists(m_settings.LastDatabasePath) ? m_settings.LastDatabasePath : null);
+		m_strPath = m_bCreate ? null : m_settings.RecentDatabases.FirstOrDefault(File.Exists);
 		PasswordBox.Text = string.Empty;
 		ConfirmBox.Text = string.Empty;
 		HideError();
@@ -182,7 +240,7 @@ public partial class UnlockView : UserControl
 			return;
 		}
 
-		m_settings.LastDatabasePath = strPath;
+		m_settings.AddRecent(strPath);
 		m_settings.LastKeyFilePath = m_strKeyFile;
 		m_settings.Save();
 
@@ -222,15 +280,15 @@ public partial class UnlockView : UserControl
 		PrimaryButton.IsEnabled = !b;
 		PasswordBox.IsEnabled = !b;
 		ConfirmBox.IsEnabled = !b;
-		ChooseFileButton.IsEnabled = !b;
+		DatabaseButton.IsEnabled = !b;
 		SwitchModeButton.IsEnabled = !b;
 	}
 
 	private void ShowError(string strMessage)
 	{
 		ErrorText.Text = strMessage;
-		ErrorText.IsVisible = true;
+		ErrorBar.IsVisible = true;
 	}
 
-	private void HideError() => ErrorText.IsVisible = false;
+	private void HideError() => ErrorBar.IsVisible = false;
 }

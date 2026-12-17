@@ -139,7 +139,10 @@ public sealed class DatabaseViewModel : ObservableObject
 		Nav.Add(new NavItem(NavKind.All, "All entries", Icons.All) { Count = live.Count });
 
 		Nav.Add(new NavItem(NavKind.Header, "Groups"));
-		AddGroups(Database.RootGroup, 0, pgBin);
+		PwGroup pgRoot = Database.RootGroup;
+		Nav.Add(new NavItem(NavKind.Group, string.IsNullOrEmpty(pgRoot.Name) ? DatabaseName : pgRoot.Name, Icons.Folder, pgRoot)
+			{ Count = (int)pgRoot.Entries.UCount });
+		AddGroups(pgRoot, 1, pgBin);
 
 		Nav.Add(new NavItem(NavKind.Header, "Needs attention"));
 		Nav.Add(new NavItem(NavKind.Expiring, "Expiring soon", Icons.Clock) { Count = live.Count(e => e.NeedsAttention) });
@@ -216,6 +219,19 @@ public sealed class DatabaseViewModel : ObservableObject
 
 		SelectedEntry = (puKeepSelected != null ? Entries.FirstOrDefault(e => e.Entry.Uuid.Equals(puKeepSelected)) : null)
 			?? Entries.FirstOrDefault();
+	}
+
+	/// <summary>Moves an entry to another group (drag and drop).</summary>
+	public void MoveEntry(EntryItem item, PwGroup pgTarget)
+	{
+		PwEntry pe = item.Entry;
+		PwGroup? pgSource = pe.ParentGroup;
+		if(pgSource == null || pgSource == pgTarget) return;
+
+		pgSource.Entries.Remove(pe);
+		pgTarget.AddEntry(pe, true, true); // Also updates LocationChanged
+		IsModified = true;
+		Reload();
 	}
 
 	/// <summary>Moves the entry to the recycle bin, or deletes it for good

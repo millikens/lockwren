@@ -44,7 +44,10 @@ public partial class EntryEditorWindow : Window
 
 		bool bNew = pe == null;
 		Title = bNew ? "New entry" : "Edit entry";
-		HeaderText.Text = Title;
+		RevealIcon.Data = Icons.Eye;
+		GenerateIcon.Data = Icons.Dice;
+		UpdateSubtitle();
+		GroupBox.SelectionChanged += (_, _) => UpdateSubtitle();
 
 		if(pe != null)
 		{
@@ -60,10 +63,10 @@ public partial class EntryEditorWindow : Window
 				ExpiryPicker.SelectedDate = pe.ExpiryTime.ToLocalTime().Date;
 			}
 
-			HistoryExpander.Header = pe.History.UCount == 1 ? "History · 1 earlier version" : $"History · {pe.History.UCount} earlier versions";
-			HistoryList.ItemsSource = pe.History.Reverse().Select(h =>
-				h.LastModificationTime.ToLocalTime().ToString("g") + "  ·  " + h.Strings.ReadSafe(PwDefs.TitleField)).ToList();
-			HistoryExpander.IsVisible = pe.History.UCount > 0;
+			uint uHist = pe.History.UCount;
+			HistoryText.Text = "Created " + EntryItem.FriendlyDate(pe.CreationTime.ToLocalTime()) +
+				" · modified " + EntryItem.FriendlyDate(pe.LastModificationTime.ToLocalTime()) +
+				(uHist == 0 ? string.Empty : uHist == 1 ? " · 1 earlier version kept" : $" · {uHist} earlier versions kept");
 
 			var lOther = new List<string>();
 			int nCustom = pe.Strings.Count(kv => !PwDefs.IsStandardField(kv.Key));
@@ -73,7 +76,7 @@ public partial class EntryEditorWindow : Window
 		}
 		else
 		{
-			HistoryExpander.IsVisible = false;
+			HistoryText.Text = "A strong password has been generated for you.";
 			PasswordBox.Text = Generate(); // Like classic KeePass: new entries start with a strong password
 		}
 
@@ -81,14 +84,12 @@ public partial class EntryEditorWindow : Window
 		PasswordBox.TextChanged += (_, _) => UpdateStrength();
 		RevealToggle.IsCheckedChanged += (_, _) =>
 		{
-			PasswordBox.PasswordChar = RevealToggle.IsChecked == true ? '\0' : '•';
-			RevealToggle.Content = RevealToggle.IsChecked == true ? "Hide" : "Show";
+			bool bShow = RevealToggle.IsChecked == true;
+			PasswordBox.PasswordChar = bShow ? '\0' : '•';
+			RevealIcon.Data = bShow ? Icons.EyeOff : Icons.Eye;
+			ToolTip.SetTip(RevealToggle, bShow ? "Hide password" : "Show password");
 		};
-		GenerateToggle.IsCheckedChanged += (_, _) =>
-		{
-			GeneratorPanel.IsVisible = GenerateToggle.IsChecked == true;
-			if(GeneratorPanel.IsVisible) Regenerate();
-		};
+		GenerateButton.Flyout!.Opened += (_, _) => Regenerate();
 		ExpiresCheck.IsCheckedChanged += (_, _) =>
 		{
 			ExpiryPicker.IsEnabled = ExpiresCheck.IsChecked == true;
@@ -106,8 +107,16 @@ public partial class EntryEditorWindow : Window
 		};
 		Opened += (_, _) => { TitleBox.Focus(); TitleBox.SelectAll(); };
 
+		ExpiryPicker.IsEnabled = ExpiresCheck.IsChecked == true;
 		UpdateAvatar();
 		UpdateStrength();
+	}
+
+	private void UpdateSubtitle()
+	{
+		string strGroup = GroupBox.SelectedIndex >= 0 && GroupBox.SelectedIndex < m_lGroups.Count
+			? m_lGroups[GroupBox.SelectedIndex].Name : string.Empty;
+		SubtitleText.Text = (m_entry == null ? "New entry" : "Entry") + (strGroup.Length > 0 ? " in " + strGroup : string.Empty);
 	}
 
 	private void UpdateAvatar()
@@ -162,14 +171,14 @@ public partial class EntryEditorWindow : Window
 	}
 
 	/// <summary>Opens the generator panel (also used by the UI previews).</summary>
-	public void ShowGenerator() => GenerateToggle.IsChecked = true;
+	public void ShowGenerator() => GenerateButton.Flyout!.ShowAt(GenerateButton);
 
 	private void OnRegenerate(object? sender, RoutedEventArgs e) => Regenerate();
 
 	private void OnUseGenerated(object? sender, RoutedEventArgs e)
 	{
 		PasswordBox.Text = GeneratedText.Text ?? string.Empty;
-		GenerateToggle.IsChecked = false;
+		GenerateButton.Flyout!.Hide();
 	}
 
 	private void OnCancel(object? sender, RoutedEventArgs e) => Close(false);

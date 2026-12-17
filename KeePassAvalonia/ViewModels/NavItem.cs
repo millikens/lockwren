@@ -20,6 +20,15 @@ public sealed class NavItem : ObservableObject
 	public bool IsSelectable => Kind != NavKind.Header;
 	public bool ShowCount => !IsHeader && m_nCount > 0;
 	public bool IsAttention => Kind is NavKind.Expiring or NavKind.Weak or NavKind.Reused;
+	/// <summary>Entries can be dragged onto groups and the recycle bin.</summary>
+	public bool AcceptsDrop => Kind is NavKind.Group or NavKind.RecycleBin;
+
+	private bool m_bDropTarget;
+	public bool IsDropTarget
+	{
+		get => m_bDropTarget;
+		set => Set(ref m_bDropTarget, value);
+	}
 
 	public int Count
 	{

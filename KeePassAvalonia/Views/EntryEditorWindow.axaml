@@ -1,113 +1,160 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="KeePassAvalonia.Views.EntryEditorWindow"
-        Title="Edit entry" Width="1000" Height="760" MinWidth="680" MinHeight="520"
+        Title="Edit entry" Width="680" Height="760" MinWidth="560" MinHeight="520"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         Background="{DynamicResource KpWindowBg}">
   <Window.Styles>
-    <Style Selector="TextBlock.fieldLabel">
-      <Setter Property="FontSize" Value="12" />
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="{DynamicResource KpPaneBg}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource KpBorder}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="20,16" />
+    </Style>
+    <Style Selector="TextBlock.cardTitle">
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Margin" Value="4,4,0,8" />
+    </Style>
+    <Style Selector="TextBlock.formLabel">
       <Setter Property="Foreground" Value="{DynamicResource KpSubtle}" />
-      <Setter Property="Margin" Value="0,0,0,4" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <!-- Title in the header: reads as a heading until you edit it -->
+    <Style Selector="TextBox.headerTitle">
+      <Setter Property="FontSize" Value="20" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0,0,0,1" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="Padding" Value="0,4" />
+      <Setter Property="MinHeight" Value="0" />
+    </Style>
+    <Style Selector="TextBox.headerTitle:pointerover /template/ Border#PART_BorderElement">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{DynamicResource KpBorder}" />
+    </Style>
+    <Style Selector="TextBox.headerTitle:focus /template/ Border#PART_BorderElement">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0,0,0,2" />
     </Style>
   </Window.Styles>
 
-  <Grid RowDefinitions="Auto,*">
-    <!-- Header -->
-    <Border Background="{DynamicResource KpPaneBg}" BorderBrush="{DynamicResource KpBorder}" BorderThickness="0,0,0,1" Padding="20,12">
-      <Grid ColumnDefinitions="Auto,*,Auto">
-        <Border x:Name="Avatar" Width="36" Height="36" CornerRadius="18" Background="#0F6CBD">
-          <TextBlock x:Name="AvatarText" Foreground="White" FontWeight="SemiBold" FontSize="16"
-                     HorizontalAlignment="Center" VerticalAlignment="Center" />
+  <Grid RowDefinitions="Auto,*,Auto">
+    <!-- Header: avatar and title -->
+    <Grid ColumnDefinitions="Auto,*" Margin="28,24,28,16">
+      <Border x:Name="Avatar" Width="48" Height="48" CornerRadius="24" VerticalAlignment="Center">
+        <TextBlock x:Name="AvatarText" Foreground="White" FontWeight="SemiBold" FontSize="20"
+                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+      </Border>
+      <StackPanel Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
+        <TextBox x:Name="TitleBox" Classes="headerTitle" PlaceholderText="Title" />
+        <TextBlock x:Name="SubtitleText" Classes="caption" Margin="0,2,0,0" />
+      </StackPanel>
+    </Grid>
+
+    <ScrollViewer Grid.Row="1">
+      <StackPanel Margin="28,0,28,20" Spacing="6">
+        <TextBlock Text="Sign-in" Classes="cardTitle" />
+        <Border Classes="card">
+          <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="12">
+            <TextBlock Text="Username" Classes="formLabel" />
+            <TextBox x:Name="UserNameBox" Grid.Column="1" />
+
+            <TextBlock Grid.Row="1" Text="Password" Classes="formLabel" />
+            <Grid Grid.Row="1" Grid.Column="1" ColumnDefinitions="*,Auto">
+              <TextBox x:Name="PasswordBox" PasswordChar="•" FontFamily="{StaticResource KpMono}">
+                <TextBox.InnerRightContent>
+                  <ToggleButton x:Name="RevealToggle" Classes="iconButton" ToolTip.Tip="Show password">
+                    <Path x:Name="RevealIcon" Classes="icon" />
+                  </ToggleButton>
+                </TextBox.InnerRightContent>
+              </TextBox>
+              <Button x:Name="GenerateButton" Grid.Column="1" Margin="8,0,0,0" ToolTip.Tip="Generate a password">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <Path x:Name="GenerateIcon" Classes="icon" Width="14" Height="14" />
+                  <TextBlock Text="Generate" />
+                </StackPanel>
+                <Button.Flyout>
+                  <Flyout Placement="BottomEdgeAlignedRight">
+                    <StackPanel Width="320" Spacing="12" Margin="4">
+                      <TextBlock Text="Generate password" FontSize="15" FontWeight="SemiBold" />
+                      <Border Background="{DynamicResource KpMonoBg}" CornerRadius="6" Padding="12,10">
+                        <SelectableTextBlock x:Name="GeneratedText" FontFamily="{StaticResource KpMono}" FontSize="15" TextWrapping="Wrap" />
+                      </Border>
+                      <TextBlock x:Name="GeneratedStrengthText" Classes="caption" />
+                      <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Text="Length" VerticalAlignment="Center" />
+                        <TextBlock x:Name="LengthText" Grid.Column="1" FontWeight="SemiBold" />
+                      </Grid>
+                      <Slider x:Name="LengthSlider" Minimum="8" Maximum="64" Value="20" TickFrequency="1" IsSnapToTickEnabled="True" />
+                      <UniformGrid Columns="2">
+                        <CheckBox x:Name="UpperCheck" Content="A–Z" IsChecked="True" />
+                        <CheckBox x:Name="LowerCheck" Content="a–z" IsChecked="True" />
+                        <CheckBox x:Name="DigitCheck" Content="0–9" IsChecked="True" />
+                        <CheckBox x:Name="SymbolCheck" Content="Symbols" IsChecked="True" />
+                      </UniformGrid>
+                      <CheckBox x:Name="LookAlikeCheck" Content="Avoid look-alikes (l, 1, O, 0)" IsChecked="True" />
+                      <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,4,0,0">
+                        <Button Grid.Column="1" Content="Regenerate" Click="OnRegenerate" Margin="0,0,8,0" />
+                        <Button Grid.Column="2" Content="Use password" Classes="accent" Click="OnUseGenerated" />
+                      </Grid>
+                    </StackPanel>
+                  </Flyout>
+                </Button.Flyout>
+              </Button>
+            </Grid>
+
+            <StackPanel Grid.Row="2" Grid.Column="1" Spacing="4" Margin="0,-4,0,0">
+              <ProgressBar x:Name="StrengthBar" Minimum="0" Maximum="1" Height="4" MinHeight="4" />
+              <TextBlock x:Name="StrengthText" FontSize="12" />
+            </StackPanel>
+
+            <TextBlock Grid.Row="3" Text="Website" Classes="formLabel" />
+            <TextBox x:Name="UrlBox" Grid.Row="3" Grid.Column="1" PlaceholderText="https://" />
+          </Grid>
         </Border>
-        <TextBlock x:Name="HeaderText" Grid.Column="1" Text="Edit entry" FontSize="18" FontWeight="SemiBold"
-                   VerticalAlignment="Center" Margin="12,0" />
-        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
-          <Button Content="Cancel" Click="OnCancel" />
-          <Button Content="Save" Classes="accent" Click="OnSave" ToolTip.Tip="Ctrl+S" />
+
+        <TextBlock Text="Organize" Classes="cardTitle" Margin="4,14,0,8" />
+        <Border Classes="card">
+          <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="12">
+            <TextBlock Text="Group" Classes="formLabel" />
+            <ComboBox x:Name="GroupBox" Grid.Column="1" HorizontalAlignment="Stretch" />
+
+            <TextBlock Grid.Row="1" Text="Tags" Classes="formLabel" />
+            <TextBox x:Name="TagsBox" Grid.Row="1" Grid.Column="1" PlaceholderText="Separate tags with commas" />
+
+            <TextBlock Grid.Row="2" Text="Expiry" Classes="formLabel" />
+            <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Spacing="12">
+              <CheckBox x:Name="ExpiresCheck" Content="Expires on" />
+              <CalendarDatePicker x:Name="ExpiryPicker" IsEnabled="False" />
+            </StackPanel>
+          </Grid>
+        </Border>
+
+        <TextBlock Text="Notes" Classes="cardTitle" Margin="4,14,0,8" />
+        <Border Classes="card">
+          <TextBox x:Name="NotesBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="100"
+                   PlaceholderText="Recovery codes, security questions, anything else" />
+        </Border>
+
+        <TextBlock x:Name="OtherDataText" Classes="caption" TextWrapping="Wrap" Margin="4,10,0,0" />
+        <TextBlock x:Name="ErrorText" Foreground="{DynamicResource KpBad}" IsVisible="False" Margin="4,6,0,0" />
+      </StackPanel>
+    </ScrollViewer>
+
+    <!-- Footer -->
+    <Border Grid.Row="2" Background="{DynamicResource KpPaneBg}" BorderBrush="{DynamicResource KpBorder}"
+            BorderThickness="0,1,0,0" Padding="28,14">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock x:Name="HistoryText" Classes="caption" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+          <Button Content="Cancel" MinWidth="96" HorizontalContentAlignment="Center" Click="OnCancel" />
+          <Button Content="Save" Classes="accent" MinWidth="96" HorizontalContentAlignment="Center"
+                  IsDefault="True" Click="OnSave" ToolTip.Tip="Ctrl+S" />
         </StackPanel>
       </Grid>
     </Border>
-
-    <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
-      <ScrollViewer>
-        <StackPanel Margin="28,20" Spacing="16" MaxWidth="640" HorizontalAlignment="Stretch">
-          <StackPanel>
-            <TextBlock Text="Title" Classes="fieldLabel" />
-            <TextBox x:Name="TitleBox" />
-          </StackPanel>
-          <StackPanel>
-            <TextBlock Text="Group" Classes="fieldLabel" />
-            <ComboBox x:Name="GroupBox" HorizontalAlignment="Stretch" />
-          </StackPanel>
-          <StackPanel>
-            <TextBlock Text="Username" Classes="fieldLabel" />
-            <TextBox x:Name="UserNameBox" />
-          </StackPanel>
-          <StackPanel>
-            <TextBlock Text="Password" Classes="fieldLabel" />
-            <Grid ColumnDefinitions="*,Auto">
-              <TextBox x:Name="PasswordBox" PasswordChar="•" FontFamily="{StaticResource KpMono}">
-                <TextBox.InnerRightContent>
-                  <ToggleButton x:Name="RevealToggle" Content="Show" Classes="command" Margin="2" Padding="8,2" />
-                </TextBox.InnerRightContent>
-              </TextBox>
-              <ToggleButton x:Name="GenerateToggle" Grid.Column="1" Content="Generate" Margin="8,0,0,0" />
-            </Grid>
-            <ProgressBar x:Name="StrengthBar" Minimum="0" Maximum="1" Height="4" MinHeight="4" Margin="0,8,0,4" />
-            <TextBlock x:Name="StrengthText" FontSize="12" />
-          </StackPanel>
-          <StackPanel>
-            <TextBlock Text="Website" Classes="fieldLabel" />
-            <TextBox x:Name="UrlBox" PlaceholderText="https://" />
-          </StackPanel>
-          <StackPanel>
-            <TextBlock Text="Notes" Classes="fieldLabel" />
-            <TextBox x:Name="NotesBox" AcceptsReturn="True" TextWrapping="Wrap" Height="110" />
-          </StackPanel>
-          <StackPanel>
-            <TextBlock Text="Tags" Classes="fieldLabel" />
-            <TextBox x:Name="TagsBox" PlaceholderText="Separate tags with commas" />
-          </StackPanel>
-          <StackPanel Orientation="Horizontal" Spacing="12">
-            <CheckBox x:Name="ExpiresCheck" Content="Expires on" />
-            <CalendarDatePicker x:Name="ExpiryPicker" IsEnabled="False" />
-          </StackPanel>
-          <Expander x:Name="HistoryExpander" Header="History" HorizontalAlignment="Stretch">
-            <ItemsControl x:Name="HistoryList" />
-          </Expander>
-          <TextBlock x:Name="OtherDataText" Classes="caption" TextWrapping="Wrap" />
-          <TextBlock x:Name="ErrorText" Foreground="{DynamicResource KpBad}" IsVisible="False" />
-        </StackPanel>
-      </ScrollViewer>
-
-      <!-- Inline password generator -->
-      <Border x:Name="GeneratorPanel" Grid.Column="1" Width="340" IsVisible="False"
-              Background="{DynamicResource KpPaneBg}" BorderBrush="{DynamicResource KpBorder}" BorderThickness="1,0,0,0">
-        <StackPanel Margin="20" Spacing="14">
-          <TextBlock Text="Generate password" FontSize="16" FontWeight="SemiBold" />
-          <Border Background="{DynamicResource KpMonoBg}" CornerRadius="6" Padding="12">
-            <SelectableTextBlock x:Name="GeneratedText" FontFamily="{StaticResource KpMono}" FontSize="16" TextWrapping="Wrap" />
-          </Border>
-          <TextBlock x:Name="GeneratedStrengthText" FontSize="12" />
-          <Grid ColumnDefinitions="*,Auto">
-            <TextBlock Text="Length" VerticalAlignment="Center" />
-            <TextBlock x:Name="LengthText" Grid.Column="1" FontWeight="SemiBold" />
-          </Grid>
-          <Slider x:Name="LengthSlider" Minimum="8" Maximum="64" Value="20" TickFrequency="1" IsSnapToTickEnabled="True" />
-          <WrapPanel>
-            <CheckBox x:Name="UpperCheck" Content="A–Z" IsChecked="True" Margin="0,0,16,0" />
-            <CheckBox x:Name="LowerCheck" Content="a–z" IsChecked="True" Margin="0,0,16,0" />
-            <CheckBox x:Name="DigitCheck" Content="0–9" IsChecked="True" Margin="0,0,16,0" />
-            <CheckBox x:Name="SymbolCheck" Content="Symbols" IsChecked="True" />
-          </WrapPanel>
-          <CheckBox x:Name="LookAlikeCheck" Content="Avoid look-alikes (l, 1, O, 0)" IsChecked="True" />
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <Button Content="Regenerate" Click="OnRegenerate" />
-            <Button Content="Use password" Classes="accent" Click="OnUseGenerated" />
-          </StackPanel>
-        </StackPanel>
-      </Border>
-    </Grid>
   </Grid>
 </Window>

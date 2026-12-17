@@ -20,6 +20,11 @@
           <SolidColorBrush x:Key="KpInfoBg" Color="#EBF3FC" />
           <SolidColorBrush x:Key="KpInfoFg" Color="#0C5A9E" />
           <SolidColorBrush x:Key="KpLink" Color="#0F6CBD" />
+          <LinearGradientBrush x:Key="KpBrandBg" StartPoint="0%,0%" EndPoint="100%,100%">
+            <GradientStop Offset="0" Color="#0F6CBD" />
+            <GradientStop Offset="1" Color="#0A3D6E" />
+          </LinearGradientBrush>
+          <SolidColorBrush x:Key="KpBadBg" Color="#FDE7E9" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
           <SolidColorBrush x:Key="KpWindowBg" Color="#202020" />
@@ -34,6 +39,11 @@
           <SolidColorBrush x:Key="KpInfoBg" Color="#1A3A52" />
           <SolidColorBrush x:Key="KpInfoFg" Color="#99DDFF" />
           <SolidColorBrush x:Key="KpLink" Color="#60CDFF" />
+          <LinearGradientBrush x:Key="KpBrandBg" StartPoint="0%,0%" EndPoint="100%,100%">
+            <GradientStop Offset="0" Color="#0B3A5E" />
+            <GradientStop Offset="1" Color="#071F35" />
+          </LinearGradientBrush>
+          <SolidColorBrush x:Key="KpBadBg" Color="#442726" />
         </ResourceDictionary>
       </ResourceDictionary.ThemeDictionaries>
       <FontFamily x:Key="KpMono">Cascadia Mono, Consolas, SF Mono, Menlo, DejaVu Sans Mono, monospace</FontFamily>
@@ -60,6 +70,18 @@
       <Setter Property="StrokeLineCap" Value="Round" />
       <Setter Property="StrokeJoin" Value="Round" />
       <Setter Property="Stroke" Value="{DynamicResource TextControlForeground}" />
+    </Style>
+    <Style Selector="TextBox.large">
+      <Setter Property="MinHeight" Value="40" />
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector=":is(Button).iconButton">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="8,4" />
+      <Setter Property="Margin" Value="2" />
+      <Setter Property="VerticalAlignment" Value="Stretch" />
     </Style>
     <Style Selector=":is(Button).command">
       <Setter Property="Background" Value="Transparent" />

@@ -7,6 +7,9 @@ public sealed class AppSettings
 {
 	public string? LastDatabasePath { get; set; }
 	public string? LastKeyFilePath { get; set; }
+
+	/// <summary>Most recently opened first.</summary>
+	public List<string> RecentDatabases { get; set; } = new List<string>();
 	public int AutoLockMinutes { get; set; } = 5;
 
 	/// <summary>System (follow the OS), Light or Dark.</summary>
@@ -25,6 +28,14 @@ public sealed class AppSettings
 		}
 		catch(Exception) { } // Corrupt or unreadable: start fresh
 		return new AppSettings();
+	}
+
+	public void AddRecent(string strPath)
+	{
+		RecentDatabases.RemoveAll(s => string.Equals(s, strPath, StringComparison.OrdinalIgnoreCase));
+		RecentDatabases.Insert(0, strPath);
+		if(RecentDatabases.Count > 6) RecentDatabases.RemoveRange(6, RecentDatabases.Count - 6);
+		LastDatabasePath = strPath;
 	}
 
 	public void Save()
