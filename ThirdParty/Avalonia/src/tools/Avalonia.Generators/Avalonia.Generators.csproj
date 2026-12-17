@@ -1,0 +1,44 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>$(AvsCurrentTargetFramework)</TargetFramework>
+    <!-- Written for netstandard2.0, whose reference assemblies have no nullable
+         annotations; on net11.0 that shows as nullable warnings only -->
+    <NoWarn>$(NoWarn);nullable;CS0108</NoWarn>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <DefineConstants>$(DefineConstants);XAMLX_INTERNAL</DefineConstants>
+    <DebugType>embedded</DebugType>
+    <IsPackable>true</IsPackable>
+    <IncludeSymbols>false</IncludeSymbols>
+    <Nullable>enable</Nullable>
+    <XamlXSourcePath>../../../external/XamlX/src/XamlX</XamlXSourcePath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Roslyn from the installed .NET SDK, which also runs this generator (KeePass fork: no NuGet) -->
+    <Reference Include="Microsoft.CodeAnalysis" HintPath="$(MSBuildBinPath)/Roslyn/bincore/Microsoft.CodeAnalysis.dll" Private="false" />
+    <Reference Include="Microsoft.CodeAnalysis.CSharp" HintPath="$(MSBuildBinPath)/Roslyn/bincore/Microsoft.CodeAnalysis.CSharp.dll" Private="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="$(XamlXSourcePath)/**/*.cs"
+             Exclude="$(XamlXSourcePath)/obj/**/*.cs;$(XamlXSourcePath)/IL/SreTypeSystem.cs"
+             LinkBase="Compiler/XamlX" />
+    <Compile Include="../Avalonia.Analyzers.CSharp/GeneratedProperties/GeneratedPropertyShape.cs"
+             Link="PropertyGenerator/GeneratedPropertyShape.cs" />
+    <Compile Include="../Avalonia.Analyzers.CSharp/GeneratedProperties/GeneratedPropertyAttributeArgs.cs"
+             Link="PropertyGenerator/GeneratedPropertyAttributeArgs.cs" />
+    <Compile Include="../../Shared/IsExternalInit.cs" Link="IsExternalInit.cs" Visible="False" />
+    <Compile Include="../../Avalonia.Base/Compatibility/TrimmingAttributes.cs" Link="TrimmingAttributes.cs" Visible="False" />
+    <Compile Include="../../Avalonia.Base/Compatibility/NullableAttributes.cs" Link="TrimmingAttributes.cs" Visible="False" />
+  </ItemGroup>
+
+  <ItemGroup>
+  </ItemGroup>
+
+  <ItemGroup Label="InternalsVisibleTo">
+    <InternalsVisibleTo Include="Avalonia.Generators.Tests, PublicKey=$(AvaloniaPublicKey)" />
+  </ItemGroup>
+
+  <Import Project="../../../build/TrimmingEnable.props" />
+  <Import Project="../../../build/AnalyzerProject.targets" />
+</Project>

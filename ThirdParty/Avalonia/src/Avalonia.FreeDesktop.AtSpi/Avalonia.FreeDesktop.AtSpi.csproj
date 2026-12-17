@@ -1,0 +1,55 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>$(AvsCurrentTargetFramework)</TargetFrameworks>
+    <DefineConstants>$(DefineConstants);AVDBUS_INTERNAL</DefineConstants>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <EnableNETAnalyzers>false</EnableNETAnalyzers>
+    <AvDBusInternal>true</AvDBusInternal>
+    <AvDBusSourcePath>../../external/Avalonia.DBus/src/Avalonia.DBus</AvDBusSourcePath>
+  </PropertyGroup>
+
+  <Import Project="../../build/NullableEnable.props" />
+  <Import Project="../../build/DevAnalyzers.props" />
+  <Import Project="../../build/TrimmingEnable.props" />
+
+  <ItemGroup>
+    <Compile Include="$(AvDBusSourcePath)/**/*.cs"
+             Exclude="$(AvDBusSourcePath)/obj/**/*.cs"
+             LinkBase="Avalonia.DBus" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../packages/Avalonia/Avalonia.csproj" />
+    <!-- Avalonia.DBus.Generators output for the DBusXml files is checked in under Generated/ -->
+    <ProjectReference Include="..\Avalonia.Base\Avalonia.Base.csproj" />
+    <ProjectReference Include="..\Avalonia.Controls\Avalonia.Controls.csproj" />
+  </ItemGroup>
+
+  <ItemGroup Label="InternalsVisibleTo">
+    <InternalsVisibleTo Include="Avalonia.Controls.UnitTests, PublicKey=$(AvaloniaPublicKey)" />
+    <InternalsVisibleTo Include="Avalonia.X11, PublicKey=$(AvaloniaPublicKey)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="DBusXml/Status.xml" DBusGeneratorMode="Proxy" />
+    <None Include="DBusXml/org.a11y.Bus.xml" DBusGeneratorMode="Proxy" />
+    <None Include="DBusXml/Socket.xml" DBusGeneratorMode="Proxy" />
+    <None Include="DBusXml/Accessible.xml" DBusGeneratorMode="Handler" />
+    <None Include="DBusXml/Application.xml" DBusGeneratorMode="Handler" />
+    <None Include="DBusXml/Component.xml" DBusGeneratorMode="Handler" />
+    <None Include="DBusXml/Action.xml" DBusGeneratorMode="Handler" />
+    <None Include="DBusXml/Value.xml" DBusGeneratorMode="Handler" />
+    <None Include="DBusXml/Event.xml" DBusGeneratorMode="Handler" />
+    <None Include="DBusXml/Cache.xml" DBusGeneratorMode="Handler" />
+    <None Include="DBusXml/Image.xml" DBusGeneratorMode="Handler" />
+    <None Include="DBusXml/Selection.xml" DBusGeneratorMode="Handler" />
+    <None Include="DBusXml/Text.xml" DBusGeneratorMode="Handler" />
+    <None Include="DBusXml/EditableText.xml" DBusGeneratorMode="Handler" />
+    <None Include="DBusXml/Collection.xml" DBusGeneratorMode="Handler" />
+    <None Include="DBusXml/DeviceEventController.xml" DBusGeneratorMode="Proxy" />
+    <None Include="DBusXml/Registry.xml" DBusGeneratorMode="Proxy" />
+    <None Include="DBusXml/Types.xml" />
+  </ItemGroup>
+
+</Project>

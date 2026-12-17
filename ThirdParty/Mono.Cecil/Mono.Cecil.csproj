@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Mono.Cecil 0.11.6 (jbevain/cecil 5de7d8cb), used only at build time by
+       Avalonia's XAML compiler. Upstream sources, unmodified. -->
+  <PropertyGroup>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <RootNamespace></RootNamespace>
+    <DefineConstants>$(DefineConstants);NET_CORE;INSIDE_ROCKS</DefineConstants>
+    <Nullable>disable</Nullable>
+    <NoWarn>$(NoWarn);CS0618;CS0649;CS0169;CS0414;SYSLIB0003;SYSLIB0021;SYSLIB0023;SYSLIB0045</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="ProjectInfo.cs" />
+    <Compile Include="Mono\*.cs" />
+    <Compile Include="Mono.Cecil\*.cs" />
+    <Compile Include="Mono.Cecil.Cil\*.cs" />
+    <Compile Include="Mono.Cecil.Metadata\*.cs" />
+    <Compile Include="Mono.Cecil.PE\*.cs" />
+    <Compile Include="Mono.Collections.Generic\*.cs" />
+    <Compile Include="Mono.Security.Cryptography\*.cs" />
+    <!-- Mono.Cecil.Rocks (upstream: rocks/Mono.Cecil.Rocks, a separate
+         assembly) is compiled into this one. -->
+    <Compile Include="Mono.Cecil.Rocks\*.cs" />
+  </ItemGroup>
+</Project>

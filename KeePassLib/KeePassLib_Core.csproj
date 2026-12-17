@@ -13,6 +13,7 @@
     <AssemblyName>KeePassLib</AssemblyName>
     <DefineConstants>$(DefineConstants);KeePassLibCore</DefineConstants>
     <NoWarn>$(NoWarn);1591;CA1416;SYSLIB0006;SYSLIB0014;SYSLIB0021;SYSLIB0022;SYSLIB0023;SYSLIB0041;SYSLIB0045;SYSLIB0057</NoWarn>
+    <NuGetAudit>false</NuGetAudit>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Security\ProtectedMemory.NetCore.cs" />
@@ -125,6 +126,8 @@
     <Compile Include="Utility\MemUtil.cs" />
     <Compile Include="Utility\MessageService.cs" />
     <Compile Include="Native\NativeLib.cs" />
+    <!-- In place of the ProtectedData NuGet package: Windows DPAPI via P/Invoke -->
+    <Compile Include="Native\ProtectedData.cs" />
     <Compile Include="Cryptography\PasswordGenerator\PwGenerator.cs" />
     <Compile Include="Utility\MonoWorkarounds.cs" />
     <Compile Include="Utility\StrUtil.cs" />
@@ -141,8 +144,5 @@
     <Compile Remove="Translation\KPFormCustomization.cs" />
     <Compile Remove="Translation\KPStringTable.cs" />
     <Compile Remove="Translation\KPTranslation.cs" />
-  </ItemGroup>
-  <ItemGroup>
-    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />
   </ItemGroup>
 </Project>

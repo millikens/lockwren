@@ -1,0 +1,9 @@
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!-- KeePass fork: see ThirdParty/README.md -->
+  <!-- Avalonia's in-house source generators (DevGenerators) are not built here.
+       Their output for this version was captured once and is checked in under
+       each project's Generated/ folder, which the default globs compile. -->
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)/../src/Shared/SourceGeneratorAttributes.cs" />
+  </ItemGroup>
+</Project>

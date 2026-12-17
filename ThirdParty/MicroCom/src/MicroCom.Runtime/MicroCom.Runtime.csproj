@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- MicroCom.Runtime 0.11.7 (kekekeks/MicroCom cd2fa3c). Upstream sources, unmodified. -->
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <EnableRuntimeMarshalling>false</EnableRuntimeMarshalling>
+  </PropertyGroup>
+</Project>

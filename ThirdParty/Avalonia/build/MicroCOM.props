@@ -1,0 +1,9 @@
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!-- KeePass fork: see ThirdParty/README.md -->
+  <!-- MicroCom's runtime is built from source (ThirdParty/MicroCom). Its code
+       generator is not: the C# it produced from the .idl files for this version
+       is checked in under each project's Generated/ folder. -->
+  <ItemGroup Condition="'$(UseMicroCom)' == 'true' Or '$(UseMicroComGeneratorRoslyn)' == 'true' Or '$(UseMicroComGeneratorMSBuild)' == 'true'">
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../../MicroCom/src/MicroCom.Runtime/MicroCom.Runtime.csproj" />
+  </ItemGroup>
+</Project>

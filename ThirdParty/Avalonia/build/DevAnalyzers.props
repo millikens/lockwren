@@ -1,0 +1,4 @@
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!-- KeePass fork: see ThirdParty/README.md -->
+  <!-- Avalonia's developer analyzers only report warnings; not built here. -->
+</Project>

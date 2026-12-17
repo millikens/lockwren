@@ -1,0 +1,27 @@
+<Project>
+  <!-- Import at the end of an app project that uses the bundled Avalonia. -->
+  <ItemGroup>
+    <ProjectReference Include="$(KeePassThirdPartyDir)Avalonia\src\Avalonia.Desktop\Avalonia.Desktop.csproj" />
+    <ProjectReference Include="$(KeePassThirdPartyDir)Avalonia\src\Avalonia.Themes.Fluent\Avalonia.Themes.Fluent.csproj" />
+    <!-- XAML compiler (MSBuild task) and x:Name code generator, built from source -->
+    <ProjectReference Include="$(KeePassThirdPartyDir)Avalonia\src\Avalonia.Build.Tasks\Avalonia.Build.Tasks.csproj"
+                      UndefineProperties="OutDir" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <ProjectReference Include="$(KeePassThirdPartyDir)Avalonia\src\tools\Avalonia.Generators\Avalonia.Generators.csproj"
+                      UndefineProperties="OutDir" ReferenceOutputAssembly="false" PrivateAssets="all" OutputItemType="Analyzer" />
+  </ItemGroup>
+
+  <!-- Prebuilt native libraries (Skia, HarfBuzz, ANGLE, macOS backend) for the
+       target platform are copied next to the app. Without a RuntimeIdentifier
+       this is the platform doing the build; publish with -r <rid> for others. -->
+  <PropertyGroup>
+    <_KpNativeRid>$(RuntimeIdentifier)</_KpNativeRid>
+    <_KpNativeRid Condition="'$(_KpNativeRid)' == ''">$(NETCoreSdkRuntimeIdentifier)</_KpNativeRid>
+    <_KpNativeRid Condition="$(_KpNativeRid.StartsWith('osx'))">osx</_KpNativeRid>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="$(KeePassThirdPartyDir)Native\runtimes\$(_KpNativeRid)\native\*"
+          Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+
+  <Import Project="$(KeePassThirdPartyDir)Avalonia\packages\Avalonia\Avalonia.targets" />
+</Project>

@@ -1,0 +1,6 @@
+<Project>
+  <!-- KeePass fork: NetAnalyzers.props and ExternalConsumers.props removed -->
+  <Import Project="..\Directory.Build.props" />
+  <Import Project="..\build\SharedVersion.props" />
+  <Import Project="..\build\SourceLink.props" />
+</Project>

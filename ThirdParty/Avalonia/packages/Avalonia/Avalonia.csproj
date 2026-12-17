@@ -1,0 +1,22 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <!-- KeePass fork: see ThirdParty/README.md. Removed from upstream:
+       Avalonia.BuildServices (build-time usage statistics sent over the network),
+       Avalonia.Remote.Protocol (the IDE previewer's TCP link), the analyzers,
+       the designer host app and the NuGet packing targets. -->
+  <PropertyGroup>
+      <TargetFrameworks>$(AvsCurrentTargetFramework)</TargetFrameworks>
+      <PackageId>Avalonia</PackageId>
+  </PropertyGroup>
+
+  <ItemGroup>
+      <ProjectReference Include="../../src/Avalonia.Build.Tasks/Avalonia.Build.Tasks.csproj" UndefineProperties="OutDir"
+                        PrivateAssets="all" ReferenceOutputAssembly="false" />
+      <ProjectReference Include="../../src/tools/Avalonia.Generators/Avalonia.Generators.csproj" UndefineProperties="OutDir"
+                        ReferenceOutputAssembly="false"
+                        PrivateAssets="all"
+                        OutputItemType="Analyzer" />
+  </ItemGroup>
+
+  <Import Project="..\..\build\SharedVersion.props" />
+  <Import Project="..\..\build\CoreLibraries.props" />
+</Project>

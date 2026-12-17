@@ -1,0 +1,10 @@
+<Project>
+  <!-- Import at the top of an app project that uses the bundled Avalonia
+       (in place of the Avalonia NuGet packages). See README.md. -->
+  <PropertyGroup>
+    <KeePassThirdPartyDir>$(MSBuildThisFileDirectory)</KeePassThirdPartyDir>
+    <AvsCurrentTargetFramework>net11.0</AvsCurrentTargetFramework>
+    <AvaloniaBuildTasksLocation>$(MSBuildThisFileDirectory)Avalonia\src\Avalonia.Build.Tasks\bin\$(Configuration)\$(AvsCurrentTargetFramework)\Avalonia.Build.Tasks.dll</AvaloniaBuildTasksLocation>
+  </PropertyGroup>
+  <Import Project="$(MSBuildThisFileDirectory)Avalonia\packages\Avalonia\Avalonia.props" />
+</Project>

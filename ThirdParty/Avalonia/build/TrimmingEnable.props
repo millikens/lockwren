@@ -1,0 +1,8 @@
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!-- KeePass fork: see ThirdParty/README.md -->
+  <!-- Trimming/AOT analysis is off: it pulls the ILLink package from NuGet.
+       The marshalling setting below changes how interop code is generated, so it stays. -->
+  <ItemGroup Condition="'$(EnableRuntimeMarshalling)' != 'true'">
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.DisableRuntimeMarshallingAttribute" />
+  </ItemGroup>
+</Project>

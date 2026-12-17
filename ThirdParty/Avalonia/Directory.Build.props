@@ -1,0 +1,30 @@
+<Project>
+  <!-- KeePass fork of Avalonia 12.2.2: see ThirdParty/README.md.
+       Builds from source with no NuGet packages; the IDE previewer and the
+       build-time usage statistics are removed. -->
+  <Import Project="$(MSBuildThisFileDirectory)/build/AvaloniaPublicKey.props"/>
+  <Import Project="$(MSBuildThisFileDirectory)/build/TargetFrameworks.props"/>
+  <PropertyGroup>
+    <SharedAssetsPath>$(MSBuildThisFileDirectory)\build\Assets\</SharedAssetsPath>
+    <!-- https://github.com/dotnet/msbuild/issues/2661 -->
+    <AddSyntheticProjectReferencesForSolutionDependencies>false</AddSyntheticProjectReferencesForSolutionDependencies>
+    <RunApiCompat>False</RunApiCompat>
+    <LangVersion>14.0</LangVersion>
+    <!-- Upstream treats warnings as errors in Release; a newer SDK than theirs
+         adds new warnings, which must not break the KeePass build -->
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <NoWarn>$(NoWarn);NU1507;CS1591;CS8002</NoWarn>
+    <!-- No packages are referenced, so there is nothing to audit or fetch -->
+    <NuGetAudit>false</NuGetAudit>
+    <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <CreateHardLinksForCopyAdditionalFilesIfPossible>true</CreateHardLinksForCopyAdditionalFilesIfPossible>
+    <CreateHardLinksForCopyFilesToOutputDirectoryIfPossible>true</CreateHardLinksForCopyFilesToOutputDirectoryIfPossible>
+    <CreateHardLinksForCopyLocalIfPossible>true</CreateHardLinksForCopyLocalIfPossible>
+    <CreateHardLinksForPublishFilesIfPossible>true</CreateHardLinksForPublishFilesIfPossible>
+    <!-- TODO hackfix for https://github.com/AvaloniaUI/Avalonia/issues/22465 until Avalonia XAML supports optimized publish targets -->
+    <UseOptimizedPublish>false</UseOptimizedPublish>
+    <!-- Prebuilt native libraries (Skia, HarfBuzz, ANGLE, macOS backend) -->
+    <KeePassNativeDir>$(MSBuildThisFileDirectory)..\Native\runtimes\</KeePassNativeDir>
+  </PropertyGroup>
+</Project>

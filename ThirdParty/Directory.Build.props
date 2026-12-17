@@ -1,0 +1,17 @@
+<Project>
+  <!-- Shared settings for the bundled third-party libraries (SkiaSharp,
+       HarfBuzzSharp, Tmds.DBus.Protocol, MicroCom.Runtime, Mono.Cecil).
+       Avalonia has its own Directory.Build.props. See README.md. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <!-- Upstream code built with a newer compiler than upstream uses: these are
+         style/obsolescence notices in unmodified third-party code, not errors -->
+    <NoWarn>$(NoWarn);CS1591;CS8002;CS8632;CS0108;CS0649;CA1416;CA2265;SYSLIB0017;SYSLIB0037;SYSLIB0050</NoWarn>
+    <NuGetAudit>false</NuGetAudit>
+    <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+</Project>

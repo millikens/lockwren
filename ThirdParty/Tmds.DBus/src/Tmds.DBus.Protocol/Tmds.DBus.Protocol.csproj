@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Tmds.DBus.Protocol 0.94.1 (tmds/Tmds.DBus b4a7fed0). Used on Linux only,
+       to talk to the local desktop session over a Unix socket. KeePass change:
+       connecting to a D-Bus address of type "tcp" is removed (see README.md). -->
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <LangVersion>13</LangVersion>
+  </PropertyGroup>
+</Project>
