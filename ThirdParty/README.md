@@ -24,7 +24,7 @@ built against the MSBuild and Roslyn assemblies that ship inside the SDK.
 | `Avalonia/` | github.com/AvaloniaUI/Avalonia | 12.2.2, `544998ee` | MIT (`Avalonia/licence.md`) |
 | `Avalonia/external/XamlX/` | github.com/kekekeks/XamlX | `f28a1415` (submodule) | MIT (`LICENSE`) |
 | `Avalonia/external/Avalonia.DBus/` | github.com/AvaloniaUI/Avalonia.DBus | `cada3ec` (submodule) | MIT (`LICENSE.md`) |
-| `SkiaSharp/binding/` (SkiaSharp, HarfBuzzSharp) | github.com/mono/SkiaSharp | v3.119.4, `f568ac94` | MIT (`SkiaSharp/LICENSE.md`) |
+| `SkiaSharp/binding/` (SkiaSharp, HarfBuzzSharp) | github.com/dotnet/SkiaSharp (was mono/SkiaSharp) | v4.159.0, `ba5e49b7` | MIT (`SkiaSharp/LICENSE.md`) |
 | `Tmds.DBus/` (Tmds.DBus.Protocol) | github.com/tmds/Tmds.DBus | 0.94.1, `b4a7fed0` | MIT (`Tmds.DBus/COPYING`) |
 | `MicroCom/` (MicroCom.Runtime) | github.com/kekekeks/MicroCom | 0.11.7, `cd2fa3c` | MIT (`MicroCom/LICENSE`) |
 | `Mono.Cecil/` (+ Mono.Cecil.Rocks) | github.com/jbevain/cecil | 0.11.6, `5de7d8cb` | MIT (`Mono.Cecil/LICENSE.txt`) |
@@ -140,8 +140,11 @@ Security changes (behaviour differs from upstream on purpose):
 * `UnmanagedMethods.cs`: `LoadLibrary` only looks in the Windows system folder.
   (For other imports see `KeePassAvalonia/Services/SystemLibraries.cs`.)
 * `OleDataObjectHelper.cs`: clipboard text is never read past its end.
-* `SKImageInfo.cs`: image sizes are calculated with overflow checks
-  (CVE-2026-58641, fixed upstream in SkiaSharp 4.148.0).
+
+SkiaSharp is 4.159.0, newer than the 3.119.4 that Avalonia 12.2.2 ships with.
+Avalonia supports SkiaSharp 4 from 12.1 on, but keeps 3.x as its default until
+version 13. It was updated for CVE-2026-3909 and CVE-2026-22693 (see "Known
+vulnerabilities"); no Avalonia code needed to change. Its source is unmodified.
 
 Every C# source change carries a `KeePass fork` comment. The project-file
 changes are the ones described above.
@@ -169,26 +172,32 @@ Corporation (Skia, HarfBuzz) and AvaloniaUI OÜ (ANGLE).
 
 | File | From package | Source |
 |---|---|---|
-| `libSkiaSharp` (win-x64/arm64, linux-x64/arm64, osx) | SkiaSharp.NativeAssets.* 3.119.4 | Skia m119 via mono/SkiaSharp |
-| `libHarfBuzzSharp` (same platforms) | HarfBuzzSharp.NativeAssets.* 8.3.1.3 | HarfBuzz 8.3.1 via mono/SkiaSharp |
+| `libSkiaSharp` (win-x64/arm64, linux-x64/arm64, osx) | SkiaSharp.NativeAssets.* 4.159.0 | Skia m159 via dotnet/SkiaSharp |
+| `libHarfBuzzSharp` (same platforms) | HarfBuzzSharp.NativeAssets.* 15.0.0.100 | HarfBuzz 15.0.0 via dotnet/SkiaSharp |
 | `av_libglesv2.dll` (win-x64/arm64) | Avalonia.Angle.Windows.Natives 2.1.27548.20260419 | github.com/AvaloniaUI/angle `1c898059` |
 | `libAvaloniaNative.dylib` (osx) | Avalonia.Native 12.2.2 | `native/Avalonia.Native` in the Avalonia repo |
 
 Every native function that the bundled SkiaSharp and HarfBuzzSharp bindings
-call is present in each of these libraries (checked: 847 and 311 functions).
+call is present in each of these libraries (checked: 951 and 385 functions).
+
+On Linux, SkiaSharp 4 needs glibc 2.27 or later and `libstdc++.so.6`, which
+every distribution supported by .NET 11 has.
 
 ## Known vulnerabilities
 
 Nothing warns about these automatically, as the libraries don't come from NuGet.
 Check the advisories for each library above about once a month.
-As of 17 December 2026:
+As of 17 December 2026 none are known for the versions bundled here.
 
-* **HarfBuzz 8.3.1** is affected by CVE-2026-22693 (crash on a crafted font; fixed
-  in 12.3.0). The app only uses fonts installed on the computer.
-* **Skia m119**: not confirmed whether CVE-2026-3909 (memory corruption, exploited
-  in Chrome) affects it. The app draws no web content and opens no images.
-* Both need newer native libraries. 3.119.4 is the last SkiaSharp 3 release, so
-  for Skia that means moving to SkiaSharp 4.
+Fixed on 17 December 2026 by moving to SkiaSharp 4.159.0 and HarfBuzzSharp 15.0.0.100:
+
+* **CVE-2026-3909** (Skia, out-of-bounds write when drawing text on the GPU,
+  exploited in Chrome). Fixed in Skia commit `248acd90` ("Make sure we are getting
+  the correct atlas for glyph mask format"). Skia m119 had the same code, and the
+  app draws text this way.
+* **CVE-2026-22693** (HarfBuzz before 12.3.0, crash on a crafted font).
+* **CVE-2026-58641** (SkiaSharp image size overflow). This was patched here before
+  and is now fixed upstream, so that patch was dropped.
 
 ## Updating
 

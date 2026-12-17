@@ -1,13 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- HarfBuzzSharp from mono/SkiaSharp v3.119.4 (f568ac94), managed binding only.
+  <!-- HarfBuzzSharp from mono/SkiaSharp v4.159.0 (ba5e49b7), managed binding only.
        The native library is prebuilt: ThirdParty/Native. Upstream sources, unmodified. -->
   <PropertyGroup>
     <RootNamespace>HarfBuzzSharp</RootNamespace>
     <AssemblyName>HarfBuzzSharp</AssemblyName>
     <!-- Values from upstream scripts/VERSIONS.txt; title etc. come from Properties/ -->
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
-    <FileVersion>8.3.1.5</FileVersion>
-    <Version>8.3.1.5</Version>
+    <FileVersion>15.0.0.100</FileVersion>
+    <Version>15.0.0.100</Version>
     <GenerateAssemblyTitleAttribute>false</GenerateAssemblyTitleAttribute>
     <GenerateAssemblyCompanyAttribute>false</GenerateAssemblyCompanyAttribute>
     <GenerateAssemblyProductAttribute>false</GenerateAssemblyProductAttribute>
