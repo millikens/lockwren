@@ -9,6 +9,13 @@
   Windows, macOS and Linux · .NET 11 · Avalonia · opens and saves standard <code>.kdbx</code> files
 </p>
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/main-dark.png">
+    <img src="docs/screenshots/main-light.png" width="860" alt="Lockwren's main window: groups and smart views in a sidebar, the entry list, and the selected GitHub entry with its username, a very strong password, website, tags and notes">
+  </picture>
+</p>
+
 ---
 
 ## Why Lockwren
@@ -32,6 +39,29 @@ Linux. Lockwren keeps KeePass's core and replaces everything you look at:
   light or dark setting, with a calm unlock screen.
 - **Up to date.** .NET 11 and the Avalonia UI toolkit, so one codebase runs on
   Windows, macOS and Linux.
+
+## A look around
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/unlock.png" alt="The unlock screen: the Lockwren logo on a blue panel beside the database picker and master password field"></td>
+    <td width="50%"><img src="docs/screenshots/weak-passwords.png" alt="The Weak passwords view listing three entries, with the selected one rated very weak"></td>
+  </tr>
+  <tr>
+    <td><b>Unlock</b> with your master password, a key file or both. Recent databases are one click away.</td>
+    <td><b>Needs attention:</b> smart views find weak, reused and expiring passwords for you.</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/main-light.png" alt="The main window in the light theme"></td>
+    <td width="50%"><img src="docs/screenshots/main-dark.png" alt="The main window in the dark theme"></td>
+  </tr>
+  <tr>
+    <td><b>Light</b> and <b>dark</b> themes follow your system setting, or pick one yourself.</td>
+    <td>Copy usernames and passwords in one click. The clipboard clears itself after 12 seconds.</td>
+  </tr>
+</table>
+
+<sub>Screenshots show a sample database with made-up entries.</sub>
 
 ## What stays from KeePass
 
@@ -124,6 +154,7 @@ dotnet run --project Tools\Lockwren.SampleDb -c Release -- test.kdbx <password>
 | `Tools/Lockwren.SampleDb/` | `Lockwren.SampleDb.csproj` | Writes a sample database |
 | `ThirdParty/` | | Avalonia and its dependencies, built from source |
 | `branding/lockwren/` | | The app icon in every size, and `make-icons.ps1`, which draws it |
+| `docs/screenshots/` | | The screenshots in this README, taken with a sample database |
 | `KeePass-2.62/` | | The rest of the original KeePass 2.62 source, kept for reference and not built |
 
 ## Licence and credits
