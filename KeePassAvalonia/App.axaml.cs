@@ -14,6 +14,8 @@ public partial class App : Application
 	{
 		if(ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
 		{
+			SecureClipboard.RouteTextBoxes();
+
 			// Command line: [database.kdbx] [--theme=system|light|dark]
 			AppSettings s = AppSettings.Load();
 			string? strTheme = s.Theme;

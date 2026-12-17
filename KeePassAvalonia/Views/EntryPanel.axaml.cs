@@ -26,9 +26,10 @@ public partial class EntryPanel : UserControl
 	private bool m_bNewEntry;
 	private readonly List<PwGroup> m_lGroups = new List<PwGroup>();
 	private bool m_bHasPassword;
+	private string m_strNewPassword = string.Empty; // Filled in for a new entry
 
 	/// <summary>The password is read from the entry only when it is needed.</summary>
-	private string ReadPassword() => m_entry?.Strings.ReadSafe(PwDefs.PasswordField) ?? string.Empty;
+	private string ReadPassword() => Secrets.ReadPassword(m_entry);
 
 	/// <summary>Raised after Save with the saved entry, or null if nothing changed.</summary>
 	public event Action<PwEntry?>? Saved;
@@ -49,7 +50,7 @@ public partial class EntryPanel : UserControl
 		RevealIcon.Data = Icons.Eye;
 
 		TitleBox.TextChanged += (_, _) => UpdateAvatar();
-		PasswordBox.TextChanged += (_, _) => { if(m_bEditing) UpdateStrength(PasswordBox.Text ?? string.Empty); };
+		PasswordBox.TextChanged += (_, _) => { if(m_bEditing) UpdateStrength(PasswordStrength.EstimateBits(PasswordBox.Text)); };
 		RevealToggle.IsCheckedChanged += (_, _) => ApplyReveal();
 		GenerateButton.Flyout!.Opened += (_, _) => Regenerate();
 		ExpiresSwitch.IsCheckedChanged += (_, _) =>
@@ -67,7 +68,8 @@ public partial class EntryPanel : UserControl
 		SetEditable(false);
 		IsVisible = false;
 		// Colours come from the theme, which is only known once on screen
-		AttachedToVisualTree += (_, _) => { if(!m_bEditing && m_entry != null) UpdateStrength(ReadPassword()); };
+		AttachedToVisualTree += (_, _) => { if(!m_bEditing && m_entry != null) UpdateStrength(Secrets.EstimateBits(m_entry)); };
+		GenerateButton.Flyout!.Closed += (_, _) => GeneratedText.Text = string.Empty;
 	}
 
 	public void Init(PwDatabase db) => m_db = db;
@@ -80,7 +82,11 @@ public partial class EntryPanel : UserControl
 		if(m_bEditing) return;
 		m_entry = pe;
 		IsVisible = pe != null;
-		if(pe == null) { PasswordBox.Text = string.Empty; return; }
+		if(pe == null)
+		{
+			foreach(TextBox tb in new[] { TitleBox, UserNameBox, PasswordBox, UrlBox, TagsBox, NotesBox }) tb.Text = string.Empty;
+			return;
+		}
 
 		ErrorText.IsVisible = false;
 		RevealToggle.IsChecked = false;
@@ -93,7 +99,7 @@ public partial class EntryPanel : UserControl
 		ExpiresText.Classes.Set("warn", bExpired);
 		ToolTip.SetTip(ExpiresText, bExpired ? "This entry has expired" : null);
 		GroupText.Text = pe.ParentGroup?.Name ?? string.Empty;
-		UpdateStrength(ReadPassword());
+		UpdateStrength(Secrets.EstimateBits(pe));
 		ApplyReveal();
 		UpdatePlaceholders();
 	}
@@ -141,13 +147,11 @@ public partial class EntryPanel : UserControl
 		RevealIcon.Data = bShow ? Icons.EyeOff : Icons.Eye;
 		ToolTip.SetTip(RevealToggle, bShow ? "Hide password" : "Show password");
 
-		if(m_bEditing) PasswordBox.PasswordChar = bShow ? '\0' : '•';
-		else
-		{
-			// Viewing: the real password is only put on screen when revealed
-			PasswordBox.PasswordChar = '\0';
-			PasswordBox.Text = !m_bHasPassword ? string.Empty : (bShow ? ReadPassword() : PasswordMask);
-		}
+		// Viewing: the real password is only put in the box when revealed. The
+		// text changes before the masking does, as accessibility tools are told
+		// the box's text the moment it is unmasked
+		if(!m_bEditing) PasswordBox.Text = !m_bHasPassword ? string.Empty : (bShow ? ReadPassword() : PasswordMask);
+		PasswordBox.PasswordChar = bShow || (!m_bEditing && !m_bHasPassword) ? '\0' : '•';
 		RevealToggle.IsVisible = m_bEditing || m_bHasPassword;
 	}
 
@@ -183,7 +187,7 @@ public partial class EntryPanel : UserControl
 		ExpiresStateText.Text = "Off";
 		ExpiryPicker.SelectedDate = null;
 		ExpiryPicker.IsEnabled = false;
-		PasswordBox.Text = Generate(); // Like classic KeePass: new entries start with a strong password
+		PasswordBox.Text = m_strNewPassword = Generate(); // Like classic KeePass: new entries start with a strong password
 		FocusTitle();
 	}
 
@@ -203,6 +207,7 @@ public partial class EntryPanel : UserControl
 	public void EndEdit()
 	{
 		m_bEditing = false;
+		m_strNewPassword = string.Empty;
 		SetEditable(false);
 		UpdatePlaceholders();
 	}
@@ -246,9 +251,8 @@ public partial class EntryPanel : UserControl
 		Avatar.Background = EntryItem.AvatarBrushFor(strTitle);
 	}
 
-	private void UpdateStrength(string strPassword)
+	private void UpdateStrength(uint u)
 	{
-		uint u = PasswordStrength.EstimateBits(strPassword);
 		StrengthBar.Value = PasswordStrength.Fraction(u);
 		StrengthText.Text = u > 0 ? $"{PasswordStrength.ShortLabel(u)} · {u} bits" : string.Empty;
 		ToolTip.SetTip(StrengthText, u > 0 ? PasswordStrength.Describe(u) : null);
@@ -328,6 +332,37 @@ public partial class EntryPanel : UserControl
 		if(m_bEditing) Cancelled?.Invoke();
 	}
 
+	/// <summary>Hides a revealed password and the generator, before the panel
+	/// goes out of sight behind the lock screen.</summary>
+	public void HideSecrets()
+	{
+		GenerateButton.Flyout!.Hide();
+		RevealToggle.IsChecked = false;
+	}
+
+	/// <summary>True if leaving the editor now would lose something. The
+	/// password filled in for a new entry doesn't count on its own.</summary>
+	public bool HasUnsavedEdit
+	{
+		get
+		{
+			if(!m_bEditing) return false;
+			if(m_entry == null)
+				return new[] { TitleBox, UserNameBox, UrlBox, TagsBox, NotesBox }.Any(tb => !string.IsNullOrEmpty(tb.Text)) ||
+					(PasswordBox.Text ?? string.Empty) != m_strNewPassword;
+
+			DateTime? odt = ExpiresSwitch.IsChecked == true ? ExpiryPicker.SelectedDate?.Date : null;
+			if(ExpiresSwitch.IsChecked == true && odt == null) return true;
+			return IsChanged(m_entry, TitleBox.Text ?? string.Empty, UserNameBox.Text ?? string.Empty,
+				PasswordBox.Text ?? string.Empty, UrlBox.Text ?? string.Empty, NotesBox.Text ?? string.Empty,
+				ReadTags(), odt, m_lGroups[Math.Max(0, GroupBox.SelectedIndex)]);
+		}
+	}
+
+	private List<string> ReadTags() => (TagsBox.Text ?? string.Empty)
+		.Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+		.Distinct(StringComparer.CurrentCultureIgnoreCase).ToList();
+
 	/// <summary>Checks the fields and writes them to the entry (a new one is
 	/// added to the chosen group). Raises Saved unless something is wrong.</summary>
 	public void Save()
@@ -338,9 +373,7 @@ public partial class EntryPanel : UserControl
 		string strPassword = PasswordBox.Text ?? string.Empty;
 		string strUrl = UrlBox.Text ?? string.Empty;
 		string strNotes = NotesBox.Text ?? string.Empty;
-		List<string> lTags = (TagsBox.Text ?? string.Empty)
-			.Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-			.Distinct(StringComparer.CurrentCultureIgnoreCase).ToList();
+		List<string> lTags = ReadTags();
 
 		DateTime? odtExpiry = null;
 		if(ExpiresSwitch.IsChecked == true)
@@ -364,11 +397,11 @@ public partial class EntryPanel : UserControl
 		if(!bNew) pe.CreateBackup(m_db); // Keep the old version in History
 
 		MemoryProtectionConfig mp = m_db.MemoryProtection;
-		pe.Strings.Set(PwDefs.TitleField, new ProtectedString(mp.ProtectTitle, strTitle));
-		pe.Strings.Set(PwDefs.UserNameField, new ProtectedString(mp.ProtectUserName, strUser));
-		pe.Strings.Set(PwDefs.PasswordField, new ProtectedString(mp.ProtectPassword, strPassword));
-		pe.Strings.Set(PwDefs.UrlField, new ProtectedString(mp.ProtectUrl, strUrl));
-		pe.Strings.Set(PwDefs.NotesField, new ProtectedString(mp.ProtectNotes, strNotes));
+		pe.Strings.Set(PwDefs.TitleField, Secrets.Protect(mp.ProtectTitle, strTitle));
+		pe.Strings.Set(PwDefs.UserNameField, Secrets.Protect(mp.ProtectUserName, strUser));
+		pe.Strings.Set(PwDefs.PasswordField, Secrets.Protect(mp.ProtectPassword, strPassword));
+		pe.Strings.Set(PwDefs.UrlField, Secrets.Protect(mp.ProtectUrl, strUrl));
+		pe.Strings.Set(PwDefs.NotesField, Secrets.Protect(mp.ProtectNotes, strNotes));
 		pe.Tags = lTags;
 		pe.Expires = odtExpiry.HasValue;
 		if(odtExpiry.HasValue) pe.ExpiryTime = odtExpiry.Value;
@@ -390,7 +423,7 @@ public partial class EntryPanel : UserControl
 	{
 		if(pe.Strings.ReadSafe(PwDefs.TitleField) != strTitle) return true;
 		if(pe.Strings.ReadSafe(PwDefs.UserNameField) != strUser) return true;
-		if(pe.Strings.ReadSafe(PwDefs.PasswordField) != strPassword) return true;
+		if(Secrets.ReadPassword(pe) != strPassword) return true;
 		if(pe.Strings.ReadSafe(PwDefs.UrlField) != strUrl) return true;
 		if(pe.Strings.ReadSafe(PwDefs.NotesField) != strNotes) return true;
 		if(!pe.Tags.SequenceEqual(lTags)) return true;

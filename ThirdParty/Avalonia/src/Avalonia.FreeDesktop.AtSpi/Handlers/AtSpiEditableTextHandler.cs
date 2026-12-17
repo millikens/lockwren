@@ -24,6 +24,11 @@ namespace Avalonia.FreeDesktop.AtSpi.Handlers
 
         public ValueTask<bool> InsertTextAsync(int position, string text, int length)
         {
+            // KeePass fork: the value of a masked box is bullets, and editing those
+            // would replace the password with them. Setting the whole text still works.
+            if (node.Peer.IsPassword())
+                return ValueTask.FromResult(false);
+
             if (node.Peer.GetProvider<IValueProvider>() is not { IsReadOnly: false } provider)
                 return ValueTask.FromResult(false);
             
@@ -49,6 +54,9 @@ namespace Avalonia.FreeDesktop.AtSpi.Handlers
 
         public ValueTask<bool> DeleteTextAsync(int startPos, int endPos)
         {
+            if (node.Peer.IsPassword()) // KeePass fork: see InsertTextAsync
+                return ValueTask.FromResult(false);
+
             if (node.Peer.GetProvider<IValueProvider>() is not { IsReadOnly: false } provider)
                 return ValueTask.FromResult(false);
             

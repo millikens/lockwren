@@ -316,6 +316,26 @@ namespace KeePassLib.Serialization
 			}
 		}
 
+		// The header is not authenticated yet when it is read, so a damaged or
+		// crafted file can claim any field size. Reading in pieces means memory
+		// is only used for data that is really there (CVE-2026-86776).
+		private static byte[] ReadHeaderData(BinaryReaderEx br, int cb)
+		{
+			const int cbPiece = 1024 * 1024;
+			if(cb <= cbPiece) return br.ReadBytes(cb);
+
+			using(MemoryStream ms = new MemoryStream())
+			{
+				while(cb > 0)
+				{
+					byte[] pb = br.ReadBytes(Math.Min(cb, cbPiece));
+					ms.Write(pb, 0, pb.Length);
+					cb -= pb.Length;
+				}
+				return ms.ToArray();
+			}
+		}
+
 		private bool ReadHeaderField(BinaryReaderEx brSource)
 		{
 			Debug.Assert(brSource != null);
@@ -335,7 +355,7 @@ namespace KeePassLib.Serialization
 			if(cbSize < 0) throw new FormatException(KLRes.FileCorrupted);
 
 			byte[] pbData = MemUtil.EmptyByteArray;
-			if(cbSize > 0) pbData = brSource.ReadBytes(cbSize);
+			if(cbSize > 0) pbData = ReadHeaderData(brSource, cbSize);
 
 			bool bResult = true;
 			KdbxHeaderFieldID kdbID = (KdbxHeaderFieldID)btFieldID;

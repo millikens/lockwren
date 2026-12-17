@@ -99,8 +99,35 @@ internal sealed partial class LibDBusWireWorker
         StartEventLoop();
     }
 
+    // KeePass fork: libdbus can also connect over TCP ("tcp:", "nonce-tcp:") and start programs
+    // ("unixexec:", "autolaunch:"). Only local Unix sockets are allowed here.
+    internal static bool IsLocalSocketAddress(string? address) =>
+        !string.IsNullOrWhiteSpace(address) &&
+        Array.TrueForAll(address!.Split(';', StringSplitOptions.RemoveEmptyEntries),
+            static entry => entry.StartsWith("unix:", StringComparison.Ordinal));
+
+    private static string GetSessionBusAddress()
+    {
+        var address = Environment.GetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS");
+        if (!string.IsNullOrWhiteSpace(address))
+            return address!;
+
+        var runtimeDir = Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR");
+        if (!string.IsNullOrEmpty(runtimeDir) && System.IO.File.Exists(runtimeDir + "/bus"))
+            return "unix:path=" + runtimeDir + "/bus";
+
+        throw new InvalidOperationException("There is no D-Bus session bus.");
+    }
+
     internal static unsafe LibDBusWireWorker OpenBus(DBusBusType busType, IDBusDiagnostics? diagnostics = null)
     {
+        // KeePass fork: resolved here so that the address can be checked
+        if (busType == DBusBusType.DBUS_BUS_SESSION)
+            return OpenAddress(GetSessionBusAddress(), diagnostics);
+        var systemAddress = Environment.GetEnvironmentVariable("DBUS_SYSTEM_BUS_ADDRESS");
+        if (!string.IsNullOrWhiteSpace(systemAddress) && !IsLocalSocketAddress(systemAddress))
+            throw new InvalidOperationException("Only local D-Bus addresses are supported.");
+
         DbusHelpers.EnsureThreadsInitialized();
         DBusError error = default;
         dbus_error_init(&error);
@@ -115,6 +142,9 @@ internal sealed partial class LibDBusWireWorker
 
     internal static unsafe LibDBusWireWorker OpenAddress(string address, IDBusDiagnostics? diagnostics = null)
     {
+        if (!IsLocalSocketAddress(address))
+            throw new InvalidOperationException("Only local D-Bus addresses are supported.");
+
         DbusHelpers.EnsureThreadsInitialized();
         DBusError error = default;
         dbus_error_init(&error);

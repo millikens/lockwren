@@ -30,6 +30,9 @@ internal class BclLauncher : DefaultLauncher
 
     protected virtual bool CanOpenFileOrDirectory(string localPath) => true;
     
+    private static readonly string[] s_xdgOpenPaths =
+        ["/usr/bin/xdg-open", "/usr/local/bin/xdg-open", "/run/current-system/sw/bin/xdg-open"];
+
     private static bool Exec(string urlOrFile)
     {
         try
@@ -38,9 +41,15 @@ internal class BclLauncher : DefaultLauncher
             {
                 // If no associated application/json MimeType is found xdg-open opens return error
                 // but it tries to open it anyway using the console editor (nano, vim, other..)
+                // KeePass fork: by full path, so a program of that name in the current or
+                // application folder or in PATH is never started instead
+                var xdgOpen = Array.Find(s_xdgOpenPaths, System.IO.File.Exists);
+                if (xdgOpen is null)
+                    return false;
+
                 var info = new ProcessStartInfo
                 {
-                    FileName = "xdg-open",
+                    FileName = xdgOpen,
                     CreateNoWindow = true,
                     UseShellExecute = false,
                 };
@@ -54,7 +63,7 @@ internal class BclLauncher : DefaultLauncher
             {
                 var info = new ProcessStartInfo
                 {
-                    FileName = OperatingSystem.IsWindows() ? urlOrFile : "open",
+                    FileName = OperatingSystem.IsWindows() ? urlOrFile : "/usr/bin/open", // KeePass fork: full path
                     CreateNoWindow = true,
                     UseShellExecute = OperatingSystem.IsWindows()
                 };

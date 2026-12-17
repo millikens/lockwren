@@ -16,8 +16,10 @@
     <Version>2.62.0</Version>
     <Product>KeePass (Avalonia)</Product>
     <NuGetAudit>false</NuGetAudit>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks> <!-- SystemLibraries.cs -->
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="KeePassAvalonia.Tests" />
     <ProjectReference Include="..\KeePassLib\KeePassLib_Core.csproj" />
   </ItemGroup>
   <Import Project="..\ThirdParty\Avalonia.App.targets" />

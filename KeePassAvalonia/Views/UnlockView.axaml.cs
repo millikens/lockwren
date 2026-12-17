@@ -24,7 +24,30 @@ public partial class UnlockView : UserControl
 	private bool m_bCreate;
 	private bool m_bBusy;
 
+	private Func<CompositeKey, bool>? m_fResume;
+
 	public event Action<PwDatabase, string>? Unlocked;
+
+	/// <summary>Raised in place of Unlocked by a screen that covers an open database.</summary>
+	public event Action? Resumed;
+
+	/// <summary>Makes this the lock screen of a database that is still open
+	/// because it has changes that aren't saved yet. fKeyIsRight checks the
+	/// master key against the open database's.</summary>
+	public void CoverOpenDatabase(string strPath, Func<CompositeKey, bool> fKeyIsRight)
+	{
+		m_strPath = strPath;
+		m_fResume = fKeyIsRight;
+		UpdateUi();
+	}
+
+	/// <summary>The covered database has been saved and closed; from here on
+	/// this is the ordinary unlock screen.</summary>
+	public void EndCover()
+	{
+		m_fResume = null;
+		UpdateUi();
+	}
 
 	public UnlockView() : this(new AppSettings(), null) { }
 
@@ -59,10 +82,13 @@ public partial class UnlockView : UserControl
 
 	private void UpdateUi()
 	{
+		bool bCover = m_fResume != null;
 		Heading.Text = m_bCreate ? "Create a database" : "Welcome back";
 		Subheading.Text = m_bCreate
 			? "Choose where to save it and pick a master password. It's the only password you'll need to remember."
+			: bCover ? "Locked with unsaved changes. Enter your master password to carry on where you were."
 			: "Enter your master password to unlock your database.";
+		SwitchModeRow.IsVisible = SwitchModeLine.IsVisible = !bCover;
 		DatabaseLabel.Text = m_bCreate ? "Save as" : "Database";
 		ConfirmPanel.IsVisible = m_bCreate;
 		PrimaryButton.Content = m_bCreate ? "Create database" : "Unlock";
@@ -73,7 +99,7 @@ public partial class UnlockView : UserControl
 			: (m_bCreate ? "Choose a location…" : "Choose a database…");
 		FilePathText.Text = m_strPath != null ? Path.GetDirectoryName(m_strPath)
 			: (m_bCreate ? "A new .kdbx file" : "Open a .kdbx file");
-		ChevronIcon.IsVisible = !m_bCreate;
+		ChevronIcon.IsVisible = !m_bCreate && !bCover;
 
 		KeyFileRow.IsVisible = m_strKeyFile != null;
 		AddKeyFileButton.IsVisible = m_strKeyFile == null;
@@ -102,7 +128,7 @@ public partial class UnlockView : UserControl
 	/// Create mode: straight to the save dialog.</summary>
 	private void OnDatabaseButton(object? sender, RoutedEventArgs e)
 	{
-		if(m_bBusy) return;
+		if(m_bBusy || m_fResume != null) return;
 		if(m_bCreate) { ChooseFileAsync(); return; }
 
 		var menu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
@@ -222,21 +248,30 @@ public partial class UnlockView : UserControl
 		try { key = BuildKey(strPassword); }
 		catch(Exception ex) { ShowError("Couldn't read the key file: " + ex.Message); return; }
 
+		if(m_fResume != null)
+		{
+			if(m_fResume(key))
+			{
+				PasswordBox.Text = string.Empty;
+				Resumed?.Invoke();
+			}
+			else ShowWrongKey();
+			return;
+		}
+
 		SetBusy(true);
 		string strPath = m_strPath;
 		PwDatabase pd = new PwDatabase();
 		try
 		{
-			IOConnectionInfo ioc = IOConnectionInfo.FromPath(strPath);
+			IOConnectionInfo ioc = DatabaseFile.GetConnection(strPath);
 			if(m_bCreate) await Task.Run(() => CreateDatabase(pd, ioc, key, strPath));
 			else await Task.Run(() => pd.Open(ioc, key, null));
 		}
 		catch(InvalidCompositeKeyException)
 		{
 			SetBusy(false);
-			ShowError(m_strKeyFile != null ? "The master password or key file is wrong." : "The master password is wrong.");
-			PasswordBox.SelectAll();
-			PasswordBox.Focus();
+			ShowWrongKey();
 			return;
 		}
 		catch(Exception ex)
@@ -256,10 +291,22 @@ public partial class UnlockView : UserControl
 		Unlocked?.Invoke(pd, strPath);
 	}
 
+	private void ShowWrongKey()
+	{
+		ShowError(m_strKeyFile != null ? "The master password or key file is wrong." : "The master password is wrong.");
+		PasswordBox.SelectAll();
+		PasswordBox.Focus();
+	}
+
 	private CompositeKey BuildKey(string strPassword)
 	{
 		var key = new CompositeKey();
-		if(strPassword.Length > 0 || m_strKeyFile == null) key.AddUserKey(new KcpPassword(strPassword));
+		if(strPassword.Length > 0 || m_strKeyFile == null)
+		{
+			byte[] pb = System.Text.Encoding.UTF8.GetBytes(strPassword);
+			try { key.AddUserKey(new KcpPassword(pb, false)); } // Keeps the key, not the password
+			finally { System.Security.Cryptography.CryptographicOperations.ZeroMemory(pb); }
+		}
 		if(m_strKeyFile != null) key.AddUserKey(new KcpKeyFile(m_strKeyFile));
 		return key;
 	}
@@ -267,6 +314,7 @@ public partial class UnlockView : UserControl
 	private static void CreateDatabase(PwDatabase pd, IOConnectionInfo ioc, CompositeKey key, string strPath)
 	{
 		pd.New(ioc, key);
+		DatabaseFile.UseSafeSaves(pd);
 		string strName = Path.GetFileNameWithoutExtension(strPath);
 		pd.Name = strName;
 		pd.RootGroup.Name = strName;
@@ -280,8 +328,6 @@ public partial class UnlockView : UserControl
 		pd.Save(null);
 	}
 
-	/// <summary>Blocks input while opening without greying anything out,
-	/// so the screen does not flash.</summary>
 	/// <summary>Blocks input while opening without greying anything out,
 	/// so the screen does not flash.</summary>
 	private void SetBusy(bool b)

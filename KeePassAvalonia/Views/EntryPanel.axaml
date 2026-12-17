@@ -130,7 +130,7 @@
             <TextBlock Text="Password" Classes="fieldLabel" />
             <TextBlock x:Name="StrengthText" Grid.Column="1" FontSize="12" FontWeight="SemiBold" />
           </Grid>
-          <TextBox x:Name="PasswordBox" Classes="field" FontFamily="{StaticResource KpMono}"
+          <TextBox x:Name="PasswordBox" Classes="field" IsUndoEnabled="False" FontFamily="{StaticResource KpMono}"
                    AutomationProperties.Name="Password">
             <TextBox.InnerRightContent>
               <StackPanel Orientation="Horizontal">

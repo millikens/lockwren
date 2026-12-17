@@ -136,6 +136,12 @@ namespace KeePassLib.Serialization
 				m_iocTemp.Path += StrTempSuffix;
 
 				TxfPrepare(); // Adjusts m_iocTemp
+
+#if NET
+				// Do not leave a partial file behind when a save fails
+				if((m_iocTxfMidFallback == null) && m_iocTemp.IsLocalFile())
+					m_lToDelete.Add(m_iocTemp);
+#endif
 			}
 			else m_iocTemp = m_iocBase;
 		}
@@ -193,6 +199,20 @@ namespace KeePassLib.Serialization
 
 		private void CommitWriteTransaction()
 		{
+#if NET
+			// KeePassLibCore: write the new file through to the disk before it
+			// replaces the old one; otherwise a power cut right after the
+			// replacement could leave a file whose data never arrived
+			if(m_iocTemp.IsLocalFile())
+			{
+				using(FileStream fs = new FileStream(m_iocTemp.Path, FileMode.Open,
+					FileAccess.ReadWrite, FileShare.Read))
+				{
+					fs.Flush(true);
+				}
+			}
+#endif
+
 			if(g_bExtraSafe)
 			{
 				try
@@ -250,8 +270,16 @@ namespace KeePassLib.Serialization
 
 			if(!TxfMove())
 			{
-				if(bBaseExists) IOConnection.DeleteFile(m_iocBase);
-				IOConnection.RenameFile(m_iocTemp, m_iocBase);
+#if NET
+				// One step, so there is no moment without a database file
+				if(m_iocBase.IsLocalFile() && m_iocTemp.IsLocalFile())
+					File.Move(m_iocTemp.Path, m_iocBase.Path, true);
+				else
+#endif
+				{
+					if(bBaseExists) IOConnection.DeleteFile(m_iocBase);
+					IOConnection.RenameFile(m_iocTemp, m_iocBase);
+				}
 			}
 			else { Debug.Assert(pbSec != null); } // TxF success => NTFS => has ACL
 

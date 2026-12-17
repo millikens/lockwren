@@ -32,8 +32,12 @@ public sealed class DatabaseViewModel : ObservableObject
 	{
 		Database = pd;
 		FilePath = strPath;
+		DatabaseFile.UseSafeSaves(pd);
+		m_pbFileHash = pd.HashOfFileOnDisk;
 		m_saveTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
 		m_saveTimer.Tick += (_, _) => { m_saveTimer.Stop(); _ = AutoSaveAsync(); };
+		m_retryTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+		m_retryTimer.Tick += (_, _) => { m_retryTimer.Stop(); _ = AutoSaveAsync(); };
 		m_undoTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
 		m_undoTimer.Tick += (_, _) => { m_undoTimer.Stop(); SetUndo(null, null); };
 		m_statusTimer = new DispatcherTimer();
@@ -44,6 +48,10 @@ public sealed class DatabaseViewModel : ObservableObject
 	// ---- Saving --------------------------------------------------------
 
 	private readonly DispatcherTimer m_saveTimer;
+	private readonly DispatcherTimer m_retryTimer; // After a failed automatic save
+	private byte[]? m_pbFileHash; // The file as last read or written here
+	private bool m_bConflict;
+	private bool m_bClosed;
 	private ulong m_uChange; // Bumped by every change, so a save knows if it caught them all
 	private Task? m_tSaving;
 	private bool m_bAutoSave;
@@ -59,12 +67,19 @@ public sealed class DatabaseViewModel : ObservableObject
 			if(!Set(ref m_bAutoSave, value)) return;
 			RaiseSaveState();
 			if(value && m_bModified) m_saveTimer.Start();
-			else m_saveTimer.Stop();
+			else { m_saveTimer.Stop(); m_retryTimer.Stop(); }
 		}
 	}
 
 	public bool IsSaving => m_tSaving != null;
 	public string? SaveError => m_strSaveError;
+
+	/// <summary>The file was changed by something else since it was read or
+	/// written here. Automatic saves stop until the user decides what to do.</summary>
+	public bool IsConflict => m_bConflict;
+
+	/// <summary>An automatic save found such a change.</summary>
+	public event Action? ConflictFound;
 
 	/// <summary>The toolbar's save button: "Save" when saving by hand; with
 	/// auto-save it reports the state instead.</summary>
@@ -86,43 +101,39 @@ public sealed class DatabaseViewModel : ObservableObject
 
 	/// <summary>Writes the file on a worker thread; call from the UI thread.
 	/// It saves a copy of the tree taken now, so editing can carry on while
-	/// it's written. Waits for a save already under way first.</summary>
+	/// it's written. Waits for a save already under way first. Throws
+	/// DatabaseChangedException, writing nothing, if the file was changed
+	/// by something else.</summary>
 	public async Task SaveAsync()
 	{
 		m_saveTimer.Stop();
+		m_retryTimer.Stop();
 		while(m_tSaving is { IsCompleted: false } tRunning)
 		{
 			try { await tRunning; } catch(Exception) { }
 		}
-		if(!m_bModified && m_strSaveError == null) return;
+		if(m_bClosed || (!m_bModified && m_strSaveError == null)) return;
 
 		ulong uChange = m_uChange;
 		PwDatabase pd = Database;
 		pd.MaintainBackups(); // Here, so the save's own pass over the live tree changes nothing
 		PwGroup pgSnapshot = pd.RootGroup.CloneDeep();
 
-		Task t = Task.Run(() =>
-		{
-			// The deleted-objects list and history pruning are still read from
-			// the live database; a change on the UI thread at that exact moment
-			// makes the write fail cleanly (the file is replaced only on success)
-			for(int i = 0; ; ++i)
-			{
-				try { pd.SaveSnapshot(pgSnapshot, null); return; }
-				catch(InvalidOperationException) when(i < 2) { }
-			}
-		});
+		byte[]? pbExpected = m_pbFileHash;
+		Task<byte[]?> t = Task.Run(() => DatabaseFile.Write(pd, pgSnapshot, pbExpected));
 		m_tSaving = t;
 		RaiseSaveState();
 		try
 		{
-			await t;
+			m_pbFileHash = await t;
 			m_strSaveError = null;
+			m_bConflict = false;
 			if(m_uChange == uChange) IsModified = false; // Else a newer change is still to be written
 		}
 		catch(Exception ex)
 		{
 			m_strSaveError = ex.Message;
+			m_bConflict = ex is DatabaseChangedException;
 			throw;
 		}
 		finally
@@ -134,9 +145,57 @@ public sealed class DatabaseViewModel : ObservableObject
 
 	private async Task AutoSaveAsync()
 	{
-		if(!m_bAutoSave) return;
+		if(!m_bAutoSave || m_bConflict || m_bClosed) return;
+		string? strErrorBefore = m_strSaveError;
 		try { await SaveAsync(); }
-		catch(Exception ex) { StatusMessage = "Couldn't save: " + ex.Message; }
+		catch(DatabaseChangedException) { ConflictFound?.Invoke(); }
+		catch(Exception ex)
+		{
+			if(ex.Message != strErrorBefore) StatusMessage = "Couldn't save: " + ex.Message;
+			if(!m_bClosed) m_retryTimer.Start(); // E.g. a network drive that comes back
+		}
+	}
+
+	/// <summary>Takes over what was changed in the file elsewhere, as classic
+	/// KeePass's Synchronize does: the newer version of each entry wins and the
+	/// other is kept in its history. Nothing is written yet.</summary>
+	public async Task MergeFromDiskAsync()
+	{
+		var pdOther = new PwDatabase();
+		try
+		{
+			await Task.Run(() => pdOther.Open(Database.IOConnectionInfo, Database.MasterKey, null));
+			Database.MergeIn(pdOther, PwMergeMethod.Synchronize);
+			m_pbFileHash = pdOther.HashOfFileOnDisk;
+		}
+		finally { pdOther.Close(); }
+		m_bConflict = false;
+		IsModified = true;
+		Reload();
+	}
+
+	/// <summary>Lets the next save replace what was changed elsewhere.</summary>
+	public async Task IgnoreDiskChangesAsync()
+	{
+		string strPath = Database.IOConnectionInfo.Path;
+		m_pbFileHash = await Task.Run(() => DatabaseFile.Hash(strPath));
+		m_bConflict = false;
+	}
+
+	/// <summary>Closes the database and lets go of everything read from it.</summary>
+	public void Close()
+	{
+		m_bClosed = true;
+		foreach(DispatcherTimer t in new[] { m_saveTimer, m_retryTimer, m_undoTimer, m_statusTimer }) t.Stop();
+		m_undoNext = null;
+		SetUndo(null, null);
+		SelectedEntry = null;
+		m_navSelected = null;
+		m_lAll.Clear();
+		Entries.Clear();
+		Nav.Clear();
+		m_strSearch = string.Empty;
+		Database.Close();
 	}
 
 	// ---- Undo ----------------------------------------------------------
@@ -320,11 +379,12 @@ public sealed class DatabaseViewModel : ObservableObject
 			m_lAll.Add(new EntryItem(pe, pgBin != null && IsInGroup(pe.ParentGroup, pgBin), dtNow));
 
 		// Reused: same password on two or more live entries
-		foreach(var g in m_lAll.Where(e => !e.IsRecycled && e.PasswordHash != null).GroupBy(e => e.PasswordHash))
+		foreach(var g in m_lAll.Where(e => !e.IsRecycled && e.PasswordTag != null).GroupBy(e => e.PasswordTag).ToList())
 		{
 			bool bReused = g.Count() > 1;
 			foreach(EntryItem e in g) e.IsReused = bReused;
 		}
+		foreach(EntryItem e in m_lAll) e.PasswordTag = null; // Not needed any more
 
 		Nav.Clear();
 		var live = m_lAll.Where(e => !e.IsRecycled).ToList();

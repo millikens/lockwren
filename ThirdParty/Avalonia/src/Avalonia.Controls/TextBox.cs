@@ -408,7 +408,9 @@ namespace Avalonia.Controls
             PlatformFeedback.FeedbackTypeProperty.OverrideDefaultValue<TextBox>(FeedbackType.Auto);
             TextInputMethodClientRequestedEvent.AddClassHandler<TextBox>((tb, e) =>
             {
-                if (!tb.IsReadOnly)
+                // KeePass fork: as in native Windows password boxes, no input method
+                // while masked, so it can't learn or suggest what is typed
+                if (!tb.IsReadOnly && !(OperatingSystem.IsWindows() && tb.IsPasswordBox))
                 {
                     e.Client = tb._imClient;
                 }
@@ -1093,6 +1095,22 @@ namespace Avalonia.Controls
                 change.Property == RevealPasswordProperty)
             {
                 UpdateCommandStates();
+
+                if (change.Property != IsReadOnlyProperty)
+                {
+                    // KeePass fork: tell input methods that this is (no longer) a password
+                    if (IsPasswordBox)
+                    {
+                        SetCurrentValue(Input.TextInput.TextInputOptions.ContentTypeProperty, Input.TextInput.TextInputContentType.Password);
+                        SetCurrentValue(Input.TextInput.TextInputOptions.IsSensitiveProperty, true);
+                    }
+                    else
+                    {
+                        ClearValue(Input.TextInput.TextInputOptions.ContentTypeProperty);
+                        ClearValue(Input.TextInput.TextInputOptions.IsSensitiveProperty);
+                    }
+                    RaiseEvent(new Input.TextInput.TextInputMethodClientRequeryRequestedEventArgs { RoutedEvent = InputMethod.TextInputMethodClientRequeryRequestedEvent });
+                }
             }
             else if (change.Property == CaretIndexProperty)
             {

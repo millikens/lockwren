@@ -58,12 +58,13 @@ internal static class WinClipboard
 		try
 		{
 			if(!EmptyClipboard()) return false;
-			if(!SetBytes(CF_UNICODETEXT, pb)) return false;
 
+			// The text goes on last, and only if every exclusion is in place
 			byte[] pbZero = new byte[4];
-			SetBytes(RegisterClipboardFormatW("ExcludeClipboardContentFromMonitorProcessing"), pbZero);
-			SetBytes(RegisterClipboardFormatW("CanIncludeInClipboardHistory"), pbZero);
-			SetBytes(RegisterClipboardFormatW("CanUploadToCloudClipboard"), pbZero);
+			foreach(string strFormat in new[] { "ExcludeClipboardContentFromMonitorProcessing",
+				"CanIncludeInClipboardHistory", "CanUploadToCloudClipboard", "Clipboard Viewer Ignore" })
+				if(!SetBytes(RegisterClipboardFormatW(strFormat), pbZero)) { EmptyClipboard(); return false; }
+			if(!SetBytes(CF_UNICODETEXT, pb)) { EmptyClipboard(); return false; }
 		}
 		finally
 		{
@@ -75,10 +76,10 @@ internal static class WinClipboard
 		return true;
 	}
 
-	public static void Clear(IntPtr hWnd)
+	public static bool Clear(IntPtr hWnd)
 	{
-		if(!Open(hWnd)) return;
-		try { EmptyClipboard(); }
+		if(!Open(hWnd)) return false;
+		try { return EmptyClipboard(); }
 		finally { CloseClipboard(); }
 	}
 

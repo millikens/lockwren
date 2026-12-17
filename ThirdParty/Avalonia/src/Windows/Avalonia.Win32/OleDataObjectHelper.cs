@@ -180,7 +180,11 @@ internal static class OleDataObjectHelper
 
         if (DataFormat.File.Equals(format))
         {
+            // KeePass fork: network paths are left out. Merely checking whether one exists makes
+            // Windows connect to that server and may send it the user's sign-in data, and this
+            // runs even when only text is being pasted.
             return ReadFileNamesFromHGlobal(hGlobal)
+                .Where(fileName => !IsNetworkOrDevicePath(fileName))
                 .Select(fileName => StorageProviderHelpers.TryCreateBclStorageItem(fileName) as IStorageItem)
                 .Where(f => f is not null)
                 .ToArray();
@@ -334,12 +338,21 @@ internal static class OleDataObjectHelper
         }
     }
 
+    internal static bool IsNetworkOrDevicePath(string path) =>
+        path.Length >= 2 && (path[0] is '\\' or '/') && (path[1] is '\\' or '/');
+
     private static string? ReadStringFromHGlobal(IntPtr hGlobal)
     {
         var sourcePtr = GlobalLock(hGlobal);
         try
         {
-            return Marshal.PtrToStringAuto(sourcePtr);
+            if (sourcePtr == IntPtr.Zero)
+                return null;
+
+            // KeePass fork: never read past the end of text that isn't terminated
+            var text = Marshal.PtrToStringUni(sourcePtr, (int)GlobalSize(hGlobal) / 2);
+            var end = text.IndexOf('\0');
+            return end >= 0 ? text.Substring(0, end) : text;
         }
         finally
         {

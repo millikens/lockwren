@@ -37,8 +37,9 @@ public sealed class EntryItem
 	public string? ExpiryText { get; }
 	public bool IsReused { get; set; }
 
-	/// <summary>Hash of the password, only used to find reused passwords.</summary>
-	internal string? PasswordHash { get; }
+	/// <summary>Equal for equal passwords. Only set while the list is being
+	/// built, to find reused passwords.</summary>
+	internal string? PasswordTag { get; set; }
 
 	public bool IsWeak => HasPassword && StrengthBits < PasswordStrength.WeakBelowBits;
 	public bool NeedsAttention => IsExpiringSoon || IsExpired;
@@ -76,9 +77,9 @@ public sealed class EntryItem
 			try
 			{
 				StrengthBits = KeePassLib.Cryptography.QualityEstimation.EstimatePasswordBits(pb);
-				PasswordHash = Convert.ToBase64String(SHA256.HashData(pb));
+				PasswordTag = Secrets.CompareTag(pb);
 			}
-			finally { Array.Clear(pb); }
+			finally { CryptographicOperations.ZeroMemory(pb); }
 		}
 
 		if(pe.Expires)

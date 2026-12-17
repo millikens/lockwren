@@ -3,5 +3,6 @@
     <Project Path="Tools/SampleDb/SampleDb.csproj" />
   </Folder>
   <Project Path="KeePassAvalonia/KeePassAvalonia.csproj" />
+  <Project Path="KeePassAvalonia.Tests/KeePassAvalonia.Tests.csproj" />
   <Project Path="KeePassLib/KeePassLib_Core.csproj" />
 </Solution>

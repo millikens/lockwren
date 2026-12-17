@@ -12,13 +12,20 @@ public sealed class AppSettings
 	public List<string> RecentDatabases { get; set; } = new List<string>();
 	public int AutoLockMinutes { get; set; } = 5;
 
+	/// <summary>Lock when Windows is locked or the computer goes to sleep.</summary>
+	public bool LockWithSystem { get; set; } = true;
+
+	/// <summary>Offer to strengthen databases with weak key settings.</summary>
+	public bool WarnWeakKeySettings { get; set; } = true;
+
 	/// <summary>Write the file a moment after each change.</summary>
 	public bool AutoSave { get; set; } = true;
 
 	/// <summary>System (follow the OS), Light or Dark.</summary>
 	public string Theme { get; set; } = "System";
 
-	private static string FilePath => Path.Combine(
+	/// <summary>Set by the tests, so they leave the user's settings alone.</summary>
+	internal static string FilePath { get; set; } = Path.Combine(
 		Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
 		"KeePassAvalonia", "settings.json");
 

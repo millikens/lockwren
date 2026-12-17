@@ -3,8 +3,8 @@
 The cross-platform UI (`KeePassAvalonia`) is built on the Avalonia UI toolkit.
 Like the original KeePass, the solution uses **no NuGet packages**. Every
 library is built here from source, except for a few prebuilt native graphics
-libraries (listed below with checksums). Code that could send or receive data
-over a network has been removed from the bundled toolkit.
+libraries (listed below with checksums). The toolkit's own network code has been
+removed. See "What can still reach a network" for the limits of that.
 
 To check this, build with an empty package cache and no package sources. It
 succeeds and downloads nothing:
@@ -60,14 +60,29 @@ binaries came from NuGet.
 * **Tmds.DBus.Protocol**: D-Bus is used only on Linux, to talk to the local
   desktop (menus, input methods, file dialogs, settings) over a Unix socket.
   Support for D-Bus addresses of type `tcp`, a bus on another machine, has
-  been removed (`InnerConnection.cs`, `AddressReader.cs`). Avalonia's own
-  `Avalonia.DBus` (accessibility on Linux) only ever used Unix sockets.
+  been removed (`InnerConnection.cs`, `AddressReader.cs`).
+* **Avalonia.DBus** (accessibility on Linux) connects through the system's
+  `libdbus`, which also accepts TCP addresses and addresses that start a
+  program. `LibDBusWireWorker.cs` now checks every address first and accepts
+  only `unix:` ones.
+* **Clipboard on Windows**: pasting looked up every file path on the clipboard,
+  even when pasting text, and looking up `\\server\share` makes Windows contact
+  that server. Network paths are now ignored (`OleDataObjectHelper.cs`).
 
 No remaining bundled source creates a network socket, HTTP client or DNS
 lookup. The only other socket code is the Unix-domain sockets for the local
 D-Bus. You can check this with a search for `HttpClient`, `TcpClient`,
 `WebRequest`, `Dns.` and `new Socket(`. The prebuilt native libraries do not
 import any Windows networking library (`ws2_32`, `winhttp`, `wininet`).
+
+### What can still reach a network
+
+* KeePassLib can open databases from a URL, as in classic KeePass. This isn't
+  part of the toolkit.
+* On Linux, the X11 display named by `DISPLAY` can be on another machine
+  (for example with `ssh -X`). The window is then drawn there, and key presses
+  come from there. That is how X11 works, so it has been left alone.
+* A database or key file on a network drive is read and written over the network.
 
 ## Other changes from upstream
 
@@ -112,6 +127,22 @@ Source changes needed by the newer SDK (no behaviour change):
   generator requires it, because UI Automation passes text ranges back into
   this interface (SYSLIB1051).
 
+Security changes (behaviour differs from upstream on purpose):
+
+* `TextBox.cs`, `TextBoxTextInputMethodClient.cs`: masked boxes are marked as
+  passwords for input methods, which can't read their text; on Windows they get
+  no input method at all, like native password boxes.
+* `PrimarySelectionHelper.cs`: selecting text on Linux no longer puts it on the
+  primary selection, where every program can read it.
+* `AtSpiEditableTextHandler.cs`: assistive tools can't insert into or delete from
+  a masked box, which replaced the password with bullets.
+* `BclLauncher.cs`: `xdg-open` and `open` are started by full path.
+* `UnmanagedMethods.cs`: `LoadLibrary` only looks in the Windows system folder.
+  (For other imports see `KeePassAvalonia/Services/SystemLibraries.cs`.)
+* `OleDataObjectHelper.cs`: clipboard text is never read past its end.
+* `SKImageInfo.cs`: image sizes are calculated with overflow checks
+  (CVE-2026-58641, fixed upstream in SkiaSharp 4.148.0).
+
 Every C# source change carries a `KeePass fork` comment. The project-file
 changes are the ones described above.
 
@@ -145,6 +176,19 @@ Corporation (Skia, HarfBuzz) and AvaloniaUI OÜ (ANGLE).
 
 Every native function that the bundled SkiaSharp and HarfBuzzSharp bindings
 call is present in each of these libraries (checked: 847 and 311 functions).
+
+## Known vulnerabilities
+
+Nothing warns about these automatically, as the libraries don't come from NuGet.
+Check the advisories for each library above about once a month.
+As of 17 December 2026:
+
+* **HarfBuzz 8.3.1** is affected by CVE-2026-22693 (crash on a crafted font; fixed
+  in 12.3.0). The app only uses fonts installed on the computer.
+* **Skia m119**: not confirmed whether CVE-2026-3909 (memory corruption, exploited
+  in Chrome) affects it. The app draws no web content and opens no images.
+* Both need newer native libraries. 3.119.4 is the last SkiaSharp 3 release, so
+  for Skia that means moving to SkiaSharp 4.
 
 ## Updating
 

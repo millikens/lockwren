@@ -6,6 +6,8 @@ using KeePassAvalonia.Services;
 using KeePassAvalonia.ViewModels;
 using KeePassAvalonia.Views;
 using KeePassLib;
+using KeePassLib.Cryptography.KeyDerivation;
+using KeePassLib.Keys;
 
 namespace KeePassAvalonia;
 
@@ -15,8 +17,12 @@ public partial class MainWindow : Window
 	private string? m_strInitialPath;
 	private readonly DispatcherTimer m_autoLockTimer;
 	private DatabaseViewModel? m_vm;
+	private DatabaseView? m_view;
+	private UnlockView? m_cover; // Shown over a database that is still open
 	private DateTime m_dtLastInput = DateTime.UtcNow;
 	private bool m_bCloseConfirmed;
+	private int m_nBusy; // Locking, closing or merging: the window ignores input
+	private bool m_bResolving;
 
 	public MainWindow() : this(AppSettings.Load(), null) { }
 
@@ -28,20 +34,42 @@ public partial class MainWindow : Window
 		ShowUnlock();
 
 		// Any keyboard or mouse activity postpones auto-lock
-		AddHandler(KeyDownEvent, (s, e) => m_dtLastInput = DateTime.UtcNow, RoutingStrategies.Tunnel, true);
-		AddHandler(PointerMovedEvent, (s, e) => m_dtLastInput = DateTime.UtcNow, RoutingStrategies.Tunnel, true);
-		AddHandler(PointerPressedEvent, (s, e) => m_dtLastInput = DateTime.UtcNow, RoutingStrategies.Tunnel, true);
+		AddHandler(KeyDownEvent, OnAnyInput, RoutingStrategies.Tunnel, true);
+		AddHandler(TextInputEvent, OnAnyInput, RoutingStrategies.Tunnel, true);
+		AddHandler(PointerMovedEvent, OnAnyInput, RoutingStrategies.Tunnel, true);
+		AddHandler(PointerPressedEvent, OnAnyInput, RoutingStrategies.Tunnel, true);
 
 		m_autoLockTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
 		m_autoLockTimer.Tick += async (s, e) =>
 		{
-			// With unsaved changes, auto-lock waits rather than discarding them
-			if(m_vm == null || m_vm.IsModified || m_vm.IsEditing || m_settings.AutoLockMinutes <= 0) return;
-			if(OwnedWindows.Count > 0) return; // A dialog is open
+			if(m_vm == null) return;
+			if(m_cover != null) { await FinishCoverAsync(); return; } // Saving may work by now
+			if(m_settings.AutoLockMinutes <= 0) return;
 			if((DateTime.UtcNow - m_dtLastInput).TotalMinutes >= m_settings.AutoLockMinutes)
-				await LockAsync();
+				await LockUnattendedAsync();
 		};
 		m_autoLockTimer.Start();
+
+		if(OperatingSystem.IsWindows())
+			Opened += (_, _) =>
+			{
+				if(OperatingSystem.IsWindows())
+					WinSession.Watch(this, () => { if(m_settings.LockWithSystem) _ = LockUnattendedAsync(); });
+			};
+	}
+
+	private void OnAnyInput(object? sender, RoutedEventArgs e)
+	{
+		m_dtLastInput = DateTime.UtcNow;
+		if(m_nBusy > 0) e.Handled = true;
+	}
+
+	/// <summary>While busy, clicks and keys do nothing, so no change can be
+	/// made after the last save and then be lost. Dialogs still work.</summary>
+	private void SetBusy(bool b)
+	{
+		m_nBusy += b ? 1 : -1;
+		Host.IsHitTestVisible = m_nBusy == 0;
 	}
 
 	private void ShowUnlock()
@@ -56,81 +84,274 @@ public partial class MainWindow : Window
 	/// <summary>Shows an already unlocked database.</summary>
 	public void OpenDatabase(PwDatabase pd, string strPath)
 	{
-		m_vm = new DatabaseViewModel(pd, strPath) { AutoSave = m_settings.AutoSave };
-		m_vm.PropertyChanged += (s, e) =>
+		var vm = new DatabaseViewModel(pd, strPath) { AutoSave = m_settings.AutoSave };
+		m_vm = vm;
+		vm.PropertyChanged += (s, e) =>
 		{
-			if(m_vm == null) return;
-			if(e.PropertyName == nameof(DatabaseViewModel.WindowTitle)) Title = m_vm.WindowTitle;
-			else if(e.PropertyName == nameof(DatabaseViewModel.AutoSave) && m_settings.AutoSave != m_vm.AutoSave)
+			if(m_vm != vm) return;
+			if(e.PropertyName == nameof(DatabaseViewModel.WindowTitle)) { if(m_cover == null) Title = vm.WindowTitle; }
+			else if(e.PropertyName == nameof(DatabaseViewModel.AutoSave) && m_settings.AutoSave != vm.AutoSave)
 			{
-				m_settings.AutoSave = m_vm.AutoSave;
+				m_settings.AutoSave = vm.AutoSave;
 				m_settings.Save();
 			}
+			else if(e.PropertyName == nameof(DatabaseViewModel.IsEditing) && !vm.IsEditing && m_bAskAboutConflict)
+				Dispatcher.UIThread.Post(AskAboutConflict); // Waited for the editor to close
 		};
-		Title = m_vm.WindowTitle;
+		vm.ConflictFound += () => { m_bAskAboutConflict = true; AskAboutConflict(); };
+		Title = vm.WindowTitle;
 
-		var v = new DatabaseView(m_vm);
-		v.LockRequested += LockAsync;
-		Host.Content = v;
+		m_view = new DatabaseView(vm) { ResolveConflict = ResolveConflictAsync };
+		m_view.LockRequested += LockAsync;
+		Host.Content = m_view;
 		m_dtLastInput = DateTime.UtcNow;
+
+		_ = CheckKeySettingsAsync(vm);
 	}
+
+	/// <summary>Offers to raise key settings that make guessing the master
+	/// password too cheap, as classic KeePass does.</summary>
+	private async Task CheckKeySettingsAsync(DatabaseViewModel vm)
+	{
+		if(!m_settings.WarnWeakKeySettings) return;
+		KdfParameters p = vm.Database.KdfParameters;
+		if(KdfPool.Get(p.KdfUuid)?.AreParametersWeak(p) != true) return;
+
+		string? strChoice = await Dialogs.AskAsync(this, "Strengthen this database?",
+			"Its settings make it easier than it should be to guess the master password if someone gets hold of the file. " +
+			"KeePass can switch it to the current recommended settings. Your master password stays the same; " +
+			"other apps that open this file need to support KDBX 4 (KeePass 2.35 or later).",
+			"Strengthen", "Not now", "Don't ask again");
+		if(strChoice == "Strengthen" && m_vm == vm)
+		{
+			vm.Database.KdfParameters = new Argon2Kdf(Argon2Type.ID).GetDefaultParameters();
+			vm.IsModified = true;
+			vm.StatusMessage = "Key settings strengthened.";
+		}
+		else if(strChoice == "Don't ask again")
+		{
+			m_settings.WarnWeakKeySettings = false;
+			m_settings.Save();
+		}
+	}
+
+	// ---- Locking and closing -------------------------------------------
 
 	/// <summary>Closes the database; asks first if there are unsaved changes.</summary>
 	public async Task<bool> LockAsync()
 	{
 		if(m_vm == null) return true;
-		if(!await ConfirmUnsavedAsync("lock")) return false;
-
-		await SecureClipboard.Instance.ClearAsync();
-		m_vm.Database.Close();
-		m_vm = null;
-		ShowUnlock();
-		return true;
-	}
-
-	private async Task<bool> ConfirmUnsavedAsync(string strAction)
-	{
-		if(m_vm != null && m_vm.IsEditing)
+		if(m_nBusy > 0) return false;
+		SetBusy(true);
+		try
 		{
-			string? strEdit = await Dialogs.AskAsync(this, "Discard your edits?",
-				$"You are editing an entry. If you {strAction} now, the changes to it are lost.",
-				"Discard", "Keep editing");
-			if(strEdit != "Discard") return false;
-		}
-		if(m_vm == null || !m_vm.IsModified) return true;
-
-		// Auto-save: write what's pending now; only ask if that fails
-		if(m_vm.AutoSave)
-		{
-			try { await m_vm.SaveAsync(); return true; }
-			catch(Exception) { } // Falls through to the question, which shows the error if saving fails again
-		}
-
-		string? strChoice = await Dialogs.AskAsync(this, "Save changes?",
-			$"{m_vm.FileName} has unsaved changes. Save them before you {strAction}?",
-			"Save", "Don't save", "Cancel");
-		if(strChoice == "Save")
-		{
-			try { await m_vm.SaveAsync(); }
-			catch(Exception ex)
-			{
-				await Dialogs.ShowErrorAsync(this, "Couldn't save", ex.Message);
-				return false;
-			}
+			if(!await ConfirmUnsavedAsync("lock")) return false;
+			await SecureClipboard.Instance.ClearNowAsync();
+			CloseDatabase();
+			ShowUnlock();
 			return true;
 		}
-		return strChoice == "Don't save";
+		finally { SetBusy(false); }
+	}
+
+	private void CloseDatabase()
+	{
+		DatabaseViewModel? vm = m_vm;
+		m_vm = null;
+		m_view = null;
+		m_cover = null;
+		m_bAskAboutConflict = false;
+		vm?.Close();
+
+		// Plain text that was on screen is now garbage; don't leave it lying
+		// around until memory happens to run short
+		Dispatcher.UIThread.Post(() => GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, true, true),
+			DispatcherPriority.Background);
+	}
+
+	/// <summary>Locks without asking anything, as nobody may be there to
+	/// answer: the lock screen goes up at once. If there's nothing left to
+	/// save the database is closed behind it; otherwise it stays open there,
+	/// with the changes kept, until the master password is entered.</summary>
+	private async Task LockUnattendedAsync()
+	{
+		if(m_vm == null || m_cover != null) return;
+
+		foreach(Window w in OwnedWindows.ToArray()) w.Close(null); // Same as Cancel
+		for(int i = 0; i < 100 && m_nBusy > 0; ++i) await Task.Delay(50);
+		DatabaseViewModel? vm = m_vm;
+		if(vm == null || m_view == null || m_cover != null) return;
+
+		DatabaseView view = m_view;
+		view.HideSecrets();
+		if(vm.IsEditing && !view.HasUnsavedEdit) view.CancelEdit();
+
+		var cover = new UnlockView(m_settings, vm.FilePath);
+		cover.CoverOpenDatabase(vm.FilePath, key => vm.Database.MasterKey.EqualsValue(key));
+		cover.Unlocked += OpenDatabase;
+		cover.Resumed += () =>
+		{
+			m_cover = null;
+			Host.Content = view;
+			Title = vm.WindowTitle;
+			m_dtLastInput = DateTime.UtcNow;
+			AskAboutConflict();
+		};
+		m_cover = cover;
+		Host.Content = cover;
+		Title = "KeePass";
+
+		await SecureClipboard.Instance.ClearNowAsync();
+		await FinishCoverAsync();
+	}
+
+	/// <summary>Closes the database behind the lock screen once everything is saved.</summary>
+	private async Task FinishCoverAsync()
+	{
+		DatabaseViewModel? vm = m_vm;
+		UnlockView? cover = m_cover;
+		if(vm == null || cover == null || vm.IsEditing) return;
+
+		if(vm.IsModified && vm.AutoSave && !vm.IsConflict)
+		{
+			try { await vm.SaveAsync(); }
+			catch(DatabaseChangedException) { m_bAskAboutConflict = true; }
+			catch(Exception) { } // Stays covered; tried again later
+		}
+		if(vm.IsModified || m_vm != vm || m_cover != cover) return;
+
+		CloseDatabase();
+		cover.EndCover();
+	}
+
+	/// <summary>True if the database can be closed: everything is saved, or
+	/// the user chose to let the changes go.</summary>
+	private async Task<bool> ConfirmUnsavedAsync(string strAction)
+	{
+		bool bAutoSaveFailed = false;
+		while(m_vm != null)
+		{
+			if(m_vm.IsEditing)
+			{
+				if(m_view?.HasUnsavedEdit == true)
+				{
+					string? strEdit = await Dialogs.AskAsync(this, "Discard your edits?",
+						$"You are editing an entry. If you {strAction} now, the changes to it are lost.",
+						"Discard", "Keep editing");
+					if(strEdit != "Discard") return false;
+				}
+				m_view?.CancelEdit();
+			}
+			if(!m_vm.IsModified) return true;
+
+			// Auto-save: write what's pending now; only ask if that fails
+			if(!m_vm.AutoSave || bAutoSaveFailed)
+			{
+				string? strChoice = await Dialogs.AskAsync(this, "Save changes?",
+					$"{m_vm.FileName} has unsaved changes. Save them before you {strAction}?",
+					"Save", "Don't save", "Cancel");
+				if(strChoice == "Don't save") return true;
+				if(strChoice != "Save") return false;
+			}
+
+			try { await m_vm.SaveAsync(); } // Then round again, in case something changed meanwhile
+			catch(DatabaseChangedException)
+			{
+				if(!await ResolveConflictAsync()) bAutoSaveFailed = true;
+			}
+			catch(Exception ex)
+			{
+				if(!m_vm.AutoSave || bAutoSaveFailed)
+				{
+					await Dialogs.ShowErrorAsync(this, "Couldn't save", ex.Message);
+					return false;
+				}
+				bAutoSaveFailed = true;
+			}
+		}
+		return true;
 	}
 
 	protected override async void OnClosing(WindowClosingEventArgs e)
 	{
 		base.OnClosing(e);
-		if(m_bCloseConfirmed || m_vm == null || (!m_vm.IsModified && !m_vm.IsEditing)) { await SecureClipboard.Instance.ClearAsync(); return; }
+		if(m_bCloseConfirmed) return;
 
-		e.Cancel = true;
-		if(!await ConfirmUnsavedAsync("close")) return;
-		m_bCloseConfirmed = true;
-		await SecureClipboard.Instance.ClearAsync();
+		if(m_nBusy > 0) { e.Cancel = true; return; }
+		if(m_vm == null || (!m_vm.IsModified && !m_vm.IsEditing))
+		{
+			Task<bool> t = SecureClipboard.Instance.ClearAsync();
+			if(t.IsCompletedSuccessfully && t.Result) return;
+		}
+
+		e.Cancel = true; // Until it's all done; the process could end first
+		SetBusy(true);
+		try
+		{
+			if(!await ConfirmUnsavedAsync("close")) return;
+			await SecureClipboard.Instance.ClearNowAsync();
+			m_bCloseConfirmed = true;
+		}
+		finally { SetBusy(false); }
 		Close();
+	}
+
+	// ---- File changed elsewhere ----------------------------------------
+
+	private bool m_bAskAboutConflict;
+
+	/// <summary>Asks about a change an automatic save came across, once the
+	/// user isn't in the middle of something.</summary>
+	private async void AskAboutConflict()
+	{
+		if(!m_bAskAboutConflict || m_vm == null || m_vm.IsEditing || m_cover != null || m_nBusy > 0) return;
+		m_bAskAboutConflict = false;
+		if(m_vm.IsConflict) await ResolveConflictAsync();
+	}
+
+	private async Task<bool> ResolveConflictAsync()
+	{
+		DatabaseViewModel? vm = m_vm;
+		if(vm == null || m_bResolving) return false;
+		m_bResolving = true;
+		SetBusy(true);
+		try
+		{
+			while(m_vm == vm)
+			{
+				string? strChoice = await Dialogs.AskAsync(this, "This file was changed somewhere else",
+					$"Another program or device has saved {vm.FileName} since you opened it. " +
+					"Merging keeps the changes from both. Overwriting replaces the file with what you have here, and what was changed elsewhere is lost.",
+					"Merge", "Overwrite", "Not now");
+				try
+				{
+					if(strChoice == "Merge") await vm.MergeFromDiskAsync();
+					else if(strChoice == "Overwrite") await vm.IgnoreDiskChangesAsync();
+					else return false;
+
+					await vm.SaveAsync();
+					vm.StatusMessage = strChoice == "Merge" ? "Merged and saved." : "Saved.";
+					return true;
+				}
+				catch(DatabaseChangedException) { } // Changed again meanwhile: ask again
+				catch(InvalidCompositeKeyException)
+				{
+					await Dialogs.ShowErrorAsync(this, "Couldn't merge",
+						"The other version uses a different master password or key file. Nothing has been changed.");
+					return false;
+				}
+				catch(Exception ex)
+				{
+					await Dialogs.ShowErrorAsync(this, strChoice == "Merge" ? "Couldn't merge" : "Couldn't save", ex.Message);
+					return false;
+				}
+			}
+			return false;
+		}
+		finally
+		{
+			m_bResolving = false;
+			SetBusy(false);
+		}
 	}
 }

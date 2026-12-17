@@ -34,9 +34,12 @@ namespace Avalonia.Controls
                     _presenter.SetCurrentValue(TextPresenter.TextProperty, _parent.Text);
                 }
 
-                return _parent.Text ?? string.Empty;
+                // KeePass fork: input methods don't get to read masked text
+                return IsMasked ? string.Empty : _parent.Text ?? string.Empty;
             }
         }
+
+        private bool IsMasked => _parent is { RevealPassword: false } && _parent.PasswordChar != default;
 
         public override Rect CursorRectangle
         {
@@ -62,7 +65,7 @@ namespace Avalonia.Controls
         {
             get
             {
-                if (_parent is null)
+                if (_parent is null || IsMasked) // KeePass fork: matches the empty SurroundingText
                 {
                     return default;
                 }
@@ -86,7 +89,7 @@ namespace Avalonia.Controls
 
         public override bool SupportsPreedit => true;
 
-        public override bool SupportsSurroundingText => true;
+        public override bool SupportsSurroundingText => !IsMasked; // KeePass fork
 
         public void SetPresenter(TextPresenter? presenter, TextBox? parent)
         {

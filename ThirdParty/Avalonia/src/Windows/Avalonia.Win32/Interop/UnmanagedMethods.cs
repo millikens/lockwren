@@ -1712,8 +1712,9 @@ namespace Avalonia.Win32.Interop
         [DllImport("kernel32.dll", ExactSpelling = true)]
         public static extern IntPtr GlobalFree(IntPtr hMem);
 
-        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode, EntryPoint = "LoadLibraryW", ExactSpelling = true)]
-        public static extern IntPtr LoadLibrary(string fileName);
+        // KeePass fork: only ever used for Windows' own libraries, so look nowhere else
+        // (LOAD_LIBRARY_SEARCH_SYSTEM32)
+        public static IntPtr LoadLibrary(string fileName) => LoadLibraryEx(fileName, IntPtr.Zero, 0x800);
 
         [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode, EntryPoint = "LoadLibraryExW", ExactSpelling = true)]
         public static extern IntPtr LoadLibraryEx(string fileName, IntPtr hFile, int flags);

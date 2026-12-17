@@ -118,7 +118,7 @@
           <!-- Master password -->
           <StackPanel>
             <TextBlock Text="Master password" Classes="fieldLabel" />
-            <TextBox x:Name="PasswordBox" Classes="large" PasswordChar="•">
+            <TextBox x:Name="PasswordBox" Classes="large" PasswordChar="•" IsUndoEnabled="False">
               <TextBox.InnerLeftContent>
                 <Path x:Name="KeyIcon" Classes="icon" Margin="12,0,2,0" Opacity="0.7" />
               </TextBox.InnerLeftContent>
@@ -137,7 +137,7 @@
           <!-- New database: confirm password -->
           <StackPanel x:Name="ConfirmPanel" IsVisible="False">
             <TextBlock Text="Repeat master password" Classes="fieldLabel" />
-            <TextBox x:Name="ConfirmBox" Classes="large" PasswordChar="•" />
+            <TextBox x:Name="ConfirmBox" Classes="large" PasswordChar="•" IsUndoEnabled="False" />
             <ProgressBar x:Name="NewStrengthBar" Minimum="0" Maximum="1" Height="4" MinHeight="4" Margin="0,10,0,4" />
             <TextBlock x:Name="NewStrengthText" Classes="caption" />
           </StackPanel>
@@ -158,9 +158,9 @@
                   HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                   MinHeight="42" FontSize="15" FontWeight="SemiBold" Click="OnPrimary" />
 
-          <Rectangle Height="1" Fill="{DynamicResource KpBorder}" />
+          <Rectangle x:Name="SwitchModeLine" Height="1" Fill="{DynamicResource KpBorder}" />
 
-          <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="6">
+          <StackPanel x:Name="SwitchModeRow" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="6">
             <TextBlock x:Name="SwitchModePrompt" Foreground="{DynamicResource KpSubtle}" VerticalAlignment="Center" />
             <Button x:Name="SwitchModeButton" Classes="link" Click="OnSwitchMode" />
           </StackPanel>

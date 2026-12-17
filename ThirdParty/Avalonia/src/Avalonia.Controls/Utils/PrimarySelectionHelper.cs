@@ -11,23 +11,9 @@ internal static class PrimarySelectionHelper
     /// Publishes text to the primary selection clipboard, if available. Failures are logged.
     /// The text is only realized on platforms supporting the primary selection.
     /// </summary>
-    public static async Task PublishTextAsync(Control source, Func<string?> textFactory)
-    {
-        if (TopLevel.GetTopLevel(source)?.TryGetClipboard(ClipboardType.PrimarySelection) is not { } primarySelection)
-            return;
-
-        var text = textFactory();
-        if (string.IsNullOrEmpty(text))
-            return;
-
-        try
-        {
-            await primarySelection.SetTextAsync(text);
-        }
-        catch (Exception ex)
-        {
-            Logger.TryGet(LogEventLevel.Warning, LogArea.Control)
-                ?.Log(source, "Failed to write text to primary selection: {Error}", ex);
-        }
-    }
+    /// <remarks>
+    /// KeePass fork: does nothing. Selecting a revealed password with the mouse must not
+    /// hand it to every other program; copying is always explicit.
+    /// </remarks>
+    public static Task PublishTextAsync(Control source, Func<string?> textFactory) => Task.CompletedTask;
 }

@@ -16,6 +16,20 @@ public partial class DatabaseView : UserControl
 
 	public event Func<Task<bool>>? LockRequested;
 
+	/// <summary>Asks what to do about a file that was changed elsewhere;
+	/// true if the changes are saved now.</summary>
+	public Func<Task<bool>>? ResolveConflict { get; set; }
+
+	public bool HasUnsavedEdit => DetailsPanel.HasUnsavedEdit;
+	public void CancelEdit() => DetailsPanel.Cancel();
+
+	/// <summary>Before the lock screen covers this view.</summary>
+	public void HideSecrets()
+	{
+		m_pointer?.Capture(null);
+		DetailsPanel.HideSecrets();
+	}
+
 	public DatabaseView() { InitializeComponent(); }
 
 	public DatabaseView(DatabaseViewModel vm)
@@ -424,7 +438,7 @@ public partial class DatabaseView : UserControl
 	private async Task CopyPasswordAsync()
 	{
 		if(Selected == null) return;
-		await CopyAsync(Selected.Entry.Strings.ReadSafe(PwDefs.PasswordField), "Password");
+		await CopyAsync(Secrets.ReadPassword(Selected.Entry), "Password");
 	}
 
 	private async Task CopyAsync(string strText, string strWhat)
@@ -455,11 +469,15 @@ public partial class DatabaseView : UserControl
 
 	private async Task SaveAsync()
 	{
-		if(m_vm == null || !m_vm.IsModified) return;
+		if(m_vm == null || !m_vm.CanSave) return;
 		try
 		{
 			await m_vm.SaveAsync();
 			if(!m_vm.AutoSave) ShowStatus("Saved.");
+		}
+		catch(DatabaseChangedException)
+		{
+			if(ResolveConflict != null) await ResolveConflict();
 		}
 		catch(Exception ex)
 		{
