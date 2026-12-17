@@ -42,7 +42,7 @@
         <!-- Optional key file -->
         <StackPanel Spacing="6">
           <Button x:Name="AddKeyFileButton" Content="Use a key file too…" Classes="command" Padding="0"
-                  Foreground="{DynamicResource SystemAccentColor}" Click="OnChooseKeyFile" />
+                  Foreground="{DynamicResource KpLink}" Click="OnChooseKeyFile" />
           <Grid x:Name="KeyFileRow" ColumnDefinitions="*,Auto" IsVisible="False">
             <TextBlock x:Name="KeyFileText" VerticalAlignment="Center" TextTrimming="PathSegmentEllipsis" />
             <Button Grid.Column="1" Content="Remove" Classes="command" Click="OnRemoveKeyFile" />
@@ -58,7 +58,7 @@
 
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="4">
           <Button x:Name="SwitchModeButton" Content="Create a new database…" Classes="command"
-                  Foreground="{DynamicResource SystemAccentColor}" Click="OnSwitchMode" />
+                  Foreground="{DynamicResource KpLink}" Click="OnSwitchMode" />
         </StackPanel>
       </StackPanel>
     </Border>

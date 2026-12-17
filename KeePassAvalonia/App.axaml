@@ -19,6 +19,7 @@
           <SolidColorBrush x:Key="KpBad" Color="#C42B1C" />
           <SolidColorBrush x:Key="KpInfoBg" Color="#EBF3FC" />
           <SolidColorBrush x:Key="KpInfoFg" Color="#0C5A9E" />
+          <SolidColorBrush x:Key="KpLink" Color="#0F6CBD" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
           <SolidColorBrush x:Key="KpWindowBg" Color="#202020" />
@@ -32,6 +33,7 @@
           <SolidColorBrush x:Key="KpBad" Color="#FF99A4" />
           <SolidColorBrush x:Key="KpInfoBg" Color="#1A3A52" />
           <SolidColorBrush x:Key="KpInfoFg" Color="#99DDFF" />
+          <SolidColorBrush x:Key="KpLink" Color="#60CDFF" />
         </ResourceDictionary>
       </ResourceDictionary.ThemeDictionaries>
       <FontFamily x:Key="KpMono">Cascadia Mono, Consolas, SF Mono, Menlo, DejaVu Sans Mono, monospace</FontFamily>
