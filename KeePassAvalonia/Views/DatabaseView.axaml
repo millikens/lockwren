@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:KeePassAvalonia.ViewModels"
              xmlns:svc="using:KeePassAvalonia.Services"
+             xmlns:local="using:KeePassAvalonia.Views"
              x:Class="KeePassAvalonia.Views.DatabaseView"
              x:DataType="vm:DatabaseViewModel">
   <UserControl.Styles>
@@ -18,11 +19,6 @@
     <Style Selector="TextBlock.caption.warn">
       <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
     </Style>
-    <Style Selector="TextBlock.fieldLabel">
-      <Setter Property="FontSize" Value="12" />
-      <Setter Property="Foreground" Value="{DynamicResource KpSubtle}" />
-      <Setter Property="Margin" Value="0,0,0,2" />
-    </Style>
     <Style Selector="Border.navRow">
       <Setter Property="CornerRadius" Value="4" />
       <Setter Property="BorderThickness" Value="1" />
@@ -32,11 +28,6 @@
     <Style Selector="Border.navRow.drop">
       <Setter Property="Background" Value="{DynamicResource KpInfoBg}" />
       <Setter Property="BorderBrush" Value="{DynamicResource KpLink}" />
-    </Style>
-    <Style Selector="Border.field">
-      <Setter Property="BorderBrush" Value="{DynamicResource KpBorder}" />
-      <Setter Property="BorderThickness" Value="0,0,0,1" />
-      <Setter Property="Padding" Value="0,10" />
     </Style>
   </UserControl.Styles>
 
@@ -173,109 +164,11 @@
         </Grid>
       </Border>
 
-      <!-- Details -->
+      <!-- Details: one panel that views and edits the entry in place -->
       <Grid Grid.Column="2">
-        <Panel IsVisible="{Binding IsBrowsing}">
-        <TextBlock Text="Select an entry to see its details." Classes="caption" IsVisible="{Binding !HasSelection}"
+        <TextBlock Text="Select an entry to see its details." Classes="caption" IsVisible="{Binding ShowEmptyDetails}"
                    HorizontalAlignment="Center" VerticalAlignment="Center" />
-        <ScrollViewer IsVisible="{Binding HasSelection}">
-          <StackPanel Margin="24,20" Spacing="4">
-            <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,12">
-              <Border Width="44" Height="44" CornerRadius="22" Background="{Binding SelectedEntry.AvatarBrush, FallbackValue={x:Null}}">
-                <TextBlock Text="{Binding SelectedEntry.Initial, FallbackValue=''}" Foreground="White" FontSize="18" FontWeight="SemiBold"
-                           HorizontalAlignment="Center" VerticalAlignment="Center" />
-              </Border>
-              <StackPanel Grid.Column="1" Margin="12,0" VerticalAlignment="Center">
-                <TextBlock Text="{Binding SelectedEntry.Title, FallbackValue=''}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" />
-                <TextBlock Text="{Binding SelectedEntry.GroupPath, FallbackValue=''}" Classes="caption" />
-              </StackPanel>
-              <Button Grid.Column="2" Click="OnEdit" VerticalAlignment="Center" ToolTip.Tip="Enter">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                  <Path Classes="icon" Data="{x:Static svc:Icons.Edit}" />
-                  <TextBlock Text="Edit" VerticalAlignment="Center" />
-                </StackPanel>
-              </Button>
-            </Grid>
-
-            <Border Classes="field">
-              <StackPanel>
-                <TextBlock Text="Username" Classes="fieldLabel" />
-                <Grid ColumnDefinitions="*,Auto">
-                  <SelectableTextBlock Text="{Binding SelectedEntry.UserName, FallbackValue=''}" VerticalAlignment="Center" TextWrapping="Wrap" />
-                  <Button Grid.Column="1" Classes="iconButton" Click="OnCopyUserName" ToolTip.Tip="Copy username" AutomationProperties.Name="Copy username">
-                    <Path Classes="icon" Data="{x:Static svc:Icons.Copy}" />
-                  </Button>
-                </Grid>
-              </StackPanel>
-            </Border>
-
-            <Border Classes="field">
-              <StackPanel>
-                <TextBlock Text="Password" Classes="fieldLabel" />
-                <Grid ColumnDefinitions="*,Auto,Auto">
-                  <SelectableTextBlock Text="{Binding PasswordDisplay}" FontFamily="{StaticResource KpMono}"
-                                       VerticalAlignment="Center" TextWrapping="Wrap" />
-                  <ToggleButton Grid.Column="1" Classes="iconButton" IsChecked="{Binding RevealPassword}"
-                                ToolTip.Tip="Show or hide password" AutomationProperties.Name="Show password">
-                    <Panel>
-                      <Path Classes="icon" Data="{x:Static svc:Icons.Eye}" IsVisible="{Binding !RevealPassword}" />
-                      <Path Classes="icon" Data="{x:Static svc:Icons.EyeOff}" IsVisible="{Binding RevealPassword}" />
-                    </Panel>
-                  </ToggleButton>
-                  <Button Grid.Column="2" Classes="iconButton" Click="OnCopyPassword" ToolTip.Tip="Copy password" AutomationProperties.Name="Copy password">
-                    <Path Classes="icon" Data="{x:Static svc:Icons.Copy}" />
-                  </Button>
-                </Grid>
-                <TextBlock Text="{Binding SelectedEntry.StrengthText, FallbackValue=''}" Classes="caption" Margin="0,2,0,0" />
-              </StackPanel>
-            </Border>
-
-            <Border Classes="field">
-              <StackPanel>
-                <TextBlock Text="Website" Classes="fieldLabel" />
-                <Grid ColumnDefinitions="*,Auto,Auto">
-                  <SelectableTextBlock Text="{Binding SelectedEntry.Url, FallbackValue=''}" VerticalAlignment="Center" TextWrapping="Wrap" />
-                  <Button Grid.Column="1" Classes="iconButton" Click="OnOpenUrl" ToolTip.Tip="Open website" AutomationProperties.Name="Open website">
-                    <Path Classes="icon" Data="{x:Static svc:Icons.External}" />
-                  </Button>
-                  <Button Grid.Column="2" Classes="iconButton" Click="OnCopyUrl" ToolTip.Tip="Copy website" AutomationProperties.Name="Copy website">
-                    <Path Classes="icon" Data="{x:Static svc:Icons.Copy}" />
-                  </Button>
-                </Grid>
-              </StackPanel>
-            </Border>
-
-            <Border Classes="field">
-              <StackPanel>
-                <TextBlock Text="Notes" Classes="fieldLabel" />
-                <SelectableTextBlock Text="{Binding SelectedEntry.Notes, FallbackValue=''}" TextWrapping="Wrap" />
-              </StackPanel>
-            </Border>
-
-            <Border Classes="field">
-              <StackPanel>
-                <TextBlock Text="Tags" Classes="fieldLabel" />
-                <TextBlock Text="{Binding SelectedEntry.Tags, FallbackValue=''}" TextWrapping="Wrap" />
-              </StackPanel>
-            </Border>
-
-            <TextBlock Text="{Binding SelectedEntry.ExpiryText, FallbackValue=''}" Classes="caption"
-                       Classes.warn="{Binding SelectedEntry.NeedsAttention, FallbackValue=False}" Margin="0,10,0,0" />
-            <TextBlock Classes="caption" Margin="0,6,0,0">
-              <Run Text="Modified " /><Run Text="{Binding SelectedEntry.ModifiedText, FallbackValue=''}" />
-            </TextBlock>
-
-            <Button Click="OnDelete" Margin="0,20,0,0" ToolTip.Tip="Delete key">
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <Path Classes="icon" Data="{x:Static svc:Icons.Trash}" />
-                <TextBlock Text="Delete entry" VerticalAlignment="Center" />
-              </StackPanel>
-            </Button>
-          </StackPanel>
-        </ScrollViewer>
-        </Panel>
-        <!-- The entry editor replaces the details while editing -->
-        <ContentControl x:Name="EditorHost" IsVisible="{Binding IsEditing}" />
+        <local:EntryPanel x:Name="DetailsPanel" />
       </Grid>
     </Grid>
 

@@ -13,7 +13,6 @@ public sealed class DatabaseViewModel : ObservableObject
 	private EntryItem? m_entrySelected;
 	private string m_strSearch = string.Empty;
 	private bool m_bModified;
-	private bool m_bRevealPassword;
 	private EntrySort m_sort = EntrySort.Name;
 	private string? m_strStatus;
 
@@ -51,9 +50,8 @@ public sealed class DatabaseViewModel : ObservableObject
 		set
 		{
 			if(!Set(ref m_entrySelected, value)) return;
-			RevealPassword = false;
 			Raise(nameof(HasSelection));
-			Raise(nameof(PasswordDisplay));
+			Raise(nameof(ShowEmptyDetails));
 			Raise(nameof(CanEmptyOrDelete));
 		}
 	}
@@ -64,11 +62,12 @@ public sealed class DatabaseViewModel : ObservableObject
 	public bool IsEditing
 	{
 		get => m_bEditing;
-		set { if(Set(ref m_bEditing, value)) Raise(nameof(IsBrowsing)); }
+		set { if(Set(ref m_bEditing, value)) { Raise(nameof(IsBrowsing)); Raise(nameof(ShowEmptyDetails)); } }
 	}
 	public bool IsBrowsing => !m_bEditing;
 
 	public bool HasSelection => m_entrySelected != null;
+	public bool ShowEmptyDetails => m_entrySelected == null && !m_bEditing;
 	public bool CanEmptyOrDelete => m_entrySelected != null;
 
 	public string SearchText
@@ -87,22 +86,6 @@ public sealed class DatabaseViewModel : ObservableObject
 	{
 		get => m_bModified;
 		set { if(Set(ref m_bModified, value)) Raise(nameof(WindowTitle)); }
-	}
-
-	public bool RevealPassword
-	{
-		get => m_bRevealPassword;
-		set { if(Set(ref m_bRevealPassword, value)) Raise(nameof(PasswordDisplay)); }
-	}
-
-	/// <summary>Only reads the password when it is revealed.</summary>
-	public string PasswordDisplay
-	{
-		get
-		{
-			if(m_entrySelected == null || !m_entrySelected.HasPassword) return "—";
-			return m_bRevealPassword ? m_entrySelected.Entry.Strings.ReadSafe(PwDefs.PasswordField) : "••••••••••••";
-		}
 	}
 
 	public string ListTitle { get; private set; } = "All entries";

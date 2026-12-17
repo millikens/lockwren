@@ -28,6 +28,22 @@ public partial class DatabaseView : UserControl
 
 		AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
 
+		// The details panel shows the selected entry and edits it in place
+		DetailsPanel.Init(vm.Database);
+		DetailsPanel.ShowEntry(vm.SelectedEntry?.Entry);
+		vm.PropertyChanged += (_, e) =>
+		{
+			if(e.PropertyName == nameof(DatabaseViewModel.SelectedEntry)) DetailsPanel.ShowEntry(vm.SelectedEntry?.Entry);
+		};
+		DetailsPanel.EditRequested += () => OnEdit(this, new RoutedEventArgs());
+		DetailsPanel.DeleteRequested += () => OnDelete(this, new RoutedEventArgs());
+		DetailsPanel.CopyUserNameRequested += () => _ = CopyUserNameAsync();
+		DetailsPanel.CopyPasswordRequested += () => _ = CopyPasswordAsync();
+		DetailsPanel.CopyUrlRequested += () => OnCopyUrl(this, new RoutedEventArgs());
+		DetailsPanel.OpenUrlRequested += () => _ = OpenUrlAsync();
+		DetailsPanel.Saved += EndEdit;
+		DetailsPanel.Cancelled += () => EndEdit(null);
+
 		// Drag entries onto sidebar groups (handledEventsToo: the list items
 		// handle pointer presses for selection themselves)
 		EntryList.AddHandler(PointerPressedEvent, OnEntryPointerPressed, RoutingStrategies.Tunnel, true);
@@ -336,9 +352,9 @@ public partial class DatabaseView : UserControl
 		bool bInText = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is TextBox;
 
 		// While editing, the editor gets the keys; only save and lock reach here
-		if(m_editor != null)
+		if(DetailsPanel.IsEditing)
 		{
-			if(bCtrl && e.Key == Key.S) { m_editor.Save(); e.Handled = true; }
+			if(bCtrl && e.Key == Key.S) { DetailsPanel.Save(); e.Handled = true; }
 			else if(bCtrl && e.Key == Key.L && LockRequested != null) { e.Handled = true; await LockRequested(); }
 			return;
 		}
@@ -460,30 +476,26 @@ public partial class DatabaseView : UserControl
 
 	// ---- Editing in the details panel ----------------------------------
 
-	private EntryEditorPanel? m_editor;
-
-	/// <summary>Swaps the details for an editor. The list, sidebar and command
-	/// bar are disabled until it's saved or cancelled, like a dialog would.</summary>
+	/// <summary>Turns the details panel into the editor, in place. The list,
+	/// sidebar and command bar are disabled until it's saved or cancelled,
+	/// as they were behind the old dialog.</summary>
 	private void BeginEdit(PwEntry? pe)
 	{
 		if(m_vm == null) return;
-		var ed = new EntryEditorPanel(m_vm.Database, pe, m_vm.TargetGroup);
-		ed.Saved += peSaved => EndEdit(peSaved);
-		ed.Cancelled += () => EndEdit(null);
-		m_editor = ed;
-		EditorHost.Content = ed;
 		m_vm.StatusMessage = null;
 		m_vm.IsEditing = true;
+		if(pe == null) DetailsPanel.BeginNew(m_vm.TargetGroup);
+		else DetailsPanel.BeginEdit(m_vm.TargetGroup);
 	}
 
 	private void EndEdit(PwEntry? peSaved)
 	{
 		if(m_vm == null) return;
-		bool bNew = m_editor?.IsNew == true;
-		m_editor = null;
-		EditorHost.Content = null;
+		bool bNew = DetailsPanel.IsNew;
+		DetailsPanel.EndEdit();
 		m_vm.IsEditing = false;
 		if(peSaved != null) AfterEdit(peSaved, bNew);
+		DetailsPanel.ShowEntry(m_vm.SelectedEntry?.Entry); // Saved values, or back to what it was
 		EntryList.Focus();
 	}
 

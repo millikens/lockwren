@@ -1,0 +1,281 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:KeePassAvalonia.Views"
+             xmlns:svc="using:KeePassAvalonia.Services"
+             x:Class="KeePassAvalonia.Views.EntryPanel">
+  <!-- One panel for viewing and editing an entry. Both modes use the same
+       controls in the same places: switching mode only fades the field
+       borders in or out and cross-fades the few mode-specific buttons, so
+       nothing on screen jumps. Root has the "view" class while viewing. -->
+  <UserControl.Styles>
+    <Style Selector="TextBlock.fieldLabel">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{DynamicResource KpSubtle}" />
+      <Setter Property="Margin" Value="0,0,0,6" />
+    </Style>
+    <Style Selector="TextBox.field">
+      <Setter Property="MinHeight" Value="34" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+
+    <!-- Field borders fade between modes -->
+    <Style Selector="TextBox.field /template/ Border#PART_BorderElement">
+      <Setter Property="Transitions">
+        <Transitions>
+          <BrushTransition Property="Background" Duration="0:0:0.2" />
+          <BrushTransition Property="BorderBrush" Duration="0:0:0.2" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Grid#Root.view TextBox.field /template/ Border#PART_BorderElement">
+      <Setter Property="Background" Value="{DynamicResource KpFieldViewBg}" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="Grid#Root.view TextBox.field">
+      <Setter Property="CaretBrush" Value="Transparent" />
+    </Style>
+
+    <!-- The title reads as a heading; while editing it gets an underline -->
+    <Style Selector="TextBox.title">
+      <Setter Property="FontSize" Value="20" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0,0,0,1" />
+      <Setter Property="Padding" Value="0,2" />
+      <Setter Property="MinHeight" Value="0" />
+    </Style>
+    <Style Selector="TextBox.title /template/ Border#PART_BorderElement">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <BrushTransition Property="BorderBrush" Duration="0:0:0.2" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="TextBox.title:focus /template/ Border#PART_BorderElement">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0,0,0,2" />
+    </Style>
+    <Style Selector="TextBox.field.warn">
+      <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
+    </Style>
+    <Style Selector="Grid#Root.view TextBox.title /template/ Border#PART_BorderElement">
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="Grid#Root.view TextBox.title">
+      <Setter Property="CaretBrush" Value="Transparent" />
+    </Style>
+
+    <!-- Cross-fades for what only one mode has -->
+    <Style Selector=":is(Control).viewOnly, :is(Control).editOnly">
+      <Setter Property="Transitions">
+        <Transitions>
+          <DoubleTransition Property="Opacity" Duration="0:0:0.2" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Grid#Root.view :is(Control).editOnly">
+      <Setter Property="Opacity" Value="0" />
+      <Setter Property="IsHitTestVisible" Value="False" />
+      <Setter Property="KeyboardNavigation.TabNavigation" Value="None" />
+      <Setter Property="Focusable" Value="False" />
+    </Style>
+    <Style Selector="Grid#Root:not(.view) :is(Control).viewOnly">
+      <Setter Property="Opacity" Value="0" />
+      <Setter Property="IsHitTestVisible" Value="False" />
+      <Setter Property="KeyboardNavigation.TabNavigation" Value="None" />
+      <Setter Property="Focusable" Value="False" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid x:Name="Root" Classes="view" RowDefinitions="Auto,*,Auto">
+    <!-- Header -->
+    <Grid ColumnDefinitions="Auto,*,Auto" Margin="24,20,24,10">
+      <Border x:Name="Avatar" Width="44" Height="44" CornerRadius="22" VerticalAlignment="Center">
+        <TextBlock x:Name="AvatarText" Foreground="White" FontWeight="SemiBold" FontSize="18"
+                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+      </Border>
+      <StackPanel Grid.Column="1" Margin="12,0,8,0" VerticalAlignment="Center">
+        <TextBox x:Name="TitleBox" Classes="title" AutomationProperties.Name="Title" />
+        <TextBlock x:Name="SubtitleText" Classes="caption" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" />
+      </StackPanel>
+      <Button x:Name="EditButton" Grid.Column="2" Classes="viewOnly" VerticalAlignment="Center" ToolTip.Tip="Enter"
+              Click="OnEditClick">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Path Classes="icon" Data="{x:Static svc:Icons.Edit}" />
+          <TextBlock Text="Edit" VerticalAlignment="Center" />
+        </StackPanel>
+      </Button>
+    </Grid>
+
+    <ScrollViewer Grid.Row="1">
+      <StackPanel Margin="24,6,24,20" Spacing="14">
+        <StackPanel>
+          <TextBlock Text="Username" Classes="fieldLabel" />
+          <TextBox x:Name="UserNameBox" Classes="field" AutomationProperties.Name="Username">
+            <TextBox.InnerRightContent>
+              <Button Classes="iconButton viewOnly" Click="OnCopyUserName" ToolTip.Tip="Copy username"
+                      AutomationProperties.Name="Copy username">
+                <Path Classes="icon" Data="{x:Static svc:Icons.Copy}" />
+              </Button>
+            </TextBox.InnerRightContent>
+          </TextBox>
+        </StackPanel>
+
+        <StackPanel>
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="Password" Classes="fieldLabel" />
+            <TextBlock x:Name="StrengthText" Grid.Column="1" FontSize="12" FontWeight="SemiBold" />
+          </Grid>
+          <TextBox x:Name="PasswordBox" Classes="field" FontFamily="{StaticResource KpMono}"
+                   AutomationProperties.Name="Password">
+            <TextBox.InnerRightContent>
+              <StackPanel Orientation="Horizontal">
+                <ToggleButton x:Name="RevealToggle" Classes="iconButton" ToolTip.Tip="Show password"
+                              AutomationProperties.Name="Show password">
+                  <Path x:Name="RevealIcon" Classes="icon" />
+                </ToggleButton>
+                <Panel>
+                  <Button Classes="iconButton viewOnly" Click="OnCopyPassword" ToolTip.Tip="Copy password"
+                          AutomationProperties.Name="Copy password">
+                    <Path Classes="icon" Data="{x:Static svc:Icons.Copy}" />
+                  </Button>
+                  <Button x:Name="GenerateButton" Classes="iconButton editOnly" ToolTip.Tip="Generate a password"
+                          AutomationProperties.Name="Generate a password">
+                    <Path Classes="icon" Data="{x:Static svc:Icons.Dice}" />
+                    <Button.Flyout>
+                      <Flyout Placement="BottomEdgeAlignedRight">
+                        <StackPanel Width="320" Spacing="12" Margin="4">
+                          <TextBlock Text="Generate password" FontSize="15" FontWeight="SemiBold" />
+                          <Border Background="{DynamicResource KpMonoBg}" CornerRadius="6" Padding="12,10">
+                            <SelectableTextBlock x:Name="GeneratedText" FontFamily="{StaticResource KpMono}" FontSize="15" TextWrapping="Wrap" />
+                          </Border>
+                          <TextBlock x:Name="GeneratedStrengthText" Classes="caption" />
+                          <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Text="Length" VerticalAlignment="Center" />
+                            <TextBlock x:Name="LengthText" Grid.Column="1" FontWeight="SemiBold" />
+                          </Grid>
+                          <Slider x:Name="LengthSlider" Minimum="8" Maximum="64" Value="20" TickFrequency="1" IsSnapToTickEnabled="True" />
+                          <UniformGrid Columns="2">
+                            <CheckBox x:Name="UpperCheck" Content="A–Z" IsChecked="True" />
+                            <CheckBox x:Name="LowerCheck" Content="a–z" IsChecked="True" />
+                            <CheckBox x:Name="DigitCheck" Content="0–9" IsChecked="True" />
+                            <CheckBox x:Name="SymbolCheck" Content="Symbols" IsChecked="True" />
+                          </UniformGrid>
+                          <CheckBox x:Name="LookAlikeCheck" Content="Avoid look-alikes (l, 1, O, 0)" IsChecked="True" />
+                          <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,4,0,0">
+                            <Button Grid.Column="1" Content="Regenerate" Click="OnRegenerate" Margin="0,0,8,0" />
+                            <Button Grid.Column="2" Content="Use password" Classes="accent" Click="OnUseGenerated" />
+                          </Grid>
+                        </StackPanel>
+                      </Flyout>
+                    </Button.Flyout>
+                  </Button>
+                </Panel>
+              </StackPanel>
+            </TextBox.InnerRightContent>
+          </TextBox>
+          <ProgressBar x:Name="StrengthBar" Minimum="0" Maximum="1" Height="3" MinHeight="3" Margin="1,6,1,0" />
+        </StackPanel>
+
+        <StackPanel>
+          <TextBlock Text="Website" Classes="fieldLabel" />
+          <TextBox x:Name="UrlBox" Classes="field" AutomationProperties.Name="Website">
+            <TextBox.InnerRightContent>
+              <StackPanel Orientation="Horizontal" Classes="viewOnly">
+                <Button Classes="iconButton" Click="OnOpenUrl" ToolTip.Tip="Open website" AutomationProperties.Name="Open website">
+                  <Path Classes="icon" Data="{x:Static svc:Icons.External}" />
+                </Button>
+                <Button Classes="iconButton" Click="OnCopyUrl" ToolTip.Tip="Copy website" AutomationProperties.Name="Copy website">
+                  <Path Classes="icon" Data="{x:Static svc:Icons.Copy}" />
+                </Button>
+              </StackPanel>
+            </TextBox.InnerRightContent>
+          </TextBox>
+        </StackPanel>
+
+        <StackPanel>
+          <TextBlock Text="Group" Classes="fieldLabel" />
+          <Panel>
+            <TextBox x:Name="GroupText" Classes="field viewOnly" IsReadOnly="True" AutomationProperties.Name="Group"
+                     Padding="7,0,10,0">
+              <TextBox.InnerLeftContent>
+                <Path Classes="icon" Data="{x:Static svc:Icons.Folder}" Width="14" Height="14" Margin="12,0,0,0" />
+              </TextBox.InnerLeftContent>
+            </TextBox>
+            <ComboBox x:Name="GroupBox" Classes="editOnly" HorizontalAlignment="Stretch" MinHeight="34" MaxDropDownHeight="360"
+                      AutomationProperties.Name="Group">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="local:GroupChoice">
+                  <StackPanel Orientation="Horizontal" Spacing="8" Margin="{Binding Indent}">
+                    <Path Classes="icon" Data="{Binding Icon}" Width="14" Height="14" />
+                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+              <ComboBox.SelectionBoxItemTemplate>
+                <DataTemplate x:DataType="local:GroupChoice">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Path Classes="icon" Data="{Binding Icon}" Width="14" Height="14" />
+                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </DataTemplate>
+              </ComboBox.SelectionBoxItemTemplate>
+            </ComboBox>
+          </Panel>
+        </StackPanel>
+
+        <StackPanel>
+          <!-- "Never" sits on the label row so the date stays exactly where it is in view mode -->
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="Expires" Classes="fieldLabel" />
+            <CheckBox x:Name="NeverCheck" Grid.Column="1" Classes="editOnly" Content="Never" FontSize="12"
+                      MinHeight="0" MinWidth="0" Height="20" Padding="6,0,0,0" Margin="0,-8,0,0"
+                      VerticalAlignment="Top" ToolTip.Tip="This entry never expires" />
+          </Grid>
+          <Panel>
+            <TextBox x:Name="ExpiresText" Classes="field viewOnly" IsReadOnly="True" AutomationProperties.Name="Expires" />
+            <CalendarDatePicker x:Name="ExpiryPicker" Classes="editOnly" HorizontalAlignment="Stretch" MinHeight="34" Padding="10,0,4,0"
+                                IsEnabled="False" PlaceholderText="Never" AutomationProperties.Name="Expiry date" />
+          </Panel>
+        </StackPanel>
+
+        <StackPanel>
+          <TextBlock Text="Tags" Classes="fieldLabel" />
+          <TextBox x:Name="TagsBox" Classes="field" AutomationProperties.Name="Tags" />
+        </StackPanel>
+
+        <StackPanel>
+          <TextBlock Text="Notes" Classes="fieldLabel" />
+          <TextBox x:Name="NotesBox" Classes="field" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="88" MaxHeight="220"
+                   VerticalContentAlignment="Top" AutomationProperties.Name="Notes" />
+        </StackPanel>
+
+        <TextBlock x:Name="OtherDataText" Classes="caption" TextWrapping="Wrap" IsVisible="False" />
+        <TextBlock x:Name="ErrorText" Foreground="{DynamicResource KpBad}" IsVisible="False" TextWrapping="Wrap" />
+      </StackPanel>
+    </ScrollViewer>
+
+    <!-- Footer: Delete while viewing, Cancel and Save while editing, same place -->
+    <Border Grid.Row="2" BorderBrush="{DynamicResource KpBorder}" BorderThickness="0,1,0,0" Padding="24,12">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock x:Name="HistoryText" Classes="caption" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                   Margin="0,0,12,0" />
+        <Panel Grid.Column="1">
+          <Button Classes="viewOnly" Click="OnDeleteClick" ToolTip.Tip="Delete key" HorizontalAlignment="Right">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Path Classes="icon" Data="{x:Static svc:Icons.Trash}" />
+              <TextBlock Text="Delete" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <StackPanel Classes="editOnly" Orientation="Horizontal" Spacing="8">
+            <Button Content="Cancel" MinWidth="84" HorizontalContentAlignment="Center" Click="OnCancel" ToolTip.Tip="Esc" />
+            <Button x:Name="SaveButton" Content="Save" Classes="accent" MinWidth="84"
+                    HorizontalContentAlignment="Center" Click="OnSave" ToolTip.Tip="Enter or Ctrl+S" />
+          </StackPanel>
+        </Panel>
+      </Grid>
+    </Border>
+  </Grid>
+</UserControl>
