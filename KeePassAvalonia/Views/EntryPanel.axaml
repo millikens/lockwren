@@ -229,17 +229,19 @@
         </StackPanel>
 
         <StackPanel>
-          <!-- "Never" sits on the label row so the date stays exactly where it is in view mode -->
-          <Grid ColumnDefinitions="*,Auto">
-            <TextBlock Text="Expires" Classes="fieldLabel" />
-            <CheckBox x:Name="NeverCheck" Grid.Column="1" Classes="editOnly" Content="Never" FontSize="12"
-                      MinHeight="0" MinWidth="0" Height="20" Padding="6,0,0,0" Margin="0,-8,0,0"
-                      VerticalAlignment="Top" ToolTip.Tip="This entry never expires" />
-          </Grid>
+          <TextBlock Text="Expires" Classes="fieldLabel" />
           <Panel>
             <TextBox x:Name="ExpiresText" Classes="field viewOnly" IsReadOnly="True" AutomationProperties.Name="Expires" />
-            <CalendarDatePicker x:Name="ExpiryPicker" Classes="editOnly" HorizontalAlignment="Stretch" MinHeight="34" Padding="10,0,4,0"
-                                IsEnabled="False" PlaceholderText="Never" AutomationProperties.Name="Expiry date" />
+            <!-- Editing: the date where the value was, and an On/Off switch beside it -->
+            <Grid Classes="editOnly" ColumnDefinitions="*,Auto">
+              <CalendarDatePicker x:Name="ExpiryPicker" HorizontalAlignment="Stretch" MinHeight="34" Padding="10,0,4,0"
+                                  IsEnabled="False" PlaceholderText="Never" AutomationProperties.Name="Expiry date" />
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" Margin="14,0,0,0" VerticalAlignment="Center">
+                <TextBlock x:Name="ExpiresStateText" Text="Off" Classes="caption" VerticalAlignment="Center" />
+                <ToggleSwitch x:Name="ExpiresSwitch" OnContent="" OffContent="" MinWidth="0" Padding="0"
+                              ToolTip.Tip="Set an expiry date" AutomationProperties.Name="Expires" />
+              </StackPanel>
+            </Grid>
           </Panel>
         </StackPanel>
 

@@ -52,9 +52,10 @@ public partial class EntryPanel : UserControl
 		PasswordBox.TextChanged += (_, _) => { if(m_bEditing) UpdateStrength(PasswordBox.Text ?? string.Empty); };
 		RevealToggle.IsCheckedChanged += (_, _) => ApplyReveal();
 		GenerateButton.Flyout!.Opened += (_, _) => Regenerate();
-		NeverCheck.IsCheckedChanged += (_, _) =>
+		ExpiresSwitch.IsCheckedChanged += (_, _) =>
 		{
-			ExpiryPicker.IsEnabled = NeverCheck.IsChecked != true;
+			ExpiryPicker.IsEnabled = ExpiresSwitch.IsChecked == true;
+			ExpiresStateText.Text = ExpiryPicker.IsEnabled ? "On" : "Off";
 			if(ExpiryPicker.IsEnabled && ExpiryPicker.SelectedDate == null)
 				ExpiryPicker.SelectedDate = DateTime.Today.AddYears(1);
 		};
@@ -159,7 +160,8 @@ public partial class EntryPanel : UserControl
 		m_bNewEntry = false;
 		StartEditing(pgDefault);
 		PasswordBox.Text = ReadPassword();
-		NeverCheck.IsChecked = !m_entry.Expires;
+		ExpiresSwitch.IsChecked = m_entry.Expires;
+		ExpiresStateText.Text = m_entry.Expires ? "On" : "Off";
 		ExpiryPicker.SelectedDate = m_entry.Expires ? m_entry.ExpiryTime.ToLocalTime().Date : null;
 		ExpiryPicker.IsEnabled = m_entry.Expires;
 		FocusTitle();
@@ -177,7 +179,8 @@ public partial class EntryPanel : UserControl
 		HistoryText.Text = "New entry";
 		ToolTip.SetTip(HistoryText, "A strong password has been filled in for you");
 		OtherDataText.IsVisible = false;
-		NeverCheck.IsChecked = true;
+		ExpiresSwitch.IsChecked = false;
+		ExpiresStateText.Text = "Off";
 		ExpiryPicker.SelectedDate = null;
 		ExpiryPicker.IsEnabled = false;
 		PasswordBox.Text = Generate(); // Like classic KeePass: new entries start with a strong password
@@ -340,9 +343,9 @@ public partial class EntryPanel : UserControl
 			.Distinct(StringComparer.CurrentCultureIgnoreCase).ToList();
 
 		DateTime? odtExpiry = null;
-		if(NeverCheck.IsChecked != true)
+		if(ExpiresSwitch.IsChecked == true)
 		{
-			if(ExpiryPicker.SelectedDate == null) { ShowError("Choose an expiry date, or tick Never."); return; }
+			if(ExpiryPicker.SelectedDate == null) { ShowError("Choose an expiry date, or switch Expires off."); return; }
 			DateTime d = ExpiryPicker.SelectedDate.Value.Date;
 			odtExpiry = new DateTime(d.Year, d.Month, d.Day, 23, 59, 59, DateTimeKind.Local).ToUniversalTime();
 		}

@@ -25,6 +25,74 @@
             <GradientStop Offset="1" Color="#0A3D6E" />
           </LinearGradientBrush>
           <SolidColorBrush x:Key="KpBadBg" Color="#FDE7E9" />
+          <!-- Windows 11-style controls: soft fill, hairline border with a slightly darker
+               bottom edge; a focused field gets a thin accent underline, not a heavy outline.
+               The border brushes paint their first pixels from the bottom (flipped). -->
+          <SolidColorBrush x:Key="TextControlBackground" Color="#B3FFFFFF" />
+          <SolidColorBrush x:Key="ComboBoxBackground" Color="#B3FFFFFF" />
+          <SolidColorBrush x:Key="CalendarDatePickerBackground" Color="#B3FFFFFF" />
+          <SolidColorBrush x:Key="ButtonBackground" Color="#B3FFFFFF" />
+          <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#80F9F9F9" />
+          <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#80F9F9F9" />
+          <SolidColorBrush x:Key="CalendarDatePickerBackgroundPointerOver" Color="#80F9F9F9" />
+          <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#80F9F9F9" />
+          <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#4DF9F9F9" />
+          <SolidColorBrush x:Key="CalendarDatePickerBackgroundPressed" Color="#4DF9F9F9" />
+          <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#4DF9F9F9" />
+          <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#FFFFFFFF" />
+          <SolidColorBrush x:Key="ComboBoxBackgroundFocused" Color="#FFFFFFFF" />
+          <SolidColorBrush x:Key="CalendarDatePickerBackgroundFocused" Color="#FFFFFFFF" />
+          <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="#4DF9F9F9" />
+          <SolidColorBrush x:Key="ComboBoxBackgroundDisabled" Color="#4DF9F9F9" />
+          <SolidColorBrush x:Key="CalendarDatePickerBackgroundDisabled" Color="#4DF9F9F9" />
+          <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="#4DF9F9F9" />
+          <LinearGradientBrush x:Key="TextControlBorderBrush" StartPoint="0,0" EndPoint="0,1" TransformOrigin="50%,50%" Transform="scale(1,-1)">
+            <GradientStop Offset="0" Color="#29000000" /><GradientStop Offset="0.99" Color="#29000000" /><GradientStop Offset="1" Color="#0F000000" />
+          </LinearGradientBrush>
+          <LinearGradientBrush x:Key="TextControlBorderBrushPointerOver" StartPoint="0,0" EndPoint="0,1" TransformOrigin="50%,50%" Transform="scale(1,-1)">
+            <GradientStop Offset="0" Color="#29000000" /><GradientStop Offset="0.99" Color="#29000000" /><GradientStop Offset="1" Color="#0F000000" />
+          </LinearGradientBrush>
+          <LinearGradientBrush x:Key="ComboBoxBorderBrush" StartPoint="0,0" EndPoint="0,1" TransformOrigin="50%,50%" Transform="scale(1,-1)">
+            <GradientStop Offset="0" Color="#29000000" /><GradientStop Offset="0.99" Color="#29000000" /><GradientStop Offset="1" Color="#0F000000" />
+          </LinearGradientBrush>
+          <LinearGradientBrush x:Key="ComboBoxBorderBrushPointerOver" StartPoint="0,0" EndPoint="0,1" TransformOrigin="50%,50%" Transform="scale(1,-1)">
+            <GradientStop Offset="0" Color="#29000000" /><GradientStop Offset="0.99" Color="#29000000" /><GradientStop Offset="1" Color="#0F000000" />
+          </LinearGradientBrush>
+          <LinearGradientBrush x:Key="ComboBoxBorderBrushPressed" StartPoint="0,0" EndPoint="0,1" TransformOrigin="50%,50%" Transform="scale(1,-1)">
+            <GradientStop Offset="0" Color="#29000000" /><GradientStop Offset="0.99" Color="#29000000" /><GradientStop Offset="1" Color="#0F000000" />
+          </LinearGradientBrush>
+          <LinearGradientBrush x:Key="CalendarDatePickerBorderBrush" StartPoint="0,0" EndPoint="0,1" TransformOrigin="50%,50%" Transform="scale(1,-1)">
+            <GradientStop Offset="0" Color="#29000000" /><GradientStop Offset="0.99" Color="#29000000" /><GradientStop Offset="1" Color="#0F000000" />
+          </LinearGradientBrush>
+          <LinearGradientBrush x:Key="CalendarDatePickerBorderBrushPointerOver" StartPoint="0,0" EndPoint="0,1" TransformOrigin="50%,50%" Transform="scale(1,-1)">
+            <GradientStop Offset="0" Color="#29000000" /><GradientStop Offset="0.99" Color="#29000000" /><GradientStop Offset="1" Color="#0F000000" />
+          </LinearGradientBrush>
+          <LinearGradientBrush x:Key="CalendarDatePickerBorderBrushPressed" StartPoint="0,0" EndPoint="0,1" TransformOrigin="50%,50%" Transform="scale(1,-1)">
+            <GradientStop Offset="0" Color="#29000000" /><GradientStop Offset="0.99" Color="#29000000" /><GradientStop Offset="1" Color="#0F000000" />
+          </LinearGradientBrush>
+          <LinearGradientBrush x:Key="ButtonBorderBrush" StartPoint="0,0" EndPoint="0,1" TransformOrigin="50%,50%" Transform="scale(1,-1)">
+            <GradientStop Offset="0" Color="#29000000" /><GradientStop Offset="0.99" Color="#29000000" /><GradientStop Offset="1" Color="#0F000000" />
+          </LinearGradientBrush>
+          <LinearGradientBrush x:Key="ButtonBorderBrushPointerOver" StartPoint="0,0" EndPoint="0,1" TransformOrigin="50%,50%" Transform="scale(1,-1)">
+            <GradientStop Offset="0" Color="#29000000" /><GradientStop Offset="0.99" Color="#29000000" /><GradientStop Offset="1" Color="#0F000000" />
+          </LinearGradientBrush>
+          <LinearGradientBrush x:Key="ButtonBorderBrushPressed" StartPoint="0,0" EndPoint="0,1" TransformOrigin="50%,50%" Transform="scale(1,-1)">
+            <GradientStop Offset="0" Color="#29000000" /><GradientStop Offset="0.99" Color="#29000000" /><GradientStop Offset="1" Color="#0F000000" />
+          </LinearGradientBrush>
+          <LinearGradientBrush x:Key="TextControlBorderBrushFocused" StartPoint="0,0" EndPoint="0,2" TransformOrigin="50%,50%" Transform="scale(1,-1)">
+            <GradientStop Offset="0" Color="#FF0F6CBD" /><GradientStop Offset="0.99" Color="#FF0F6CBD" /><GradientStop Offset="1" Color="#0F000000" />
+          </LinearGradientBrush>
+          <LinearGradientBrush x:Key="ComboBoxBorderBrushFocused" StartPoint="0,0" EndPoint="0,2" TransformOrigin="50%,50%" Transform="scale(1,-1)">
+            <GradientStop Offset="0" Color="#FF0F6CBD" /><GradientStop Offset="0.99" Color="#FF0F6CBD" /><GradientStop Offset="1" Color="#0F000000" />
+          </LinearGradientBrush>
+          <LinearGradientBrush x:Key="CalendarDatePickerBorderBrushFocused" StartPoint="0,0" EndPoint="0,2" TransformOrigin="50%,50%" Transform="scale(1,-1)">
+            <GradientStop Offset="0" Color="#FF0F6CBD" /><GradientStop Offset="0.99" Color="#FF0F6CBD" /><GradientStop Offset="1" Color="#0F000000" />
+          </LinearGradientBrush>
+          <SolidColorBrush x:Key="TextControlBorderBrushDisabled" Color="#0F000000" />
+          <SolidColorBrush x:Key="ComboBoxBorderBrushDisabled" Color="#0F000000" />
+          <SolidColorBrush x:Key="CalendarDatePickerBorderBrushDisabled" Color="#0F000000" />
+          <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="#0F000000" />
+          <Thickness x:Key="TextControlBorderThemeThicknessFocused">1,1,1,2</Thickness>
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
           <SolidColorBrush x:Key="KpWindowBg" Color="#202020" />
@@ -44,6 +112,74 @@
             <GradientStop Offset="1" Color="#071F35" />
           </LinearGradientBrush>
           <SolidColorBrush x:Key="KpBadBg" Color="#442726" />
+          <!-- Windows 11-style controls: soft fill, hairline border with a slightly darker
+               bottom edge; a focused field gets a thin accent underline, not a heavy outline.
+               The border brushes paint their first pixels from the bottom (flipped). -->
+          <SolidColorBrush x:Key="TextControlBackground" Color="#0FFFFFFF" />
+          <SolidColorBrush x:Key="ComboBoxBackground" Color="#0FFFFFFF" />
+          <SolidColorBrush x:Key="CalendarDatePickerBackground" Color="#0FFFFFFF" />
+          <SolidColorBrush x:Key="ButtonBackground" Color="#0FFFFFFF" />
+          <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#15FFFFFF" />
+          <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#15FFFFFF" />
+          <SolidColorBrush x:Key="CalendarDatePickerBackgroundPointerOver" Color="#15FFFFFF" />
+          <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#15FFFFFF" />
+          <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#08FFFFFF" />
+          <SolidColorBrush x:Key="CalendarDatePickerBackgroundPressed" Color="#08FFFFFF" />
+          <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#08FFFFFF" />
+          <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#B31E1E1E" />
+          <SolidColorBrush x:Key="ComboBoxBackgroundFocused" Color="#B31E1E1E" />
+          <SolidColorBrush x:Key="CalendarDatePickerBackgroundFocused" Color="#B31E1E1E" />
+          <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="#0BFFFFFF" />
+          <SolidColorBrush x:Key="ComboBoxBackgroundDisabled" Color="#0BFFFFFF" />
+          <SolidColorBrush x:Key="CalendarDatePickerBackgroundDisabled" Color="#0BFFFFFF" />
+          <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="#0BFFFFFF" />
+          <LinearGradientBrush x:Key="TextControlBorderBrush" StartPoint="0,0" EndPoint="0,1" TransformOrigin="50%,50%" Transform="scale(1,-1)">
+            <GradientStop Offset="0" Color="#18FFFFFF" /><GradientStop Offset="0.99" Color="#18FFFFFF" /><GradientStop Offset="1" Color="#12FFFFFF" />
+          </LinearGradientBrush>
+          <LinearGradientBrush x:Key="TextControlBorderBrushPointerOver" StartPoint="0,0" EndPoint="0,1" TransformOrigin="50%,50%" Transform="scale(1,-1)">
+            <GradientStop Offset="0" Color="#18FFFFFF" /><GradientStop Offset="0.99" Color="#18FFFFFF" /><GradientStop Offset="1" Color="#12FFFFFF" />
+          </LinearGradientBrush>
+          <LinearGradientBrush x:Key="ComboBoxBorderBrush" StartPoint="0,0" EndPoint="0,1" TransformOrigin="50%,50%" Transform="scale(1,-1)">
+            <GradientStop Offset="0" Color="#18FFFFFF" /><GradientStop Offset="0.99" Color="#18FFFFFF" /><GradientStop Offset="1" Color="#12FFFFFF" />
+          </LinearGradientBrush>
+          <LinearGradientBrush x:Key="ComboBoxBorderBrushPointerOver" StartPoint="0,0" EndPoint="0,1" TransformOrigin="50%,50%" Transform="scale(1,-1)">
+            <GradientStop Offset="0" Color="#18FFFFFF" /><GradientStop Offset="0.99" Color="#18FFFFFF" /><GradientStop Offset="1" Color="#12FFFFFF" />
+          </LinearGradientBrush>
+          <LinearGradientBrush x:Key="ComboBoxBorderBrushPressed" StartPoint="0,0" EndPoint="0,1" TransformOrigin="50%,50%" Transform="scale(1,-1)">
+            <GradientStop Offset="0" Color="#18FFFFFF" /><GradientStop Offset="0.99" Color="#18FFFFFF" /><GradientStop Offset="1" Color="#12FFFFFF" />
+          </LinearGradientBrush>
+          <LinearGradientBrush x:Key="CalendarDatePickerBorderBrush" StartPoint="0,0" EndPoint="0,1" TransformOrigin="50%,50%" Transform="scale(1,-1)">
+            <GradientStop Offset="0" Color="#18FFFFFF" /><GradientStop Offset="0.99" Color="#18FFFFFF" /><GradientStop Offset="1" Color="#12FFFFFF" />
+          </LinearGradientBrush>
+          <LinearGradientBrush x:Key="CalendarDatePickerBorderBrushPointerOver" StartPoint="0,0" EndPoint="0,1" TransformOrigin="50%,50%" Transform="scale(1,-1)">
+            <GradientStop Offset="0" Color="#18FFFFFF" /><GradientStop Offset="0.99" Color="#18FFFFFF" /><GradientStop Offset="1" Color="#12FFFFFF" />
+          </LinearGradientBrush>
+          <LinearGradientBrush x:Key="CalendarDatePickerBorderBrushPressed" StartPoint="0,0" EndPoint="0,1" TransformOrigin="50%,50%" Transform="scale(1,-1)">
+            <GradientStop Offset="0" Color="#18FFFFFF" /><GradientStop Offset="0.99" Color="#18FFFFFF" /><GradientStop Offset="1" Color="#12FFFFFF" />
+          </LinearGradientBrush>
+          <LinearGradientBrush x:Key="ButtonBorderBrush" StartPoint="0,0" EndPoint="0,1" TransformOrigin="50%,50%" Transform="scale(1,-1)">
+            <GradientStop Offset="0" Color="#18FFFFFF" /><GradientStop Offset="0.99" Color="#18FFFFFF" /><GradientStop Offset="1" Color="#12FFFFFF" />
+          </LinearGradientBrush>
+          <LinearGradientBrush x:Key="ButtonBorderBrushPointerOver" StartPoint="0,0" EndPoint="0,1" TransformOrigin="50%,50%" Transform="scale(1,-1)">
+            <GradientStop Offset="0" Color="#18FFFFFF" /><GradientStop Offset="0.99" Color="#18FFFFFF" /><GradientStop Offset="1" Color="#12FFFFFF" />
+          </LinearGradientBrush>
+          <LinearGradientBrush x:Key="ButtonBorderBrushPressed" StartPoint="0,0" EndPoint="0,1" TransformOrigin="50%,50%" Transform="scale(1,-1)">
+            <GradientStop Offset="0" Color="#18FFFFFF" /><GradientStop Offset="0.99" Color="#18FFFFFF" /><GradientStop Offset="1" Color="#12FFFFFF" />
+          </LinearGradientBrush>
+          <LinearGradientBrush x:Key="TextControlBorderBrushFocused" StartPoint="0,0" EndPoint="0,2" TransformOrigin="50%,50%" Transform="scale(1,-1)">
+            <GradientStop Offset="0" Color="#FF60CDFF" /><GradientStop Offset="0.99" Color="#FF60CDFF" /><GradientStop Offset="1" Color="#12FFFFFF" />
+          </LinearGradientBrush>
+          <LinearGradientBrush x:Key="ComboBoxBorderBrushFocused" StartPoint="0,0" EndPoint="0,2" TransformOrigin="50%,50%" Transform="scale(1,-1)">
+            <GradientStop Offset="0" Color="#FF60CDFF" /><GradientStop Offset="0.99" Color="#FF60CDFF" /><GradientStop Offset="1" Color="#12FFFFFF" />
+          </LinearGradientBrush>
+          <LinearGradientBrush x:Key="CalendarDatePickerBorderBrushFocused" StartPoint="0,0" EndPoint="0,2" TransformOrigin="50%,50%" Transform="scale(1,-1)">
+            <GradientStop Offset="0" Color="#FF60CDFF" /><GradientStop Offset="0.99" Color="#FF60CDFF" /><GradientStop Offset="1" Color="#12FFFFFF" />
+          </LinearGradientBrush>
+          <SolidColorBrush x:Key="TextControlBorderBrushDisabled" Color="#12FFFFFF" />
+          <SolidColorBrush x:Key="ComboBoxBorderBrushDisabled" Color="#12FFFFFF" />
+          <SolidColorBrush x:Key="CalendarDatePickerBorderBrushDisabled" Color="#12FFFFFF" />
+          <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="#12FFFFFF" />
+          <Thickness x:Key="TextControlBorderThemeThicknessFocused">1,1,1,2</Thickness>
         </ResourceDictionary>
       </ResourceDictionary.ThemeDictionaries>
       <FontFamily x:Key="KpMono">Cascadia Mono, Consolas, SF Mono, Menlo, DejaVu Sans Mono, monospace</FontFamily>
