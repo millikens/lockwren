@@ -456,6 +456,18 @@ namespace KeePass.Util
 				str = UrlUtil.FileUrlToPath(str);
 			}
 
+#if NET
+			// On modern .NET, the code is in KeePass.dll and KeePass.exe
+			// is the native launcher; callers need the launcher (restart,
+			// autorun, file associations, etc.)
+			if(!string.IsNullOrEmpty(str) && str.EndsWith(".dll",
+				StringComparison.OrdinalIgnoreCase))
+			{
+				string strExe = str.Substring(0, str.Length - 4) + ".exe";
+				if(File.Exists(strExe)) str = strExe;
+			}
+#endif
+
 			g_strExePath = str;
 			return str;
 		}

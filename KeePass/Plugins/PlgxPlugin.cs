@@ -94,7 +94,16 @@ namespace KeePass.Plugins
 
 		public static void Load(string strFilePath, IStatusLogger slStatus)
 		{
-			try { LoadPriv(strFilePath, slStatus, true, true, true, null); }
+			try
+			{
+#if NET
+				// PLGX plugins are compiled from source at load time using
+				// CodeDOM, which modern .NET does not support
+				throw new NotSupportedException("PLGX plugins are not supported by the .NET 11 build of KeePass. Use a plugin distributed as a DLL that targets .NET 11, or use the .NET Framework build.");
+#else
+				LoadPriv(strFilePath, slStatus, true, true, true, null);
+#endif
+			}
 			catch(Exception ex)
 			{
 				PluginManager.ShowLoadError(strFilePath, ex, slStatus);

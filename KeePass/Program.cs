@@ -875,7 +875,11 @@ namespace KeePass
 				ms.AddAccessRule(mar);
 
 				bool bCreatedNew;
+#if NET
+				return MutexAcl.Create(false, strName, out bCreatedNew, ms);
+#else
 				return new Mutex(false, strName, out bCreatedNew, ms);
+#endif
 			}
 			catch(Exception) { } // Windows 9x and Mono 2.0+ (AddAccessRule) throw
 
