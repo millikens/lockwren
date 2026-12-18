@@ -432,6 +432,13 @@ public partial class DatabaseView : UserControl
 	public event Func<Task>? ChangeMasterKeyRequested;
 	private void OnChangeMasterKey(object? sender, RoutedEventArgs e) => ChangeMasterKeyRequested?.Invoke();
 
+	/// <summary>Import or export, named by the menu item's tag.</summary>
+	public event Func<string, Task>? TransferRequested;
+	private void OnTransfer(object? sender, RoutedEventArgs e)
+	{
+		if(sender is MenuItem { Tag: string strWhat }) TransferRequested?.Invoke(strWhat);
+	}
+
 	private async void OnCopyUrl(object? sender, RoutedEventArgs e)
 	{
 		if(Selected != null) await CopyAsync(Selected.Url, "Website");

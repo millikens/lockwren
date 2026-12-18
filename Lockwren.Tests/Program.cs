@@ -76,6 +76,10 @@ internal static class Program
 		await Test("A new master key is checked before it's used", MasterKeyChecks);
 		await Test("Changing the master key saves with it, and locking asks for it", MasterKeyApply);
 		await Test("A master key change that can't be saved is undone", MasterKeyFailedSave);
+		await Test("CSV: quotes, line breaks, delimiters and byte order marks", CsvParsing);
+		await Test("CSV exports from browsers and password managers import", CsvImportFormats);
+		await Test("CSV export imports back the same, without the recycle bin", CsvRoundTrip);
+		await Test("Another database is copied in; a copy of this one is merged", ImportDatabase);
 		await Test("Accessibility tools aren't told a hidden password", Accessibility);
 		await Test("Input methods can't read a hidden password", InputMethods);
 		await Test("Toolkit: sizes, bus addresses and network paths are checked", Toolkit);
@@ -567,6 +571,140 @@ internal static class Program
 		Check(Titles(vm.FilePath).Contains("From elsewhere"), "file overwritten"); // Still opens with the old key
 		await vm.IgnoreDiskChangesAsync(); // Lets the window close without asking
 		vm.IsModified = false;
+		await CloseWindow(w);
+	}
+
+	private static Task CsvParsing()
+	{
+		var l = CsvTransfer.Parse("﻿a,b,c\r\n\"x, y\",\"say \"\"hi\"\"\",\"two\r\nlines\"\r\n,,\r\n\r\nlast,,\"\"");
+		Check(l.Count == 4, "rows: " + l.Count);
+		Check(l[0].SequenceEqual(new[] { "a", "b", "c" }), "header (BOM)");
+		Check(l[1][0] == "x, y" && l[1][1] == "say \"hi\"" && l[1][2] == "two\nlines", "quoted");
+		Check(l[2].Length == 3 && l[2].All(s => s.Length == 0), "empty fields");
+		Check(l[3].SequenceEqual(new[] { "last", "", "" }), "last row without line break");
+		Check(CsvTransfer.Parse("a;b\n1;2")[1].SequenceEqual(new[] { "1", "2" }), "semicolons");
+		Check(CsvTransfer.Parse("a\tb\n1\t2")[1].SequenceEqual(new[] { "1", "2" }), "tabs");
+		Check(CsvTransfer.Check(CsvTransfer.Parse("name,url\nx,y")) != null, "no password column accepted");
+		Check(CsvTransfer.Check(CsvTransfer.Parse("name,password\n")) != null, "no entries accepted");
+		return Task.CompletedTask;
+	}
+
+	private static Task CsvImportFormats()
+	{
+		const string strKey = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
+		var pd = new PwDatabase();
+		pd.New(IOConnectionInfo.FromPath(Path.Combine(g_strDir, "csv.kdbx")), Key(Master));
+
+		PwEntry One(string strCsv, string strFormat, out PwGroup pg)
+		{
+			var rows = CsvTransfer.Parse(strCsv);
+			Check(CsvTransfer.Check(rows) == null, strFormat + " refused");
+			Check(CsvTransfer.DescribeFormat(rows[0]) == strFormat, $"{strFormat} seen as {CsvTransfer.DescribeFormat(rows[0])}");
+			CsvImportResult r = CsvTransfer.Import(pd, rows, "Imported " + strFormat);
+			Check(r.Entries == rows.Count - 1, strFormat + " count");
+			pg = r.Group;
+			return pg.GetEntries(true).First();
+		}
+		string S(PwEntry pe, string k) => pe.Strings.ReadSafe(k);
+
+		PwEntry pe = One("name,url,username,password,note\nExample,https://example.com/login,alice,\" spaced pw \",hello", "Chrome or Edge", out _);
+		Check(S(pe, PwDefs.TitleField) == "Example" && S(pe, PwDefs.UserNameField) == "alice" && S(pe, PwDefs.PasswordField) == " spaced pw " &&
+			S(pe, PwDefs.UrlField) == "https://example.com/login" && S(pe, PwDefs.NotesField) == "hello", "Chrome fields");
+		Check(pe.Strings.Get(PwDefs.PasswordField)!.IsProtected, "password not protected");
+
+		pe = One("\"url\",\"username\",\"password\",\"httpRealm\",\"formActionOrigin\",\"guid\",\"timeCreated\",\"timeLastUsed\",\"timePasswordChanged\"\n" +
+			"\"https://www.example.org\",\"bob\",\"pw2\",,\"https://www.example.org\",\"{abc}\",\"1700000000000\",\"1700000000000\",\"1700000000000\"", "Firefox", out _);
+		Check(S(pe, PwDefs.TitleField) == "example.org" && S(pe, PwDefs.UserNameField) == "bob", "Firefox title from the address");
+		Check(pe.Strings.Count(kv => !PwDefs.IsStandardField(kv.Key)) == 0, "Firefox bookkeeping kept");
+
+		pe = One("folder,favorite,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp\n" +
+			$"Work/Servers,1,login,Server,n,\"PIN: 1234\",0,https://srv.example,root,pw3,otpauth://totp/x?secret={strKey}", "Bitwarden", out PwGroup pgBw);
+		Check(pe.ParentGroup!.Name == "Servers" && pe.ParentGroup.ParentGroup!.Name == "Work" && pe.ParentGroup.ParentGroup.ParentGroup == pgBw, "Bitwarden folders");
+		Check(Totp.FromEntry(pe) != null && S(pe, "fields") == "PIN: 1234", "Bitwarden one-time code and fields");
+
+		pe = One("\"Group\",\"Title\",\"Username\",\"Password\",\"URL\",\"Notes\",\"TOTP\",\"Icon\",\"Last Modified\",\"Created\"\n" +
+			$"\"Root/Email\",\"Mail\",\"carol\",\"pw4\",\"\",\"\",\"{strKey}\",\"0\",\"2024-01-01T00:00:00Z\",\"2024-01-01T00:00:00Z\"", "KeePassXC", out PwGroup pgXc);
+		Check(pe.ParentGroup!.Name == "Email" && pe.ParentGroup.ParentGroup == pgXc, "Root not dropped");
+		Check(Totp.FromEntry(pe) != null, "plain key as one-time code");
+
+		pe = One("url,username,password,totp,extra,name,grouping,fav\nhttps://x.example,dave,pw5,not-a-key!,secret note,X,Personal,0", "LastPass", out _);
+		Check(S(pe, PwDefs.NotesField) == "secret note" && pe.ParentGroup!.Name == "Personal", "LastPass");
+		Check(Totp.FromEntry(pe) == null && pe.Strings.Get("One-time code (imported)")!.IsProtected, "unreadable code kept, protected");
+
+		pe = One("Title,Url,Username,Password,OTPAuth,Favorite,Archived,Tags,Notes\nBank,https://bank.example,erin,pw6,,false,false,\"money, important\",", "1Password", out _);
+		Check(pe.Tags.OrderBy(s => s).SequenceEqual(new[] { "important", "money" }), "1Password tags: " + string.Join("|", pe.Tags));
+		pd.Close();
+		return Task.CompletedTask;
+	}
+
+	private static async Task CsvRoundTrip()
+	{
+		const string strKey = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
+		PwDatabase pd = Open(Create("export"));
+		pd.RecycleBinEnabled = true;
+		PwGroup pgWork = new PwGroup(true, true, "Work", PwIcon.Folder);
+		pd.RootGroup.AddGroup(pgWork, true);
+		PwEntry pe = NewEntry("Tricky, \"quoted\"");
+		pe.Strings.Set(PwDefs.NotesField, new ProtectedString(false, "line one\nline two, with comma"));
+		pe.Strings.Set(PwDefs.UserNameField, new ProtectedString(false, "frank"));
+		pe.Tags = new List<string> { "a", "b" };
+		Totp.WriteToEntry(pe, Totp.Parse(strKey, out _)!, "Tricky", "frank");
+		pgWork.AddEntry(pe, true);
+		var pgBin = new PwGroup(true, true, "Recycle Bin", PwIcon.TrashBin);
+		pd.RootGroup.AddGroup(pgBin, true);
+		pd.RecycleBinUuid = pgBin.Uuid;
+		pgBin.AddEntry(NewEntry("Deleted"), true);
+
+		var sw = new StringWriter();
+		Check(CsvTransfer.Export(pd, sw) == 2, "count (recycle bin included?)");
+		string strCsv = sw.ToString();
+		Check(!strCsv.Contains("Deleted"), "recycle bin exported");
+
+		var pdIn = new PwDatabase();
+		pdIn.New(IOConnectionInfo.FromPath(Path.Combine(g_strDir, "in.kdbx")), Key(Master));
+		CsvImportResult r = CsvTransfer.Import(pdIn, CsvTransfer.Parse(strCsv), "In");
+		PwEntry peIn = r.Group.GetEntries(true).Single(e => e.Strings.ReadSafe(PwDefs.TitleField) == "Tricky, \"quoted\"");
+		Check(peIn.ParentGroup!.Name == "Work" && peIn.Strings.ReadSafe(PwDefs.NotesField) == "line one\nline two, with comma" &&
+			peIn.Strings.ReadSafe(PwDefs.PasswordField) == Secret && peIn.Strings.ReadSafe(PwDefs.UserNameField) == "frank" &&
+			peIn.Tags.SequenceEqual(new[] { "a", "b" }), "fields changed on the way");
+		Check(Totp.Generate(Totp.FromEntry(peIn)!) == Totp.Generate(Totp.FromEntry(pe)!), "one-time code");
+		Check(r.Format == "KeePassXC", "own export not recognised: " + r.Format);
+		pd.Close(); pdIn.Close();
+		await Task.CompletedTask;
+	}
+
+	private static async Task ImportDatabase()
+	{
+		// A separate database: copied into a group with new IDs, its settings left behind
+		PwDatabase pdOther = Open(Create("other"));
+		pdOther.Name = "Other name";
+		var pgBin = new PwGroup(true, true, "Recycle Bin", PwIcon.TrashBin);
+		pdOther.RootGroup.AddGroup(pgBin, true);
+		pdOther.RecycleBinUuid = pgBin.Uuid;
+		pgBin.AddEntry(NewEntry("Binned"), true);
+		var pgSub = new PwGroup(true, true, "Sub", PwIcon.Folder);
+		pdOther.RootGroup.AddGroup(pgSub, true);
+		pgSub.AddEntry(NewEntry("Nested"), true);
+
+		(MainWindow w, DatabaseViewModel vm, _) = await OpenWindow(Create("target"));
+		PwDatabase pd = vm.Database;
+		string strName = pd.Name;
+		Check(!DatabaseImport.IsSameDatabase(pd, pdOther), "seen as the same database");
+		(PwGroup pg, int n) = DatabaseImport.AddCopyOf(pd, pdOther, "Imported");
+		Check(n == 2 && pg.ParentGroup == pd.RootGroup && pg.Name == "Imported", "copied: " + n);
+		Check(pg.FindGroup(pgBin.Uuid, true) == null && !pg.GetEntries(true).Any(e => e.Strings.ReadSafe(PwDefs.TitleField) == "Binned"), "recycle bin copied");
+		Check(pg.GetEntries(true).All(e => pdOther.RootGroup.FindEntry(e.Uuid, true) == null), "IDs reused");
+		Check(pd.Name == strName && pd.RootGroup.FindGroup(pgSub.Uuid, true) == null, "settings or IDs taken over");
+		Call(w, "AfterImport", vm, pg);
+		Check(vm.IsModified && vm.SelectedNav?.Group == pg && vm.Entries.Count == 1, "not shown: " + vm.Entries.Count); // Its own entries; Sub has the other
+		await vm.SaveAsync();
+		Check(Titles(vm.FilePath).Contains("Nested"), "not saved");
+
+		// A copy of this database: synchronised
+		PwDatabase pdCopy = Open(vm.FilePath);
+		Check(DatabaseImport.IsSameDatabase(pd, pdCopy), "copy not recognised");
+		pdCopy.Close();
+		pdOther.Close();
 		await CloseWindow(w);
 	}
 

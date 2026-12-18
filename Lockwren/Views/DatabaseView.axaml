@@ -123,6 +123,22 @@
                     <Path Classes="icon" Data="{x:Static svc:Icons.Key}" />
                   </MenuItem.Icon>
                 </MenuItem>
+                <Separator />
+                <MenuItem Header="Import passwords from CSV…" Tag="import-csv" Click="OnTransfer">
+                  <MenuItem.Icon>
+                    <Path Classes="icon" Data="{x:Static svc:Icons.Download}" />
+                  </MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="Import another KeePass database…" Tag="import-kdbx" Click="OnTransfer">
+                  <MenuItem.Icon>
+                    <Path Classes="icon" Data="{x:Static svc:Icons.Database}" />
+                  </MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="Export to CSV…" Tag="export-csv" Click="OnTransfer">
+                  <MenuItem.Icon>
+                    <Path Classes="icon" Data="{x:Static svc:Icons.External}" />
+                  </MenuItem.Icon>
+                </MenuItem>
               </MenuFlyout>
             </Button.Flyout>
           </Button>

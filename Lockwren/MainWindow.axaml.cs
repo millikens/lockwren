@@ -104,6 +104,13 @@ public partial class MainWindow : Window
 		m_view = new DatabaseView(vm) { ResolveConflict = ResolveConflictAsync };
 		m_view.LockRequested += LockAsync;
 		m_view.ChangeMasterKeyRequested += ChangeMasterKeyAsync;
+		m_view.TransferRequested += strWhat => strWhat switch
+		{
+			"import-csv" => ImportCsvAsync(),
+			"import-kdbx" => ImportDatabaseAsync(),
+			"export-csv" => ExportCsvAsync(),
+			_ => Task.CompletedTask
+		};
 		Host.Content = m_view;
 		m_dtLastInput = DateTime.UtcNow;
 
