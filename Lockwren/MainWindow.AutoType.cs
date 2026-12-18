@@ -72,7 +72,8 @@ public partial class MainWindow
 	}
 
 	/// <summary>Types the entry that fits the window; lFound gives the
-	/// candidates when they were found another way (a browser's site).</summary>
+	/// candidates when they were found another way (a browser's site), and
+	/// those are always asked about.</summary>
 	[SupportedOSPlatform("windows")]
 	private async Task AutoTypeMatchingAsync(DatabaseViewModel vm, DatabaseView view, IntPtr hTarget, List<AutoTypeCandidate>? lFound = null)
 	{
@@ -85,12 +86,18 @@ public partial class MainWindow
 			return;
 		}
 
-		AutoTypeCandidate? c = l.Count == 1 ? l[0] : null;
+		AutoTypeCandidate? c = l.Count == 1 && l[0].TypeWithoutAsking ? l[0] : null;
 		if(c == null)
 		{
 			BringToFront();
-			c = await AutoTypePickDialog.ShowAsync(this, strTitle, l);
+			c = await AutoTypePickDialog.ShowAsync(this, strTitle, WinAutoType.ProgramName(hTarget), l);
 			if(c == null || m_vm != vm || m_view != view || m_cover != null) return; // Cancelled, or locked meanwhile
+			if(!WinAutoType.Exists(hTarget)) { vm.StatusMessage = "The window to type into has closed."; return; }
+			if(WinAutoType.GetWindowTitle(hTarget) != strTitle)
+			{
+				vm.StatusMessage = "Nothing typed: the window changed while you were choosing. Try again.";
+				return;
+			}
 		}
 		if(!WinAutoType.Exists(hTarget)) { vm.StatusMessage = "The window to type into has closed."; return; }
 		await view.TypeIntoAsync(hTarget, c.Entry, c.Sequence);

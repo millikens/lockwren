@@ -42,8 +42,21 @@ internal static class BrowserRegistration
 			".config/vivaldi/NativeMessagingHosts", "Library/Application Support/Vivaldi/NativeMessagingHosts"),
 	};
 
-	public static string ProxyPath => Path.Combine(AppContext.BaseDirectory,
-		OperatingSystem.IsWindows() ? "lockwren-proxy.exe" : "lockwren-proxy");
+	private static string ProxyExe => OperatingSystem.IsWindows() ? "lockwren-proxy.exe" : "lockwren-proxy";
+
+	/// <summary>The proxy as shipped, beside Lockwren.</summary>
+	private static string ShippedProxy => Path.Combine(AppContext.BaseDirectory, ProxyExe);
+
+	/// <summary>The files the proxy needs to run.</summary>
+	private static readonly string[] g_vProxyFiles = { "lockwren-proxy.dll", "lockwren-proxy.runtimeconfig.json", "lockwren-proxy.deps.json" };
+
+	// The copy browsers start; set by Enable
+	private static string? g_strProxyCopy;
+
+	/// <summary>What the browsers are told to start: Lockwren's own copy of the
+	/// proxy in the user's profile, so the browsers don't run a program from
+	/// wherever Lockwren happens to be (a download folder, a USB stick).</summary>
+	public static string ProxyPath => g_strProxyCopy ?? ShippedProxy;
 
 	private static string ManifestFolder => Path.Combine(
 		Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Lockwren", "browser");
@@ -69,9 +82,10 @@ internal static class BrowserRegistration
 	/// null, or what went wrong.</summary>
 	public static string? Enable(AppSettings s)
 	{
-		if(!File.Exists(ProxyPath)) return "lockwren-proxy is missing from Lockwren's folder.";
+		if(!File.Exists(ShippedProxy)) return "lockwren-proxy is missing from Lockwren's folder.";
 		try
 		{
+			g_strProxyCopy = CopyProxy();
 			if(OperatingSystem.IsWindows())
 			{
 				Directory.CreateDirectory(ManifestFolder);
@@ -106,6 +120,44 @@ internal static class BrowserRegistration
 			return "Couldn't register with the browsers: " + ex.Message;
 		}
 		return null;
+	}
+
+	/// <summary>Copies the proxy into the profile, in a folder named after its
+	/// contents: a browser still running an older copy doesn't stop a newer
+	/// one going in, and older copies are cleared once nothing runs them.</summary>
+	private static string CopyProxy()
+	{
+		string[] vFiles = g_vProxyFiles.Prepend(ProxyExe).ToArray();
+		using var sha = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
+		foreach(string f in vFiles)
+		{
+			string strSrc = Path.Combine(AppContext.BaseDirectory, f);
+			if(!File.Exists(strSrc)) throw new IOException("lockwren-proxy is incomplete in Lockwren's folder: " + f + " is missing.");
+			sha.AppendData(System.Text.Encoding.UTF8.GetBytes(f));
+			sha.AppendData(File.ReadAllBytes(strSrc));
+		}
+		string strName = "proxy-" + Convert.ToHexString(sha.GetHashAndReset())[..16].ToLowerInvariant();
+		string strDir = Path.Combine(ManifestFolder, strName);
+		string strExe = Path.Combine(strDir, ProxyExe);
+		if(!File.Exists(strExe))
+		{
+			// Put together beside it, then moved into place whole
+			string strTmp = strDir + ".tmp-" + Environment.ProcessId;
+			if(Directory.Exists(strTmp)) Directory.Delete(strTmp, true);
+			Directory.CreateDirectory(strTmp);
+			foreach(string f in vFiles) File.Copy(Path.Combine(AppContext.BaseDirectory, f), Path.Combine(strTmp, f));
+			if(!OperatingSystem.IsWindows())
+				File.SetUnixFileMode(Path.Combine(strTmp, ProxyExe), UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+			if(Directory.Exists(strDir)) Directory.Delete(strDir, true); // Incomplete from before
+			Directory.Move(strTmp, strDir);
+		}
+		foreach(string strOld in Directory.GetDirectories(ManifestFolder, "proxy-*"))
+		{
+			if(string.Equals(strOld, strDir, StringComparison.OrdinalIgnoreCase)) continue;
+			try { Directory.Delete(strOld, true); }
+			catch(Exception ex) when(ex is IOException or UnauthorizedAccessException) { } // Still running; next time
+		}
+		return strExe;
 	}
 
 	/// <summary>Takes Lockwren out and puts back what it replaced.</summary>

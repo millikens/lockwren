@@ -35,6 +35,7 @@ namespace KeePassLib.Serialization
 	public sealed class HmacBlockStream : Stream
 	{
 		private const int NbDefaultBufferSize = 1024 * 1024; // 1 MB
+		private const int MaxBlockSize = 64 * 1024 * 1024;
 
 		private Stream m_sBase;
 		private readonly bool m_bWriting;
@@ -229,7 +230,10 @@ namespace KeePassLib.Serialization
 				throw new EndOfStreamException(KLRes.FileCorrupted + " " +
 					KLRes.FileIncomplete);
 			int nBlockSize = MemUtil.BytesToInt32(pbBlockSize);
-			if(nBlockSize < 0)
+			// KeePassLibCore: KeePass and KeePassXC write 1 MiB blocks; far more
+			// is a damaged or crafted file, which mustn't make the reader set
+			// aside gigabytes before the block's HMAC is even checked
+			if((nBlockSize < 0) || (nBlockSize > MaxBlockSize))
 				throw new InvalidDataException(KLRes.FileCorrupted);
 
 			m_iBufferPos = 0;

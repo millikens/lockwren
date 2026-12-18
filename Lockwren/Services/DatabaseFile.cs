@@ -65,12 +65,21 @@ public static class DatabaseFile
 
 		try
 		{
-			// The deleted-objects list and history pruning are still read from
-			// the live database; a change on the UI thread at that exact moment
-			// makes the write fail before the file is replaced, so try again
+			// Writing can take a while (key derivation): just before the new
+			// file replaces the old one, check again that nothing else saved
+			// it meanwhile. (A file written in place can't be checked so.)
+			Action? fCheck = strCopy != null ? null : () =>
+			{
+				byte[]? pbBefore = Hash(strPath);
+				bool bSame = pbBefore == null ? pbNow == null : pbNow != null && pbBefore.AsSpan().SequenceEqual(pbNow);
+				if(!bSame) throw new DatabaseChangedException();
+			};
+			// The deleted-objects list is still read from the live database; a
+			// change on the UI thread at that exact moment makes the write fail
+			// before the file is replaced, so try again
 			for(int i = 0; ; ++i)
 			{
-				try { pd.SaveSnapshot(pgSnapshot, null); break; }
+				try { pd.SaveSnapshot(pgSnapshot, null, fCheck); break; }
 				catch(InvalidOperationException) when(i < 2) { }
 			}
 		}
@@ -82,12 +91,39 @@ public static class DatabaseFile
 			throw;
 		}
 
-		// Read it back: what's on the disk must be what was written
+		// Read it back: what's on the disk must be what was written. The new
+		// file is in place by now, so say so: this isn't "nothing was saved"
 		byte[]? pbWritten = Hash(strPath);
 		if(pbWritten == null || !pbWritten.AsSpan().SequenceEqual(pd.HashOfFileOnDisk))
-			throw new IOException("The saved file doesn't match what was written." +
+			throw new IOException("The file was saved, but reading it back gave something different: it may be damaged, " +
+				"or a sync program changed it at once. Keep Lockwren open and save again." +
 				(strCopy != null ? $" The previous version is kept in {strCopy}." : string.Empty));
 		if(strCopy != null) { try { File.Delete(strCopy); } catch(Exception) { } }
 		return pbWritten;
+	}
+
+	private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<PwDatabase, byte[]> g_tHashAtOpen = new();
+
+	/// <summary>Opens the file, noting the SHA-256 of all of it first. KeePassLib's
+	/// own hash covers only the bytes it read, so a file with anything after
+	/// its last block would look changed at every save. Hashed before reading:
+	/// a change landing in between then shows as a conflict, rather than being
+	/// taken as already read and overwritten.</summary>
+	public static void OpenAndHash(PwDatabase pd, IOConnectionInfo ioc, KeePassLib.Keys.CompositeKey key)
+	{
+		byte[]? pb = ioc.IsLocalFile() ? Hash(ioc.Path) : null;
+		pd.Open(ioc, key, null);
+		if(pb != null) g_tHashAtOpen.AddOrUpdate(pd, pb);
+	}
+
+	/// <summary>The hash OpenAndHash noted for this database, if any.</summary>
+	public static byte[]? HashAtOpen(PwDatabase pd) => g_tHashAtOpen.TryGetValue(pd, out byte[]? pb) ? pb : null;
+
+	/// <summary>The copy a save keeps beside a file it writes in place, left
+	/// behind if that save never finished; null if there's none.</summary>
+	public static string? LeftoverCopy(string strPath)
+	{
+		string strCopy = strPath + ".saving.bak";
+		return File.Exists(strCopy) ? strCopy : null;
 	}
 }

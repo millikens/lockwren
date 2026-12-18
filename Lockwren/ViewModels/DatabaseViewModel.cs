@@ -33,7 +33,7 @@ public sealed class DatabaseViewModel : ObservableObject
 		Database = pd;
 		FilePath = strPath;
 		DatabaseFile.UseSafeSaves(pd);
-		m_pbFileHash = pd.HashOfFileOnDisk;
+		m_pbFileHash = DatabaseFile.HashAtOpen(pd) ?? pd.HashOfFileOnDisk;
 		m_saveTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
 		m_saveTimer.Tick += (_, _) => { m_saveTimer.Stop(); _ = AutoSaveAsync(); };
 		m_retryTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
@@ -143,9 +143,29 @@ public sealed class DatabaseViewModel : ObservableObject
 		}
 	}
 
+	private int m_nPaused;
+
+	/// <summary>Holds automatic saves (and their retries) while something
+	/// changes the database in steps that have to be saved together, such
+	/// as a new master key; they start again when the last pause ends.</summary>
+	public void PauseAutoSave(bool bPause)
+	{
+		m_nPaused += bPause ? 1 : -1;
+		if(m_nPaused == 0 && m_bAutoSave && (m_bModified || m_strSaveError != null) && !m_bClosed && !m_bConflict) m_saveTimer.Start();
+	}
+
+	/// <summary>Waits for a save under way, if any; its outcome is the save's business.</summary>
+	public async Task WhenSavedAsync()
+	{
+		while(m_tSaving is { IsCompleted: false } t)
+		{
+			try { await t; } catch(Exception) { }
+		}
+	}
+
 	private async Task AutoSaveAsync()
 	{
-		if(!m_bAutoSave || m_bConflict || m_bClosed) return;
+		if(!m_bAutoSave || m_bConflict || m_bClosed || m_nPaused > 0) return;
 		string? strErrorBefore = m_strSaveError;
 		try { await SaveAsync(); }
 		catch(DatabaseChangedException) { ConflictFound?.Invoke(); }
@@ -164,9 +184,16 @@ public sealed class DatabaseViewModel : ObservableObject
 		var pdOther = new PwDatabase();
 		try
 		{
-			await Task.Run(() => pdOther.Open(Database.IOConnectionInfo, Database.MasterKey, null));
+			byte[]? pbBefore = null;
+			await Task.Run(() =>
+			{
+				// The whole file, hashed before reading it: see DatabaseFile.OpenAndHash
+				pbBefore = DatabaseFile.Hash(Database.IOConnectionInfo.Path);
+				pdOther.Open(Database.IOConnectionInfo, Database.MasterKey, null);
+				DatabaseImport.CheckDepth(pdOther.RootGroup);
+			});
 			Database.MergeIn(pdOther, PwMergeMethod.Synchronize);
-			m_pbFileHash = pdOther.HashOfFileOnDisk;
+			m_pbFileHash = pbBefore ?? pdOther.HashOfFileOnDisk;
 		}
 		finally { pdOther.Close(); }
 		m_bConflict = false;
@@ -195,7 +222,10 @@ public sealed class DatabaseViewModel : ObservableObject
 		Entries.Clear();
 		Nav.Clear();
 		m_strSearch = string.Empty;
-		Database.Close();
+		// A save still writing needs the database (its key, its settings) until it's done
+		if(m_tSaving is { IsCompleted: false } tSaving)
+			tSaving.ContinueWith(_ => Dispatcher.UIThread.Post(Database.Close), TaskScheduler.Default);
+		else Database.Close();
 	}
 
 	// ---- Undo ----------------------------------------------------------
@@ -514,25 +544,42 @@ public sealed class DatabaseViewModel : ObservableObject
 	{
 		PwGroup? pgParent = pg.ParentGroup;
 		if(pgParent == null || pg == Database.RootGroup) return;
+		int iOld = pgParent.Groups.IndexOf(pg);
+		PwUuid puPrev = pg.PreviousParentGroup;
+		uint uDeleted = Database.DeletedObjects.UCount;
 
-		if(IsGroupDeletePermanent(pg))
+		try
 		{
-			pgParent.Groups.Remove(pg);
-			pg.DeleteAllObjects(Database);
-			Database.DeletedObjects.Add(new PwDeletedObject(pg.Uuid, DateTime.UtcNow));
+			if(IsGroupDeletePermanent(pg))
+			{
+				// Record what goes (so other copies drop it when synchronised)
+				// without emptying the group, which a failure couldn't undo
+				var lGone = new List<PwUuid>();
+				pg.TraverseTree(TraversalMethod.PreOrder, g => { lGone.Add(g.Uuid); return true; }, e => { lGone.Add(e.Uuid); return true; });
+				lGone.Add(pg.Uuid);
+				pgParent.Groups.Remove(pg);
+				DateTime dtNow = DateTime.UtcNow;
+				foreach(PwUuid pu in lGone) Database.DeletedObjects.Add(new PwDeletedObject(pu, dtNow));
+				m_undoNext = null;
+			}
+			else
+			{
+				PwGroup pgBin = EnsureRecycleBin();
+				pgParent.Groups.Remove(pg);
+				pgBin.AddGroup(pg, true, true);
+				pg.Touch(false);
+				m_undoNext = () => PutGroup(pg, pgParent, iOld, puPrev);
+			}
 		}
-		else
+		catch(Exception)
 		{
-			int iOld = pgParent.Groups.IndexOf(pg);
-			PwUuid puPrev = pg.PreviousParentGroup;
-			PwGroup pgBin = EnsureRecycleBin();
-			pgParent.Groups.Remove(pg);
-			pgBin.AddGroup(pg, true, true);
-			pg.Touch(false);
-			IsModified = true;
-			m_undoNext = () => PutGroup(pg, pgParent, iOld, puPrev);
+			// Half done would lose the group, or record entries as deleted
+			// that are still there: put it all back as it was
+			while(Database.DeletedObjects.UCount > uDeleted)
+				Database.DeletedObjects.RemoveAt(Database.DeletedObjects.UCount - 1);
+			PutGroup(pg, pgParent, iOld, puPrev);
 			Reload();
-			return;
+			throw;
 		}
 		IsModified = true;
 		Reload();

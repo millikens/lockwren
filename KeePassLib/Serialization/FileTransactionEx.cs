@@ -181,6 +181,21 @@ namespace KeePassLib.Serialization
 
 			if(!m_bTransacted) m_bMadeUnhidden |= UrlUtil.UnhideFile(m_iocTemp.Path);
 
+#if NET
+			// KeePassLibCore: on Linux and macOS a new file would get the
+			// default mode, usually readable by every user; make it the
+			// owner's only (replacing a file gives it that file's mode later)
+			if(!OperatingSystem.IsWindows() && m_iocTemp.IsLocalFile() && !File.Exists(m_iocTemp.Path))
+			{
+				using(new FileStream(m_iocTemp.Path, new FileStreamOptions
+				{
+					Mode = FileMode.CreateNew,
+					Access = FileAccess.Write,
+					UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite
+				})) { }
+			}
+#endif
+
 			return IOConnection.OpenWrite(m_iocTemp);
 		}
 
@@ -267,6 +282,17 @@ namespace KeePassLib.Serialization
 				// if((long)(faBase & FileAttributes.ReadOnly) != 0)
 				//	throw new UnauthorizedAccessException();
 			}
+
+#if NET
+			// KeePassLibCore: SimpleStat needs Mono.Posix, which .NET hasn't:
+			// give the new file the old one's mode before it takes its place,
+			// so replacing a file the owner alone could read doesn't open it up
+			if(!OperatingSystem.IsWindows() && bBaseExists && m_iocBase.IsLocalFile() && m_iocTemp.IsLocalFile())
+			{
+				try { File.SetUnixFileMode(m_iocTemp.Path, File.GetUnixFileMode(m_iocBase.Path)); }
+				catch(Exception) { Debug.Assert(false); }
+			}
+#endif
 
 			if(!TxfMove())
 			{
@@ -553,7 +579,9 @@ namespace KeePassLib.Serialization
 			return false;
 		}
 
-		internal static void ClearOld()
+		/// <summary>Deletes temporary files older than a day that saves left
+		/// behind (a crash or power cut mid-save).</summary>
+		public static void ClearOld()
 		{
 			try
 			{

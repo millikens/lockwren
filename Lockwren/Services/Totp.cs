@@ -116,7 +116,7 @@ public static class Totp
 
 	private static TotpSettings? Valid(TotpSettings s)
 	{
-		if(s.Secret.Length == 0 || s.Digits < 6 || s.Digits > 8 || s.Period < 1 || s.Period > 3600)
+		if(s.Secret.Length == 0 || s.Digits < (s.Steam ? 5 : 6) || s.Digits > 8 || s.Period < 1 || s.Period > 3600)
 		{
 			s.Clear();
 			return null;
@@ -132,6 +132,7 @@ public static class Totp
 		string s = strInput.Trim();
 		if(s.Length == 0) { strError = "Paste the setup key or otpauth:// link."; return null; }
 
+		if(s.StartsWith("key=", StringComparison.OrdinalIgnoreCase)) return ParseKeeOtp(s, out strError);
 		if(!s.StartsWith("otpauth:", StringComparison.OrdinalIgnoreCase))
 		{
 			byte[]? pb = DecodeBase32(s);
@@ -181,7 +182,8 @@ public static class Totp
 				default: t.Clear(); strError = $"The algorithm “{strAlg}” isn't supported."; return null;
 			}
 		}
-		if(d.TryGetValue("encoder", out string? strEnc) && strEnc.Equals("steam", StringComparison.OrdinalIgnoreCase)) t.Steam = true;
+		// Steam codes are 5 characters, whatever the digits say
+		if(d.TryGetValue("encoder", out string? strEnc) && strEnc.Equals("steam", StringComparison.OrdinalIgnoreCase)) { t.Steam = true; t.Digits = 5; }
 
 		if(Valid(t) == null) { strError = "The link asks for a code length or period that isn't supported."; return null; }
 		return t;
@@ -259,15 +261,50 @@ public static class Totp
 		foreach(string strKey in pe.Strings.GetKeys().Where(IsTotpField).ToList()) pe.Strings.Remove(strKey);
 	}
 
-	/// <summary>RFC 4648 Base32; spaces, dashes, padding and case are ignored.
-	/// Null if it isn't Base32.</summary>
+	/// <summary>KeeOtp's format, in the "otp" field as KeeOtp and KeePassXC's
+	/// import write it: key=BASE32&amp;size=6&amp;step=30&amp;otpHashMode=Sha256.</summary>
+	private static TotpSettings? ParseKeeOtp(string s, out string? strError)
+	{
+		strError = "That KeeOtp setting can't be read.";
+		var d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+		foreach(string strPart in s.Split('&', StringSplitOptions.RemoveEmptyEntries))
+		{
+			int i = strPart.IndexOf('=');
+			if(i <= 0) return null;
+			d[Uri.UnescapeDataString(strPart[..i])] = Uri.UnescapeDataString(strPart[(i + 1)..]);
+		}
+		if(d.TryGetValue("type", out string? strType) && !strType.Equals("totp", StringComparison.OrdinalIgnoreCase)) return null;
+		if(!d.TryGetValue("key", out string? strKey) || DecodeBase32(strKey) is not byte[] pb || pb.Length == 0) return null;
+		var t = new TotpSettings { Secret = pb };
+		if(d.TryGetValue("size", out string? strSize) && int.TryParse(strSize, out int nDigits)) t.Digits = nDigits;
+		if(d.TryGetValue("step", out string? strStep) && int.TryParse(strStep, out int nPeriod)) t.Period = nPeriod;
+		if(d.TryGetValue("otpHashMode", out string? strMode))
+		{
+			switch(strMode.ToUpperInvariant())
+			{
+				case "SHA1": break;
+				case "SHA256": t.Algorithm = TotpAlgorithm.Sha256; break;
+				case "SHA512": t.Algorithm = TotpAlgorithm.Sha512; break;
+				default: t.Clear(); return null;
+			}
+		}
+		if(Valid(t) == null) return null;
+		strError = null;
+		return t;
+	}
+
+	/// <summary>RFC 4648 Base32; spaces, dashes and case are ignored, and
+	/// padding is allowed at the end only. Null if it isn't Base32.</summary>
 	public static byte[]? DecodeBase32(string str)
 	{
 		var l = new List<byte>(str.Length * 5 / 8);
 		int nBuffer = 0, nBits = 0;
+		bool bPadding = false;
 		foreach(char ch in str)
 		{
-			if(ch == ' ' || ch == '-' || ch == '=') continue;
+			if(ch == ' ' || ch == '-') continue;
+			if(ch == '=') { bPadding = true; continue; }
+			if(bPadding) return null; // As in "key=SECRET": not a key
 			int v = Base32Alphabet.IndexOf(char.ToUpperInvariant(ch));
 			if(v < 0) return null;
 			nBuffer = (nBuffer << 5) | v;

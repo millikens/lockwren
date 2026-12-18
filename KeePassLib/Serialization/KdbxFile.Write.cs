@@ -100,8 +100,12 @@ namespace KeePassLib.Serialization
 			{
 				// Fix history entries (should not be necessary; just for safety,
 				// as e.g. XPath searches depend on correct history entry UUIDs)
-				if(m_pwDatabase.MaintainBackups()) { Debug.Assert(false); }
+				// (Not for a snapshot: that runs on a worker thread, and the caller
+				// has done this on the live tree before taking it)
+				if(pgDataSource == null && m_pwDatabase.MaintainBackups()) { Debug.Assert(false); }
+				m_pgWriteRoot = pgRoot;
 
+				m_caWrite = m_pwDatabase.Compression;
 				m_uFileVersion = GetMinKdbxVersion();
 
 				int cbEncKey, cbEncIV;
@@ -111,13 +115,16 @@ namespace KeePassLib.Serialization
 				m_pbEncryptionIV = cr.GetRandomBytes((uint)cbEncIV);
 
 				// m_pbTransformSeed = cr.GetRandomBytes(32);
-				PwUuid puKdf = m_pwDatabase.KdfParameters.KdfUuid;
+				m_kdfpWrite = KdfParameters.DeserializeExt(KdfParameters.SerializeExt(
+					m_pwDatabase.KdfParameters)); // A copy (Clone isn't supported)
+				if(m_kdfpWrite == null) throw new InvalidDataException(KLRes.UnknownKdf);
+				PwUuid puKdf = m_kdfpWrite.KdfUuid;
 				KdfEngine kdf = KdfPool.Get(puKdf);
 				if(kdf == null)
 					throw new Exception(KLRes.UnknownKdf + MessageService.NewParagraph +
 						// KLRes.FileNewVerOrPlgReq + MessageService.NewParagraph +
 						"UUID: " + puKdf.ToHexString() + ".");
-				kdf.Randomize(m_pwDatabase.KdfParameters);
+				kdf.Randomize(m_kdfpWrite);
 
 				if(m_format == KdbxFormat.Default)
 				{
@@ -182,7 +189,7 @@ namespace KeePassLib.Serialization
 					}
 					lStreams.Add(sPlain);
 
-					if(m_pwDatabase.Compression == PwCompressionAlgorithm.GZip)
+					if(m_caWrite == PwCompressionAlgorithm.GZip)
 					{
 						sXml = new GZipStream(sPlain, CompressionMode.Compress);
 						lStreams.Add(sXml);
@@ -242,22 +249,22 @@ namespace KeePassLib.Serialization
 				WriteHeaderField(ms, KdbxHeaderFieldID.CipherID,
 					m_pwDatabase.DataCipherUuid.UuidBytes);
 				WriteHeaderField(ms, KdbxHeaderFieldID.CompressionFlags,
-					MemUtil.UInt32ToBytes((uint)m_pwDatabase.Compression));
+					MemUtil.UInt32ToBytes((uint)m_caWrite));
 				WriteHeaderField(ms, KdbxHeaderFieldID.MasterSeed, m_pbMasterSeed);
 
 				if(m_uFileVersion < FileVersion32_4)
 				{
-					Debug.Assert(m_pwDatabase.KdfParameters.KdfUuid.Equals(
+					Debug.Assert(m_kdfpWrite.KdfUuid.Equals(
 						(new AesKdf()).Uuid));
 					WriteHeaderField(ms, KdbxHeaderFieldID.TransformSeed,
-						m_pwDatabase.KdfParameters.GetByteArray(AesKdf.ParamSeed));
+						m_kdfpWrite.GetByteArray(AesKdf.ParamSeed));
 					WriteHeaderField(ms, KdbxHeaderFieldID.TransformRounds,
-						MemUtil.UInt64ToBytes(m_pwDatabase.KdfParameters.GetUInt64(
+						MemUtil.UInt64ToBytes(m_kdfpWrite.GetUInt64(
 						AesKdf.ParamRounds, PwDefs.DefaultKeyEncryptionRounds)));
 				}
 				else
 					WriteHeaderField(ms, KdbxHeaderFieldID.KdfParameters,
-						KdfParameters.SerializeExt(m_pwDatabase.KdfParameters));
+						KdfParameters.SerializeExt(m_kdfpWrite));
 
 				if(m_pbEncryptionIV.Length > 0)
 					WriteHeaderField(ms, KdbxHeaderFieldID.EncryptionIV, m_pbEncryptionIV);
@@ -954,7 +961,7 @@ namespace KeePassLib.Serialization
 			}
 			else
 			{
-				if(m_pwDatabase.Compression != PwCompressionAlgorithm.None)
+				if(m_caWrite != PwCompressionAlgorithm.None)
 				{
 					m_xmlWriter.WriteAttributeString(AttrCompressed, ValTrue);
 

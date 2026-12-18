@@ -173,7 +173,15 @@ namespace Avalonia.FreeDesktop.DBusIme.IBus
 
         public override void SetOptions(TextInputOptions options)
         {
-            // No-op, because ibus
+            // KeePass fork: tell IBus when the box holds a password, so input
+            // methods neither learn nor suggest it (IBUS_INPUT_PURPOSE_PASSWORD;
+            // hints NO_SPELLCHECK and PRIVATE). IBus before 1.5 lacks the call.
+            const uint PurposeFreeForm = 0, PurposePassword = 8;
+            const uint HintNoSpellcheck = 1 << 1, HintPrivate = 1 << 11;
+            bool bSecret = options.ContentType == TextInputContentType.Password || options.IsSensitive;
+            var t = _context?.SetContentTypeAsync((bSecret ? PurposePassword : PurposeFreeForm,
+                bSecret ? HintNoSpellcheck | HintPrivate : 0u));
+            t?.ContinueWith(x => _ = x.Exception, TaskContinuationOptions.OnlyOnFaulted);
         }
 
         protected override async Task SetCapabilitiesCore(bool supportsPreedit, bool supportsSurroundingText)

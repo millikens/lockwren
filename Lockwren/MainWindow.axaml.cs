@@ -8,6 +8,7 @@ using Lockwren.Views;
 using KeePassLib;
 using KeePassLib.Cryptography.KeyDerivation;
 using KeePassLib.Keys;
+using KeePassLib.Serialization;
 
 namespace Lockwren;
 
@@ -19,8 +20,11 @@ public partial class MainWindow : Window
 	private DatabaseViewModel? m_vm;
 	private DatabaseView? m_view;
 	private UnlockView? m_cover; // Shown over a database that is still open
-	private DateTime m_dtLastInput = DateTime.UtcNow;
+	// Milliseconds since startup (counting sleep): unlike the clock, not
+	// moved by a time change, which could otherwise put off auto-lock
+	private long m_lLastInput = Environment.TickCount64;
 	private bool m_bCloseConfirmed;
+	private bool m_bAskingToQuit;
 	private int m_nBusy; // Locking, closing or merging: the window ignores input
 	private bool m_bResolving;
 
@@ -29,6 +33,7 @@ public partial class MainWindow : Window
 	public MainWindow(AppSettings s, string? strInitialPath)
 	{
 		m_settings = s;
+		g_bExcludeOthers = s.ProtectFromCapture;
 		m_strInitialPath = strInitialPath;
 		InitializeComponent();
 		ShowUnlock();
@@ -45,7 +50,7 @@ public partial class MainWindow : Window
 			if(m_vm == null) return;
 			if(m_cover != null) { await FinishCoverAsync(); return; } // Saving may work by now
 			if(m_settings.AutoLockMinutes <= 0) return;
-			if((DateTime.UtcNow - m_dtLastInput).TotalMinutes >= m_settings.AutoLockMinutes)
+			if((Environment.TickCount64 - m_lLastInput) / 60000.0 >= m_settings.AutoLockMinutes)
 				await LockUnattendedAsync();
 		};
 		m_autoLockTimer.Start();
@@ -56,6 +61,7 @@ public partial class MainWindow : Window
 			{
 				if(OperatingSystem.IsWindows())
 				{
+					ProtectWindows();
 					WinSession.Watch(this, () => { if(m_settings.LockWithSystem) _ = LockUnattendedAsync(); });
 					WinAutoType.Watch(); // Remembers the window auto-type should type into
 					RegisterAutoTypeHotkey();
@@ -63,9 +69,50 @@ public partial class MainWindow : Window
 			};
 	}
 
+	private static bool g_bWindowsProtected;
+
+	/// <summary>Every Lockwren window (dialogs too) shows the app's icon in
+	/// taskbar previews, and stays out of screen capture if that's on.</summary>
+	private void ProtectWindows()
+	{
+		if(!OperatingSystem.IsWindows()) return;
+		WinWindow.HidePreviews(this);
+		WinWindow.ExcludeFromCapture(this, m_settings.ProtectFromCapture);
+		if(g_bWindowsProtected) return;
+		g_bWindowsProtected = true;
+		Control.LoadedEvent.AddClassHandler<Window>((w, _) =>
+		{
+			if(!OperatingSystem.IsWindows()) return;
+			WinWindow.HidePreviews(w);
+			bool bExclude = (w as MainWindow)?.m_settings.ProtectFromCapture ??
+				(w.Owner as MainWindow)?.m_settings.ProtectFromCapture ?? g_bExcludeOthers;
+			WinWindow.ExcludeFromCapture(w, bExclude);
+		});
+		// Flyouts such as the password generator are windows of their own
+		Control.LoadedEvent.AddClassHandler<Avalonia.Controls.Primitives.PopupRoot>((p, _) =>
+		{
+			if(OperatingSystem.IsWindows()) WinWindow.ExcludeFromCapture(p, g_bExcludeOthers);
+		});
+	}
+
+	private static bool g_bExcludeOthers = true;
+
+	private async Task ShowSettingsAsync()
+	{
+		if(m_vm == null || m_nBusy > 0) return;
+		if(!await SettingsDialog.ShowAsync(this, m_settings)) return;
+		g_bExcludeOthers = m_settings.ProtectFromCapture;
+		if(OperatingSystem.IsWindows())
+		{
+			WinWindow.ExcludeFromCapture(this, m_settings.ProtectFromCapture);
+			foreach(Window w in OwnedWindows) WinWindow.ExcludeFromCapture(w, m_settings.ProtectFromCapture);
+		}
+		m_lLastInput = Environment.TickCount64;
+	}
+
 	private void OnAnyInput(object? sender, RoutedEventArgs e)
 	{
-		m_dtLastInput = DateTime.UtcNow;
+		m_lLastInput = Environment.TickCount64;
 		if(m_nBusy > 0) e.Handled = true;
 	}
 
@@ -115,15 +162,29 @@ public partial class MainWindow : Window
 			"import-kdbx" => ImportDatabaseAsync(),
 			"export-csv" => ExportCsvAsync(),
 			"browser" => ShowBrowserSettingsAsync(),
+			"settings" => ShowSettingsAsync(),
 			_ => Task.CompletedTask
 		};
 		Host.Content = m_view;
-		m_dtLastInput = DateTime.UtcNow;
+		m_lLastInput = Environment.TickCount64;
 		ReportHotkeyProblem(vm);
 		ContinuePendingAutoType();
 		UpdateBrowsers();
 
-		_ = CheckKeySettingsAsync(vm);
+		_ = AfterOpenAsync(vm);
+	}
+
+	private async Task AfterOpenAsync(DatabaseViewModel vm)
+	{
+		await CheckKeySettingsAsync(vm);
+		// A save that wrote in place and never finished leaves its copy of the
+		// version before; the user may need it, so it's never just deleted
+		if(m_vm != vm || m_cover != null || DatabaseFile.LeftoverCopy(vm.FilePath) is not string strCopy) return;
+		await Dialogs.AskAsync(this, "A save didn't finish",
+			$"Lockwren found {Path.GetFileName(strCopy)} next to this database: a copy of it kept while saving, left behind because " +
+			"that save didn't finish. If this database is missing something, the copy may have it: it opens like any database " +
+			"(rename it to end in .kdbx). Once you're sure nothing is missing, you can delete it.",
+			"OK");
 	}
 
 	/// <summary>Offers to raise key settings that make guessing the master
@@ -201,8 +262,11 @@ public partial class MainWindow : Window
 		CompositeKey keyOld = pd.MasterKey;
 		DateTime dtOld = pd.MasterKeyChanged;
 		SetBusy(true);
+		// No automatic save may write in between with a key about to be taken back
+		vm.PauseAutoSave(true);
 		try
 		{
+			await vm.WhenSavedAsync();
 			pd.MasterKey = key;
 			pd.MasterKeyChanged = DateTime.UtcNow;
 			vm.IsModified = true;
@@ -215,7 +279,7 @@ public partial class MainWindow : Window
 			pd.MasterKeyChanged = dtOld;
 			return ex is DatabaseChangedException ? "The file was changed somewhere else just now. Try again." : ex.Message;
 		}
-		finally { SetBusy(false); }
+		finally { vm.PauseAutoSave(false); SetBusy(false); }
 	}
 
 	// ---- Locking and closing -------------------------------------------
@@ -229,9 +293,10 @@ public partial class MainWindow : Window
 		try
 		{
 			if(!await ConfirmUnsavedAsync("lock")) return false;
-			await SecureClipboard.Instance.ClearNowAsync();
+			// The screen first: clearing the clipboard can take a moment of retries
 			CloseDatabase();
 			ShowUnlock();
+			await SecureClipboard.Instance.ClearNowAsync();
 			return true;
 		}
 		finally { SetBusy(false); }
@@ -239,6 +304,7 @@ public partial class MainWindow : Window
 
 	private void CloseDatabase()
 	{
+		if(OperatingSystem.IsWindows()) WinAutoType.Cancel();
 		DatabaseViewModel? vm = m_vm;
 		m_vm = null;
 		m_view = null;
@@ -261,6 +327,7 @@ public partial class MainWindow : Window
 	{
 		if(m_vm == null || m_cover != null) return;
 
+		if(OperatingSystem.IsWindows()) WinAutoType.Cancel(); // A sequence's delays mustn't outlast the lock
 		foreach(Window w in OwnedWindows.ToArray()) w.Close(null); // Same as Cancel
 		for(int i = 0; i < 100 && m_nBusy > 0; ++i) await Task.Delay(50);
 		DatabaseViewModel? vm = m_vm;
@@ -278,7 +345,7 @@ public partial class MainWindow : Window
 			m_cover = null;
 			Host.Content = view;
 			Title = vm.WindowTitle;
-			m_dtLastInput = DateTime.UtcNow;
+			m_lLastInput = Environment.TickCount64;
 			AskAboutConflict();
 			ContinuePendingAutoType();
 			UpdateBrowsers();
@@ -290,6 +357,45 @@ public partial class MainWindow : Window
 
 		await SecureClipboard.Instance.ClearNowAsync();
 		await FinishCoverAsync();
+		_ = RecoverWhenCoveredLongAsync(vm, cover);
+	}
+
+	private static readonly TimeSpan CoverLimit = TimeSpan.FromHours(1);
+
+	/// <summary>A database left open behind the lock screen keeps its key in
+	/// memory, and anyone at the computer can keep guessing the password. After
+	/// an hour, try saving once more; if that still can't be done, write the
+	/// changes to an encrypted copy beside the file (same master key) and
+	/// close the database. An entry still being edited can't be kept.</summary>
+	private async Task RecoverWhenCoveredLongAsync(DatabaseViewModel vm, UnlockView cover)
+	{
+		await Task.Delay(CoverLimit);
+		if(m_vm != vm || m_cover != cover) return;
+		await FinishCoverAsync();
+		if(m_vm != vm || m_cover != cover || m_nBusy > 0) return;
+
+		string strBase = vm.FilePath.EndsWith(".kdbx", StringComparison.OrdinalIgnoreCase) ? vm.FilePath[..^5] : vm.FilePath;
+		string strCopy = strBase + " (unsaved changes).kdbx";
+		for(int i = 2; File.Exists(strCopy); ++i) strCopy = $"{strBase} (unsaved changes {i}).kdbx";
+
+		SetBusy(true);
+		vm.PauseAutoSave(true);
+		try
+		{
+			await vm.WhenSavedAsync();
+			PwDatabase pd = vm.Database;
+			await Task.Run(() => pd.SaveAs(IOConnectionInfo.FromPath(strCopy), false, null));
+		}
+		catch(Exception) { return; } // Stays covered: closing now would lose the changes
+		finally { vm.PauseAutoSave(false); SetBusy(false); }
+		if(m_vm != vm || m_cover != cover) return;
+
+		bool bLostEdit = vm.IsEditing && m_view?.HasUnsavedEdit == true;
+		CloseDatabase();
+		cover.EndCover();
+		cover.ShowNotice($"Changes that couldn't be saved are in “{Path.GetFileName(strCopy)}” next to the database, " +
+			"locked with the same master password. Open it to bring them back." +
+			(bLostEdit ? " The entry that was being edited isn't in it." : string.Empty));
 	}
 
 	/// <summary>Closes the database behind the lock screen once everything is saved.</summary>
@@ -364,7 +470,33 @@ public partial class MainWindow : Window
 		base.OnClosing(e);
 		if(m_bCloseConfirmed) return;
 
-		if(m_nBusy > 0) { e.Cancel = true; return; }
+		if(m_vm is { IsSaving: true } vmSaving)
+		{
+			// Let the save finish first: the process ending mid-write would lose it
+			e.Cancel = true;
+			SetBusy(true);
+			try { await vmSaving.WhenSavedAsync(); }
+			finally { SetBusy(false); }
+			Close();
+			return;
+		}
+		if(m_nBusy > 0)
+		{
+			// Opening or merging a file can take very long (and can't be
+			// stopped); quitting mustn't have to wait for it
+			e.Cancel = true;
+			if(m_bAskingToQuit) return;
+			m_bAskingToQuit = true;
+			string? strQuit = await Dialogs.AskAsync(this, "Quit while Lockwren is busy?",
+				"Lockwren is still working, for example opening or merging a file. Quit anyway? Changes that aren't saved yet are lost.",
+				"Keep working", "Quit");
+			m_bAskingToQuit = false;
+			if(strQuit != "Quit" || m_vm?.IsSaving == true) return;
+			await SecureClipboard.Instance.ClearNowAsync();
+			m_bCloseConfirmed = true;
+			Close();
+			return;
+		}
 		if(m_vm == null || (!m_vm.IsModified && !m_vm.IsEditing))
 		{
 			Task<bool> t = SecureClipboard.Instance.ClearAsync();
@@ -412,7 +544,13 @@ public partial class MainWindow : Window
 					"Merge", "Overwrite", "Not now");
 				try
 				{
-					if(strChoice == "Merge") await vm.MergeFromDiskAsync();
+					if(strChoice == "Merge")
+					{
+						// The other version's settings may have been changed to
+						// hold Lockwren for hours while it's opened
+						if(!await AcceptKdfCostAsync(vm.Database.IOConnectionInfo.Path, vm.Database) || m_vm != vm) return false;
+						await vm.MergeFromDiskAsync();
+					}
 					else if(strChoice == "Overwrite") await vm.IgnoreDiskChangesAsync();
 					else return false;
 

@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -46,12 +47,15 @@ internal sealed record Passkey(PwEntry Entry, string RelyingParty, string UserNa
 	public bool BackedUp => Flag(FlagBackedUp);
 
 	/// <summary>Writes a new passkey into the entry, replacing any there.</summary>
-	public static void Store(PwEntry pe, string strRp, string strUser, string strCredentialId, string strUserHandle, string strPrivatePem)
+	public static void Store(PwEntry pe, string strRp, string strUser, string strCredentialId, string strUserHandle, ReadOnlySpan<char> privatePem)
 	{
 		foreach(string k in pe.Strings.GetKeys().Where(IsPasskeyField).ToList()) pe.Strings.Remove(k);
 		pe.Strings.Set(UserNameField, new ProtectedString(false, strUser));
 		pe.Strings.Set(CredentialIdField, new ProtectedString(true, strCredentialId));
-		pe.Strings.Set(PrivateKeyField, Secrets.Protect(true, strPrivatePem));
+		byte[] pbPem = new byte[Encoding.UTF8.GetByteCount(privatePem)];
+		Encoding.UTF8.GetBytes(privatePem, pbPem);
+		try { pe.Strings.Set(PrivateKeyField, new ProtectedString(true, pbPem)); }
+		finally { CryptographicOperations.ZeroMemory(pbPem); }
 		pe.Strings.Set(RelyingPartyField, new ProtectedString(false, strRp));
 		pe.Strings.Set(UserHandleField, new ProtectedString(true, strUserHandle));
 		pe.Strings.Set(FlagBackupEligible, new ProtectedString(false, "1"));
@@ -86,17 +90,34 @@ internal static class WebAuthn
 		catch(FormatException) { return null; }
 	}
 
-	/// <summary>The site's host if the page may act for rpId: an https page
-	/// on that host or below it. Null if not. A relying party has to have a
-	/// dot (no "com"), and an empty rpId means the page's own host.</summary>
-	public static string? CheckOrigin(string strOrigin, string? strRpId, out int nError)
+	/// <summary>The relying party if the page may act for rpId: an https page
+	/// on that host or below it. Null if not. The relying party can't be a
+	/// public suffix ("com", "co.uk", "github.io": everyone's), and an empty
+	/// rpId means the page's own host. strCanonical is the origin as a
+	/// browser writes it (https://host[:port]), which is what goes into the
+	/// signed client data; an origin with anything more is refused.</summary>
+	public static string? CheckOrigin(string strOrigin, string? strRpId, out int nError, out string strCanonical)
 	{
 		nError = 0;
-		if(!Uri.TryCreate(strOrigin, UriKind.Absolute, out Uri? u) || u.Scheme != Uri.UriSchemeHttps) { nError = ErrOrigin; return null; }
-		string strHost = u.IdnHost.ToLowerInvariant().TrimEnd('.');
-		if(strHost.Length == 0 || u.HostNameType != UriHostNameType.Dns || !strHost.Contains('.')) { nError = ErrDomain; return null; }
-		string strRp = string.IsNullOrEmpty(strRpId) ? strHost : strRpId.ToLowerInvariant().TrimEnd('.');
-		if(!strRp.Contains('.') || (strRp != strHost && !strHost.EndsWith("." + strRp, StringComparison.Ordinal)))
+		strCanonical = string.Empty;
+		if(!Uri.TryCreate(strOrigin, UriKind.Absolute, out Uri? u) || u.Scheme != Uri.UriSchemeHttps || u.UserInfo.Length > 0
+			|| u.Query.Length > 0 || u.Fragment.Length > 0 || u.AbsolutePath != "/") { nError = ErrOrigin; return null; }
+		string strHost = u.IdnHost.ToLowerInvariant();
+		if(strHost.Length == 0 || strHost.EndsWith('.') || u.HostNameType != UriHostNameType.Dns || PublicSuffix.IsPublicSuffix(strHost))
+		{
+			nError = ErrDomain;
+			return null;
+		}
+		strCanonical = "https://" + strHost + (u.IsDefaultPort ? string.Empty : ":" + u.Port.ToString(CultureInfo.InvariantCulture));
+		if(!string.Equals(strOrigin.TrimEnd('/'), strCanonical, StringComparison.OrdinalIgnoreCase)) { nError = ErrOrigin; return null; }
+
+		string strRp = strHost;
+		if(!string.IsNullOrEmpty(strRpId))
+		{
+			try { strRp = new IdnMapping().GetAscii(strRpId).ToLowerInvariant(); }
+			catch(ArgumentException) { nError = ErrDomain; return null; }
+		}
+		if(PublicSuffix.IsPublicSuffix(strRp) || (strRp != strHost && !strHost.EndsWith("." + strRp, StringComparison.Ordinal)))
 		{
 			nError = ErrRpIdMismatch;
 			return null;
@@ -107,29 +128,50 @@ internal static class WebAuthn
 	public static string ClientDataJson(string strType, string strChallenge, string strOrigin) =>
 		new JsonObject { ["type"] = strType, ["challenge"] = strChallenge, ["origin"] = strOrigin, ["crossOrigin"] = false }.ToJsonString();
 
-	/// <summary>A new key pair for the first algorithm the site lists that's
-	/// supported (ES256 when it lists none). Returns the PKCS#8 PEM, the COSE
-	/// public key and the SubjectPublicKeyInfo.</summary>
-	public static (int Alg, string Pem, byte[] Cose, byte[] Spki)? NewKey(JsonArray? aParams)
+	/// <summary>The first algorithm the site lists that's supported (ES256
+	/// when it lists none); 0 if none is.</summary>
+	public static int ChooseAlgorithm(JsonArray? aParams)
 	{
-		var lAlgs = aParams?.OfType<JsonObject>()
-			.Where(p => p["type"]?.GetValue<string>() == "public-key" && p["alg"] is JsonValue)
-			.Select(p => (int)p["alg"]!.GetValue<double>()).ToList();
-		int nAlg = lAlgs == null || lAlgs.Count == 0 ? AlgEs256 : lAlgs.FirstOrDefault(a => a is AlgEs256 or AlgRs256);
-		if(nAlg == 0) return null;
+		if(aParams == null || aParams.Count == 0) return AlgEs256;
+		foreach(JsonObject p in aParams.OfType<JsonObject>())
+		{
+			if(p["type"] is not JsonValue t || !t.TryGetValue(out string? strType) || strType != "public-key") continue;
+			if(p["alg"] is not JsonValue a) continue;
+			int nAlg = a.TryGetValue(out int n) ? n : a.TryGetValue(out double d) && d == Math.Floor(d) && Math.Abs(d) < 100000 ? (int)d : 0;
+			if(nAlg is AlgEs256 or AlgRs256) return nAlg;
+		}
+		return 0;
+	}
 
+	/// <summary>A new key pair: the PKCS#8 PEM (as characters, for the caller
+	/// to store and wipe), the COSE public key and the SubjectPublicKeyInfo.</summary>
+	public static (char[] Pem, byte[] Cose, byte[] Spki) NewKey(int nAlg)
+	{
 		if(nAlg == AlgEs256)
 		{
 			using ECDsa ec = ECDsa.Create(ECCurve.NamedCurves.nistP256);
 			ECParameters p = ec.ExportParameters(false);
 			var cose = new Cbor().Map(5).Int(1).Int(2).Int(3).Int(AlgEs256).Int(-1).Int(1)
 				.Int(-2).Bytes(Pad32(p.Q.X!)).Int(-3).Bytes(Pad32(p.Q.Y!)).ToArray();
-			return (nAlg, ec.ExportPkcs8PrivateKeyPem(), cose, ec.ExportSubjectPublicKeyInfo());
+			return (ExportPem(ec), cose, ec.ExportSubjectPublicKeyInfo());
 		}
+		if(nAlg != AlgRs256) throw new ArgumentOutOfRangeException(nameof(nAlg));
 		using RSA rsa = RSA.Create(2048);
 		RSAParameters r = rsa.ExportParameters(false);
 		var coseR = new Cbor().Map(4).Int(1).Int(3).Int(3).Int(AlgRs256).Int(-1).Bytes(r.Modulus!).Int(-2).Bytes(r.Exponent!).ToArray();
-		return (nAlg, rsa.ExportPkcs8PrivateKeyPem(), coseR, rsa.ExportSubjectPublicKeyInfo());
+		return (ExportPem(rsa), coseR, rsa.ExportSubjectPublicKeyInfo());
+	}
+
+	/// <summary>The private key as PEM characters, never as a string.</summary>
+	private static char[] ExportPem(AsymmetricAlgorithm key)
+	{
+		var buf = new char[8192];
+		try
+		{
+			if(!key.TryExportPkcs8PrivateKeyPem(buf, out int n)) throw new CryptographicException("Key too large.");
+			return buf.AsSpan(0, n).ToArray();
+		}
+		finally { Array.Clear(buf); }
 	}
 
 	private static byte[] Pad32(byte[] pb) => pb.Length >= 32 ? pb : new byte[32 - pb.Length].Concat(pb).ToArray();
@@ -161,21 +203,45 @@ internal static class WebAuthn
 
 	/// <summary>Signs authenticatorData || SHA-256(clientDataJSON) with the
 	/// stored key: ECDSA as DER, RSA as PKCS#1 v1.5.</summary>
-	public static byte[] Sign(string strPem, byte[] pbAuthData, byte[] pbClientData)
+	public static byte[] Sign(ReadOnlySpan<char> pem, byte[] pbAuthData, byte[] pbClientData)
 	{
 		byte[] pbSigned = pbAuthData.Concat(SHA256.HashData(pbClientData)).ToArray();
+		if(IsEcPem(pem))
+		{
+			using ECDsa ec = ECDsa.Create();
+			ec.ImportFromPem(pem);
+			return ec.SignData(pbSigned, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence);
+		}
+		using RSA rsa = RSA.Create();
+		rsa.ImportFromPem(pem);
+		return rsa.SignData(pbSigned, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+	}
+
+	private static bool IsEcPem(ReadOnlySpan<char> pem)
+	{
 		try
 		{
 			using ECDsa ec = ECDsa.Create();
-			ec.ImportFromPem(strPem);
-			return ec.SignData(pbSigned, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence);
+			ec.ImportFromPem(pem);
+			return true;
 		}
-		catch(Exception ex) when(ex is CryptographicException or ArgumentException)
+		catch(Exception ex) when(ex is CryptographicException or ArgumentException) { return false; }
+	}
+
+	/// <summary>Whether Lockwren can sign with the passkey's key: ECDSA and
+	/// RSA, not Ed25519 (which KeePassXC can make, and .NET can't use).</summary>
+	public static bool CanSign(PwEntry pe)
+	{
+		char[] pem = pe.Strings.GetSafe(Passkey.PrivateKeyField).ReadChars();
+		try
 		{
+			if(IsEcPem(pem)) return true;
 			using RSA rsa = RSA.Create();
-			rsa.ImportFromPem(strPem);
-			return rsa.SignData(pbSigned, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+			rsa.ImportFromPem(pem);
+			return true;
 		}
+		catch(Exception ex) when(ex is CryptographicException or ArgumentException) { return false; }
+		finally { Array.Clear(pem); }
 	}
 }
 

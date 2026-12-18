@@ -27,7 +27,7 @@ public static class KeyPromptDialog
 			WindowStartupLocation = WindowStartupLocation.CenterOwner
 		};
 
-		var pw = new TextBox { PasswordChar = '•', IsUndoEnabled = false };
+		var pw = new TextBox { PasswordChar = '•', IsUndoEnabled = false, Classes = { "secret" } };
 		Avalonia.Automation.AutomationProperties.SetName(pw, "Password");
 		string? strKeyFile = null;
 		var keyFileText = new TextBlock { Text = "No key file", VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
@@ -40,7 +40,7 @@ public static class KeyPromptDialog
 				AllowMultiple = false
 			});
 			string? strPath = l.Count > 0 ? l[0].TryGetLocalPath() : null;
-			if(strPath == null) return;
+			if(strPath == null || !w.IsVisible) return; // Closed meanwhile (locked)
 			strKeyFile = strPath;
 			keyFileText.Text = Path.GetFileName(strPath);
 			ToolTip.SetTip(keyFileText, strPath);

@@ -30,22 +30,33 @@ on macOS and Linux. If that file doesn't exist yet, the settings from builds
 made before the rename (`%APPDATA%\KeePassAvalonia\settings.json`) are read
 once, and the next save writes the new file.
 
-Settings you can only change in the file:
+Most can be changed in Database > Settings:
 
-- `AutoLockMinutes`: lock after this many minutes without input (default 5).
-- `LockWithSystem`: on Windows, also lock when Windows locks or the computer
-  sleeps.
-- `WarnWeakKeySettings`: offer stronger key settings when a database has weak
-  ones.
-- `Theme`: `System`, `Light` or `Dark`.
+- `AutoLockMinutes`: lock after this many minutes without input (default 5;
+  0 never locks).
+- `LockWithSystem`: on Windows, also lock when Windows locks, the computer
+  sleeps or the screen turns off.
+- `ProtectFromCapture`: on Windows, leave Lockwren's windows out of
+  screenshots, screen recordings and screen sharing (default on).
 - `AutoTypeHotkey`: on Windows, the shortcut that types the entry matching
   the window in front, from any program (default `Ctrl+Alt+A`, as in classic
   KeePass, so only one of the two can have it). It needs Ctrl or Alt plus a
-  letter, digit or F-key. Leave it empty to switch it off.
+  letter, digit or F-key. Leave it empty to switch it off. A new shortcut
+  works from the next start.
+- `WarnWeakKeySettings`: offer stronger key settings when a database has weak
+  ones.
+
+Set elsewhere, or only in the file:
+
+- `Theme`: `System`, `Light` or `Dark` (only in the file; `--theme=` on the
+  command line overrides it for that run).
 - `BrowserIntegration`: answer the KeePassXC-Browser extension (default off;
   switched in Database > Browser integration). `BrowserReplaced` remembers
   what was registered for each browser before (KeePassXC), to put back when
   it is switched off.
+
+If the file can't be read, Lockwren starts with the defaults and keeps the
+damaged file as `settings.json.bad`.
 
 ## Browser integration
 
@@ -70,8 +81,12 @@ Keys are ES256 or RS256, attestation is "none", the signature counter stays
 0, and the user's yes in Lockwren counts as user presence and verification.
 A passkey lives in an entry's `KPEX_PASSKEY_*` fields, as KeePassXC keeps it
 (the private key as protected PKCS#8 PEM), so passkeys made in either app
-work in the other. A page may use a passkey only over https and only for its
-own host or a parent domain of it.
+work in the other, except KeePassXC's Ed25519 ones: .NET can't sign with
+Ed25519, so Lockwren leaves those out when a site asks. A page may use a
+passkey only over https and only for its own host or a parent domain of it,
+never for a domain anyone can have a site under (`com`, `co.uk`,
+`github.io`), as the Public Suffix List says (`Data/public_suffix_list.dat`,
+from publicsuffix.org, under the Mozilla Public License 2.0).
 
 ## Version
 

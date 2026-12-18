@@ -72,13 +72,15 @@ building it. I hope someone else finds it useful too.
 Lockwren 26.1.0 is built on **KeePass 2.62** by Dominik Reichl.
 
 - `KeePassLib/` is the KeePass 2.62 source, imported unmodified in the first
-  commit (`a113786`). Since then it has changed in 14 files, about 590 lines,
+  commit (`a113786`). Since then it has changed in 17 files, about 650 lines,
   almost all of them additions. The changes:
   - Replace .NET Framework and Windows Forms pieces that don't exist on .NET 11.
   - Let a slow key derivation be cancelled, in place of `Thread.Abort`.
-  - Make saving safer: write a new file, then swap it in.
-  - Fix one finding from a security review: a damaged or crafted file could
-    make the reader set aside far more memory than the file holds.
+  - Make saving safer: write a new file, then swap it in. A save works on its
+    own copy of the data, checks once more just before the swap that nobody
+    else saved meanwhile, and on Linux and macOS keeps the file's permissions.
+  - Fix findings from security reviews: a damaged or crafted file could make
+    the reader set aside far more memory than the file holds.
 
   The encryption ciphers, key derivation and file format code are KeePass's.
   To see every line that changed, run `git diff a113786 -- "KeePassLib/*.cs"`.
@@ -122,7 +124,9 @@ Lockwren is new, so set your expectations accordingly:
 - **Only Windows has been run so far.** macOS and Linux builds compile but
   haven't been tested.
 - **It hasn't had an independent security audit.** The database engine is
-  KeePass's, but the app around it is new code.
+  KeePass's, but the app around it is new code. An in-house review in
+  December 2026 found 52 problems, now fixed or explained:
+  [docs/security-review-2026-12.md](docs/security-review-2026-12.md).
 - **Not there yet:** auto-type outside Windows, plugins, translations, and
   installers.
 

@@ -46,6 +46,21 @@ public static class AutoTypeSequence
 		["URL"] = PwDefs.UrlField, ["NOTES"] = PwDefs.NotesField
 	};
 
+	/// <summary>Longest a sequence may make Lockwren wait in all, and longest
+	/// pause between keys: enough for slow pages, not a password typed
+	/// minutes later into whatever is showing then.</summary>
+	public const int MaxTotalDelayMs = 15000, MaxKeyDelayMs = 1000, MaxSteps = 2000;
+
+	/// <summary>True for the standard username, Tab, password, Enter.</summary>
+	public static bool IsDefault(string strSeq) =>
+		string.Equals(strSeq.Trim(), Default, StringComparison.OrdinalIgnoreCase);
+
+	/// <summary>Fields a sequence types that mustn't hold line breaks or other
+	/// control characters: typed, those would press Enter or Tab, so a
+	/// planted "password" could run a command.</summary>
+	public static bool IsSingleLineField(string strField) =>
+		strField is PwDefs.TitleField or PwDefs.UserNameField or PwDefs.PasswordField or PwDefs.UrlField;
+
 	/// <summary>The sequence to use: the entry's, else its group's, else the default.</summary>
 	public static string For(PwEntry pe)
 	{
@@ -65,6 +80,7 @@ public static class AutoTypeSequence
 		var l = new List<AtAction>();
 		var sbText = new StringBuilder();
 		AtMods mods = AtMods.None;
+		int nTotalDelay = 0;
 
 		void FlushText()
 		{
@@ -104,6 +120,8 @@ public static class AutoTypeSequence
 			if(strInner.StartsWith("S:", StringComparison.OrdinalIgnoreCase))
 			{
 				if(mods != AtMods.None) { strError = "Modifiers can't be used with a field."; return null; }
+				// A passkey's private key and ids are never typed anywhere
+				if(Passkey.IsPasskeyField(strInner[2..].Trim())) { strError = "A passkey can't be typed."; return null; }
 				l.Add(new AtAction(AtKind.Field, strInner[2..]));
 				continue;
 			}
@@ -130,7 +148,18 @@ public static class AutoTypeSequence
 					strError = $"“{{{strInner}}}” needs a delay in milliseconds, up to 60000.";
 					return null;
 				}
-				l.Add(new AtAction(strInner.Contains('=') ? AtKind.SetDelay : AtKind.Delay, Value: ms));
+				bool bSet = strInner.Contains('=');
+				if(bSet && ms > MaxKeyDelayMs)
+				{
+					strError = $"“{{{strInner}}}” sets a pause between keys longer than {MaxKeyDelayMs} milliseconds.";
+					return null;
+				}
+				if(!bSet && (nTotalDelay += ms) > MaxTotalDelayMs)
+				{
+					strError = $"The sequence's delays add up to more than {MaxTotalDelayMs / 1000} seconds.";
+					return null;
+				}
+				l.Add(new AtAction(bSet ? AtKind.SetDelay : AtKind.Delay, Value: ms));
 				continue;
 			}
 
@@ -156,6 +185,7 @@ public static class AutoTypeSequence
 		}
 		FlushText();
 		if(mods != AtMods.None) { strError = "The sequence ends with a modifier (+, ^ or %) that has nothing to apply to."; return null; }
+		if(l.Count > MaxSteps) { strError = "The sequence is too long."; return null; }
 		return l;
 	}
 

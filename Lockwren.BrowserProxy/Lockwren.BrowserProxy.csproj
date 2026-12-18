@@ -5,6 +5,10 @@
        it starts quickly. Built next to Lockwren.exe. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+    <!-- No code injected through DOTNET_STARTUP_HOOKS, and the runtime comes
+         from where it was installed, not from DOTNET_ROOT -->
+    <StartupHookSupport>false</StartupHookSupport>
+    <AppHostDotNetSearch>AppLocal;Global</AppHostDotNetSearch>
     <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

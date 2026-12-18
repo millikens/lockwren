@@ -9,14 +9,21 @@ internal static class Program
 	public static void Main(string[] args)
 	{
 		if(OperatingSystem.IsWindows()) SystemLibraries.Protect();
+		// Temporary files that saves cut short by a crash left behind
+		Task.Run(KeePassLib.Serialization.FileTransactionEx.ClearOld);
 		BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
 	}
 
 	// Also used by the visual designer and the headless UI tests
-	public static AppBuilder BuildAvaloniaApp() =>
-		AppBuilder.Configure<App>()
+	public static AppBuilder BuildAvaloniaApp()
+	{
+		AppBuilder b = AppBuilder.Configure<App>()
 			.UsePlatformDetect()
 			// The session manager's address can name another computer
-			.With(new X11PlatformOptions { EnableSessionManagement = false })
-			.LogToTrace();
+			.With(new X11PlatformOptions { EnableSessionManagement = false });
+#if DEBUG
+		b = b.LogToTrace(); // Binding errors can quote what's on screen: not in releases
+#endif
+		return b;
+	}
 }

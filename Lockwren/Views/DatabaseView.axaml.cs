@@ -77,7 +77,7 @@ public partial class DatabaseView : UserControl
 		{
 			SecureClipboard.Instance.StatusChanged += OnClipboardStatus;
 			if(OperatingSystem.IsWindows()) WinAutoType.TargetChanged += UpdateAutoTypeTarget;
-			if(TopLevel.GetTopLevel(this) is Window w) w.Activated += OnWindowActivated;
+			if(TopLevel.GetTopLevel(this) is Window w) { m_wActivated = w; w.Activated += OnWindowActivated; }
 			UpdateAutoTypeTarget();
 			EntryList.Focus();
 		};
@@ -85,7 +85,10 @@ public partial class DatabaseView : UserControl
 		{
 			SecureClipboard.Instance.StatusChanged -= OnClipboardStatus;
 			if(OperatingSystem.IsWindows()) WinAutoType.TargetChanged -= UpdateAutoTypeTarget;
-			if(TopLevel.GetTopLevel(this) is Window w) w.Activated -= OnWindowActivated;
+			// Already detached here, so the window can't be looked up again: without
+			// the one remembered, the handler would keep this view (and its
+			// database) alive after closing
+			if(m_wActivated != null) { m_wActivated.Activated -= OnWindowActivated; m_wActivated = null; }
 		};
 	}
 
@@ -466,6 +469,8 @@ public partial class DatabaseView : UserControl
 
 	private void OnAutoType(object? sender, RoutedEventArgs e) => _ = AutoTypeAsync();
 
+	private Window? m_wActivated;
+
 	private void OnWindowActivated(object? sender, EventArgs e) => UpdateAutoTypeTarget(); // Its title may have changed meanwhile
 
 	/// <summary>Names the window auto-type will type into on its button, so
@@ -508,7 +513,17 @@ public partial class DatabaseView : UserControl
 			ShowStatus("Click in the window to type into first, then come back and auto-type.");
 			return;
 		}
-		await TypeIntoAsync(hTarget, pe, AutoTypeSequence.For(pe));
+		string strSeq = AutoTypeSequence.For(pe);
+		if(!AutoTypeSequence.IsDefault(strSeq))
+		{
+			// Something other than the usual login: show it first (it may have
+			// come with a database someone else made)
+			if(TopLevel.GetTopLevel(this) is not Window w) return;
+			string strTitle = WinAutoType.GetWindowTitle(hTarget);
+			if(await AutoTypePickDialog.ShowAsync(w, strTitle, WinAutoType.ProgramName(hTarget), new[] { new AutoTypeCandidate(pe, strSeq) }) == null) return;
+			if(Selected?.Entry != pe || WinAutoType.GetWindowTitle(hTarget) != strTitle) return;
+		}
+		await TypeIntoAsync(hTarget, pe, strSeq);
 	}
 
 	/// <summary>Types the entry into the window with the sequence, and says

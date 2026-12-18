@@ -72,10 +72,19 @@ internal static class WinAutoType
 
 	/// <summary>Brings the target to the front and types the steps into it
 	/// on a worker thread. Returns null when done, or what went wrong.</summary>
+	/// <summary>Stops typing now (Lockwren is locking). Safe from any thread.</summary>
+	public static void Cancel() => g_bCancel = true;
+
+	private static volatile bool g_bCancel;
+	private const string Stopped = "Stopped: another window came to the front.";
+	private const string Cancelled = "Stopped: Lockwren locked.";
+	private const string Blocked = "Windows didn't let Lockwren type there. Programs running as administrator can't be typed into from Lockwren.";
+
 	public static async Task<string?> TypeAsync(IntPtr hTarget, PwEntry pe, List<AtAction> l)
 	{
 		if(IsTyping) return "Lockwren is already typing.";
 		IsTyping = true;
+		g_bCancel = false;
 		try { return await TypeCoreAsync(hTarget, pe, l); }
 		finally { IsTyping = false; }
 	}
@@ -121,6 +130,29 @@ internal static class WinAutoType
 		}
 	}
 
+	/// <summary>The file name of the program the window belongs to
+	/// ("msedge.exe"), or empty if it can't be found.</summary>
+	public static string ProgramName(IntPtr hWnd)
+	{
+		if(hWnd == IntPtr.Zero) return string.Empty;
+		GetWindowThreadProcessId(hWnd, out uint uPid);
+		try
+		{
+			using Process p = Process.GetProcessById((int)uPid);
+			return p.ProcessName + ".exe";
+		}
+		catch(Exception ex) when(ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { return string.Empty; }
+	}
+
+	private static readonly HashSet<string> g_setBrowsers = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+	{
+		"chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "vivaldi.exe", "opera.exe", "chromium.exe", "librewolf.exe",
+		"waterfox.exe", "floorp.exe", "zen.exe", "arc.exe", "thorium.exe"
+	};
+
+	/// <summary>True if the window is a web browser's.</summary>
+	public static bool IsBrowser(IntPtr hWnd) => g_setBrowsers.Contains(ProgramName(hWnd));
+
 	/// <summary>True if the window belongs to Lockwren itself.</summary>
 	public static bool IsLockwren(IntPtr hWnd) => hWnd != IntPtr.Zero && IsOwn(hWnd);
 
@@ -153,20 +185,32 @@ internal static class WinAutoType
 			int nDelay = DefaultKeyDelayMs;
 			foreach(AtAction a in l)
 			{
-				if(GetForegroundWindow() != hTarget) return "Stopped: another window came to the front.";
+				if(g_bCancel) return Cancelled;
+				if(GetForegroundWindow() != hTarget) return Stopped;
 				switch(a.Kind)
 				{
 					case AtKind.Text:
-						if(!TypeChars(a.Text.AsSpan(), hTarget, nDelay)) return "Stopped: another window came to the front.";
+						if(TypeChars(a.Text.AsSpan(), hTarget, nDelay) is string s1) return s1;
 						break;
 					case AtKind.Field:
 						char[] v = AutoTypeSequence.ReadField(pe, a.Text);
-						try { if(!TypeChars(v, hTarget, nDelay)) return "Stopped: another window came to the front."; }
+						try
+						{
+							if(AutoTypeSequence.IsSingleLineField(a.Text) && v.Any(char.IsControl))
+								return $"Stopped: the {FieldName(a.Text)} has a line break or tab in it, which would be typed as Enter or Tab.";
+							if(TypeChars(v, hTarget, nDelay) is string s2) return s2;
+						}
 						finally { Array.Clear(v); }
 						break;
-					case AtKind.Key: SendKey(VkFor(a.Key), a.Mods, IsExtended(a.Key)); Thread.Sleep(nDelay); break;
-					case AtKind.Char: SendChar(a.Text[0], a.Mods); Thread.Sleep(nDelay); break;
-					case AtKind.Delay: Thread.Sleep(a.Value); break;
+					case AtKind.Key: if(!SendKey(VkFor(a.Key), a.Mods, IsExtended(a.Key))) return Blocked; Thread.Sleep(nDelay); break;
+					case AtKind.Char: if(!SendChar(a.Text[0], a.Mods)) return Blocked; Thread.Sleep(nDelay); break;
+					case AtKind.Delay:
+						for(int t = 0; t < a.Value; t += 50)
+						{
+							if(g_bCancel) return Cancelled;
+							Thread.Sleep(Math.Min(50, a.Value - t));
+						}
+						break;
 					case AtKind.SetDelay: nDelay = a.Value; break;
 				}
 			}
@@ -174,43 +218,52 @@ internal static class WinAutoType
 		});
 	}
 
-	private static bool TypeChars(ReadOnlySpan<char> s, IntPtr hTarget, int nDelay)
+	private static string FieldName(string strField) => strField switch
+	{
+		PwDefs.UserNameField => "username", PwDefs.PasswordField => "password", PwDefs.UrlField => "website", _ => "title"
+	};
+
+	/// <summary>Null when typed, else why it stopped.</summary>
+	private static string? TypeChars(ReadOnlySpan<char> s, IntPtr hTarget, int nDelay)
 	{
 		for(int i = 0; i < s.Length; ++i)
 		{
-			if(GetForegroundWindow() != hTarget) return false;
+			if(g_bCancel) return Cancelled;
+			if(GetForegroundWindow() != hTarget) return Stopped;
 			char c = s[i];
-			if(c == '\n') SendKey(VK_RETURN, AtMods.None, false);
-			else if(c == '\r') { if(i + 1 >= s.Length || s[i + 1] != '\n') SendKey(VK_RETURN, AtMods.None, false); }
-			else if(c == '\t') SendKey(VK_TAB, AtMods.None, false);
+			bool bSent;
+			if(c == '\n') bSent = SendKey(VK_RETURN, AtMods.None, false);
+			else if(c == '\r') bSent = (i + 1 < s.Length && s[i + 1] == '\n') || SendKey(VK_RETURN, AtMods.None, false);
+			else if(c == '\t') bSent = SendKey(VK_TAB, AtMods.None, false);
 			else
 			{
 				INPUT[] v =
 				{
 					Unicode(c, false), Unicode(c, true)
 				};
-				SendInput((uint)v.Length, v, Marshal.SizeOf<INPUT>());
+				bSent = SendInput((uint)v.Length, v, Marshal.SizeOf<INPUT>()) == v.Length;
 				Array.Clear(v);
 			}
+			if(!bSent) return Blocked;
 			if(nDelay > 0) Thread.Sleep(nDelay);
 		}
-		return true;
+		return null;
 	}
 
 	/// <summary>A character with modifiers, such as ^a: sent as the key that
 	/// makes it on the current layout.</summary>
-	private static void SendChar(char c, AtMods mods)
+	private static bool SendChar(char c, AtMods mods)
 	{
 		short s = VkKeyScanW(c);
-		if(s == -1) { TypeChars(c.ToString().AsSpan(), GetForegroundWindow(), 0); return; }
+		if(s == -1) return TypeChars(c.ToString().AsSpan(), GetForegroundWindow(), 0) == null;
 		AtMods m = mods;
 		if((s & 0x100) != 0) m |= AtMods.Shift;
 		if((s & 0x200) != 0) m |= AtMods.Ctrl;
 		if((s & 0x400) != 0) m |= AtMods.Alt;
-		SendKey((ushort)(s & 0xFF), m, false);
+		return SendKey((ushort)(s & 0xFF), m, false);
 	}
 
-	private static void SendKey(ushort vk, AtMods mods, bool bExtended)
+	private static bool SendKey(ushort vk, AtMods mods, bool bExtended)
 	{
 		var l = new List<INPUT>();
 		if(mods.HasFlag(AtMods.Ctrl)) l.Add(Key(VK_CONTROL, false, false));
@@ -222,7 +275,7 @@ internal static class WinAutoType
 		if(mods.HasFlag(AtMods.Alt)) l.Add(Key(VK_MENU, true, false));
 		if(mods.HasFlag(AtMods.Ctrl)) l.Add(Key(VK_CONTROL, true, false));
 		INPUT[] v = l.ToArray();
-		SendInput((uint)v.Length, v, Marshal.SizeOf<INPUT>());
+		return SendInput((uint)v.Length, v, Marshal.SizeOf<INPUT>()) == v.Length;
 	}
 
 	private static bool ModifiersDown() =>

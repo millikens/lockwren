@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 using Avalonia.Platform.Storage;
 using KeePassLib;
@@ -34,10 +35,11 @@ public partial class MainWindow
 			AllowMultiple = false,
 			FileTypeFilter = new[] { g_csv, FilePickerFileTypes.All }
 		});
-		if(l.Count == 0 || m_vm != vm) return;
+		if(l.Count == 0 || m_vm != vm || m_cover != null) return; // Locked meanwhile
 		IStorageFile f = l[0];
 
 		List<string[]> lRows;
+		bool bNotUtf8 = false;
 		try
 		{
 			if((await f.GetBasicPropertiesAsync()).Size > MaxCsvBytes)
@@ -45,9 +47,16 @@ public partial class MainWindow
 				await Dialogs.ShowErrorAsync(this, "Couldn't import", $"{f.Name} is too large to be a password export.");
 				return;
 			}
-			await using Stream s = await f.OpenReadAsync();
-			using var sr = new StreamReader(s, Encoding.UTF8, true);
-			lRows = CsvTransfer.Parse(await sr.ReadToEndAsync());
+			byte[] pb;
+			await using(Stream s = await f.OpenReadAsync())
+			using(var ms = new MemoryStream())
+			{
+				await s.CopyToAsync(ms);
+				pb = ms.ToArray();
+				CryptographicOperations.ZeroMemory(ms.GetBuffer());
+			}
+			try { lRows = CsvTransfer.Parse(CsvTransfer.Decode(pb, out bNotUtf8)); }
+			finally { CryptographicOperations.ZeroMemory(pb); }
 		}
 		catch(Exception ex) { await Dialogs.ShowErrorAsync(this, "Couldn't import", ex.Message); return; }
 
@@ -62,7 +71,8 @@ public partial class MainWindow
 		int n = lRows.Count - 1;
 		string? strChoice = await Dialogs.AskAsync(this, "Import passwords?",
 			$"{f.Name} looks like a {strFormat} export with {(n == 1 ? "1 entry" : $"{n} entries")}. " +
-			$"They'll go into a new group, “{strGroup}”, so you can check them before moving them where you want.",
+			$"They'll go into a new group, “{strGroup}”, so you can check them before moving them where you want." +
+			(bNotUtf8 ? "\n\nThe file isn't in UTF-8, so it was read as Western European text: check that accented and other special characters came through." : ""),
 			"Import", "Cancel");
 		if(strChoice != "Import" || m_vm != vm || vm.IsEditing) return;
 
@@ -93,12 +103,13 @@ public partial class MainWindow
 			FileTypeFilter = new[] { g_kdbxFile, FilePickerFileTypes.All }
 		});
 		string? strPath = l.Count > 0 ? l[0].TryGetLocalPath() : null;
-		if(strPath == null || m_vm != vm) return;
+		if(strPath == null || m_vm != vm || m_cover != null) return;
 		if(string.Equals(Path.GetFullPath(strPath), Path.GetFullPath(vm.FilePath), StringComparison.OrdinalIgnoreCase))
 		{
 			await Dialogs.ShowErrorAsync(this, "Couldn't import", "That's the database you have open.");
 			return;
 		}
+		if(!await AcceptKdfCostAsync(strPath, vm.Database) || m_vm != vm) return;
 
 		PwDatabase? pdOther = null;
 		KeyPromptResult? k = await KeyPromptDialog.ShowAsync(this, "Open " + Path.GetFileName(strPath),
@@ -136,12 +147,35 @@ public partial class MainWindow
 					$"Its entries ({n}, not counting its recycle bin) will be copied into a new group, “{strGroup}”. " +
 					$"{Path.GetFileName(strPath)} itself isn't changed.", "Import", "Cancel");
 				if(strChoice != "Import" || m_vm != vm || vm.IsEditing) return;
+				bool bKeepAutoType = false;
+				int nAt = DatabaseImport.CountAutoTypeSettings(pdOther);
+				if(nAt > 0)
+				{
+					string? strAt = await Dialogs.AskAsync(this, "Keep its auto-type rules?",
+						$"{Path.GetFileName(strPath)} has {(nAt == 1 ? "an auto-type rule or sequence" : $"{nAt} auto-type rules and sequences")}. " +
+						"They decide what auto-type types, and into which windows. Keep them only if you made this database yourself; " +
+						"left out, its entries type the usual username and password, and only when you choose.",
+						"Leave them out", "Keep them", "Cancel");
+					if(strAt is null or "Cancel" || m_vm != vm || vm.IsEditing || m_cover != null) return;
+					bKeepAutoType = strAt == "Keep them";
+				}
 				(PwGroup pg, int nAdded) = DatabaseImport.AddCopyOf(vm.Database, pdOther, strGroup);
+				if(!bKeepAutoType) DatabaseImport.RemoveAutoTypeSettings(pg);
 				AfterImport(vm, pg);
 				vm.StatusMessage = $"Imported {(nAdded == 1 ? "1 entry" : $"{nAdded} entries")}.";
 			}
 		}
 		finally { pdOther.Close(); }
+	}
+
+	/// <summary>Asks before opening a file whose key derivation would take very
+	/// long or use too much memory (see KdfCost); true to go ahead.</summary>
+	internal async Task<bool> AcceptKdfCostAsync(string strPath, PwDatabase? pdCompare)
+	{
+		string? strWarning = await Task.Run(() => KdfCost.Warning(strPath, pdCompare));
+		if(strWarning == null) return true;
+		return await Dialogs.AskCarefullyAsync(this, "This file could take very long to open", strWarning + "\n\nOpen it anyway?",
+			"Don't open", "Open anyway") == "Open anyway";
 	}
 
 	private static Task<PwDatabase> OpenOtherAsync(string strPath, KeyPromptResult r) => Task.Run(() =>
@@ -156,6 +190,8 @@ public partial class MainWindow
 		if(r.KeyFilePath != null) key.AddUserKey(new KcpKeyFile(r.KeyFilePath));
 		var pd = new PwDatabase();
 		pd.Open(IOConnectionInfo.FromPath(strPath), key, null);
+		try { DatabaseImport.CheckDepth(pd.RootGroup); }
+		catch(Exception) { pd.Close(); throw; }
 		return pd;
 	});
 
@@ -166,7 +202,10 @@ public partial class MainWindow
 		if(ReadyForTransfer() is not DatabaseViewModel vm) return;
 		string? strChoice = await Dialogs.AskAsync(this, "Export without encryption?",
 			"The CSV file will hold every password in this database as plain text. Anyone who gets the file, or a copy of it, " +
-			"can read them all. Attachments and history aren't included. Delete the file as soon as you've used it.",
+			"can read them all. Delete the file as soon as you've used it.\n\n" +
+			"Only the main fields and one-time codes go in: custom fields, attachments, passkeys and history are left out. " +
+			"To move everything, copy the database file itself.\n\n" +
+			"Don't open it in Excel or another spreadsheet: a password starting with = or + can run there as a formula.",
 			"Continue", "Cancel");
 		if(strChoice != "Continue" || m_vm != vm) return;
 
@@ -176,8 +215,16 @@ public partial class MainWindow
 		{
 			KeyPromptResult? r = await KeyPromptDialog.ShowAsync(this, "Confirm it's you",
 				"Enter the master password to export.", "Export", false,
-				x => Task.FromResult(MasterKeyChange.IsCurrentPassword(key, x.Password) ? null : "The master password is wrong."));
+				async x => await MasterKeyChange.CheckCurrentPasswordAsync(key, x.Password) ? null : "The master password is wrong.");
 			if(r == null || m_vm != vm) return;
+		}
+		else if(key.GetUserKey(typeof(KcpKeyFile)) != null)
+		{
+			// No password to ask for: the key file then
+			KeyPromptResult? r = await KeyPromptDialog.ShowAsync(this, "Confirm it's you",
+				"This database has no master password. Choose its key file to export.", "Export", true,
+				x => Task.FromResult(MasterKeyChange.IsCurrentKeyFile(key, x.KeyFilePath) ? null : "That isn't this database's key file."));
+			if(r == null || m_vm != vm || m_cover != null) return;
 		}
 
 		IStorageFile? f = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
@@ -188,7 +235,7 @@ public partial class MainWindow
 			FileTypeChoices = new[] { g_csv },
 			ShowOverwritePrompt = true
 		});
-		if(f == null || m_vm != vm) return;
+		if(f == null || m_vm != vm || m_cover != null) return; // Never export from behind the lock screen
 
 		try
 		{
@@ -198,6 +245,13 @@ public partial class MainWindow
 				n = CsvTransfer.Export(vm.Database, w);
 			vm.StatusMessage = $"Exported {(n == 1 ? "1 entry" : $"{n} entries")} to {f.Name}. Delete it when you're done.";
 		}
-		catch(Exception ex) { await Dialogs.ShowErrorAsync(this, "Couldn't export", ex.Message); }
+		catch(Exception ex)
+		{
+			// Don't leave part of the passwords lying around in plain text
+			bool bDeleted = false;
+			try { await f.DeleteAsync(); bDeleted = true; } catch(Exception) { }
+			await Dialogs.ShowErrorAsync(this, "Couldn't export", ex.Message +
+				(bDeleted ? " The unfinished file was deleted." : $" Part of the passwords may be in {f.Name}: delete it."));
+		}
 	}
 }

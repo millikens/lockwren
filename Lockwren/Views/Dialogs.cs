@@ -9,9 +9,24 @@ namespace Lockwren.Views;
 /// <summary>Small modal message and question dialogs.</summary>
 public static class Dialogs
 {
+	/// <summary>Keys and clicks this soon after a careful question opens are
+	/// ignored: a question that pops up by itself (a browser asking) mustn't
+	/// be answered by an Enter or a click meant for something else.</summary>
+	public static readonly TimeSpan InputGrace = TimeSpan.FromMilliseconds(600);
+
 	/// <summary>Returns the chosen button text, or null if dismissed.
 	/// The first button is the default.</summary>
-	public static Task<string?> AskAsync(Window owner, string strTitle, string strMessage, params string[] vButtons)
+	public static Task<string?> AskAsync(Window owner, string strTitle, string strMessage, params string[] vButtons) =>
+		AskAsync(owner, strTitle, strMessage, false, vButtons);
+
+	/// <summary>A question nobody started: no default button (Enter does
+	/// nothing), and nothing counts until it has been up a moment. The
+	/// message is shown as it is, so put anything a website chose on its own
+	/// line and keep it short.</summary>
+	public static Task<string?> AskCarefullyAsync(Window owner, string strTitle, string strMessage, params string[] vButtons) =>
+		AskAsync(owner, strTitle, strMessage, true, vButtons);
+
+	private static Task<string?> AskAsync(Window owner, string strTitle, string strMessage, bool bCareful, string[] vButtons)
 	{
 		var w = new Window
 		{
@@ -30,12 +45,14 @@ public static class Dialogs
 			HorizontalAlignment = HorizontalAlignment.Right,
 			Margin = new Thickness(0, 20, 0, 0)
 		};
+		DateTime dtOpened = DateTime.MaxValue;
+		w.Opened += (_, _) => dtOpened = DateTime.UtcNow;
 		for(int i = 0; i < vButtons.Length; ++i)
 		{
 			string strButton = vButtons[i];
 			var b = new Button { Content = strButton, MinWidth = 96, HorizontalContentAlignment = HorizontalAlignment.Center };
-			if(i == 0) { b.Classes.Add("accent"); b.IsDefault = true; }
-			b.Click += (s, e) => w.Close(strButton);
+			if(i == 0) { b.Classes.Add("accent"); b.IsDefault = !bCareful; }
+			b.Click += (s, e) => { if(!bCareful || DateTime.UtcNow - dtOpened >= InputGrace) w.Close(strButton); };
 			buttons.Children.Add(b);
 		}
 
@@ -59,6 +76,7 @@ public static class Dialogs
 	public static Task<string?> PromptAsync(Window owner, string strTitle, string strLabel,
 		string strInitial, string strOk)
 	{
+		DateTime dtOpened = DateTime.MaxValue;
 		var w = new Window
 		{
 			Title = strTitle,
@@ -77,7 +95,7 @@ public static class Dialogs
 		void UpdateOk() => ok.IsEnabled = !string.IsNullOrWhiteSpace(tb.Text);
 		tb.TextChanged += (_, _) => UpdateOk();
 		UpdateOk();
-		ok.Click += (_, _) => { if(ok.IsEnabled) w.Close(tb.Text!.Trim()); };
+		ok.Click += (_, _) => { if(ok.IsEnabled && DateTime.UtcNow - dtOpened >= InputGrace) w.Close(tb.Text!.Trim()); };
 		cancel.Click += (_, _) => w.Close(null);
 
 		w.Content = new StackPanel
@@ -98,7 +116,7 @@ public static class Dialogs
 			}
 		};
 		w.KeyDown += (s, e) => { if(e.Key == Key.Escape) w.Close(null); };
-		w.Opened += (_, _) => { tb.Focus(); tb.SelectAll(); };
+		w.Opened += (_, _) => { dtOpened = DateTime.UtcNow; tb.Focus(); tb.SelectAll(); };
 
 		return w.ShowDialog<string?>(owner);
 	}

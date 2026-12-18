@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.IO.Pipes;
+using System.Security.Principal;
 
 namespace Lockwren.BrowserProxy;
 
@@ -13,19 +14,44 @@ internal static class BrowserPipe
 {
 	public const int MaxMessage = 1024 * 1024; // As browsers allow towards the app
 
-	/// <summary>The tests set LOCKWREN_BROWSER_PIPE, to stay clear of a running Lockwren.</summary>
-	public static string Name => Environment.GetEnvironmentVariable("LOCKWREN_BROWSER_PIPE") is { Length: > 0 } s
-		? s : "lockwren-browser-" + Environment.UserName;
+	/// <summary>The tests set LOCKWREN_BROWSER_PIPE, to stay clear of a running
+	/// Lockwren; only a test name is taken from it. Otherwise the name holds
+	/// the user's SID, which unlike the user name can't be shared or reused.</summary>
+	public static string Name => Environment.GetEnvironmentVariable("LOCKWREN_BROWSER_PIPE") is { Length: > 0 and <= 64 } s
+		&& s.StartsWith("lockwren-test-", StringComparison.Ordinal) && s.All(c => char.IsAsciiLetterOrDigit(c) || c == '-')
+		? s : "lockwren-browser-" + UserId();
 
-	/// <summary>Null at the end of the stream.</summary>
-	public static async Task<byte[]?> ReadAsync(Stream s, CancellationToken ct = default)
+	private static string UserId()
+	{
+		if(OperatingSystem.IsWindows())
+		{
+			using WindowsIdentity id = WindowsIdentity.GetCurrent();
+			if(id.User != null) return id.User.Value;
+		}
+		return Environment.UserName;
+	}
+
+	/// <summary>Null at the end of the stream. Waits as long as it takes for
+	/// a message to start; once it has, the rest has to come within
+	/// tsBody, if given.</summary>
+	public static async Task<byte[]?> ReadAsync(Stream s, CancellationToken ct = default, TimeSpan? tsBody = null)
 	{
 		var pbLen = new byte[4];
-		if(!await ReadAllAsync(s, pbLen, ct)) return null;
-		int n = BinaryPrimitives.ReadInt32LittleEndian(pbLen);
-		if(n < 0 || n > MaxMessage) throw new InvalidDataException("Message too long.");
-		var pb = new byte[n];
-		return await ReadAllAsync(s, pb, ct) ? pb : null;
+		if(!await ReadAllAsync(s, pbLen, 0, 1, ct)) return null;
+		using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+		if(tsBody != null) cts.CancelAfter(tsBody.Value);
+		try
+		{
+			if(!await ReadAllAsync(s, pbLen, 1, 4, cts.Token)) return null;
+			int n = BinaryPrimitives.ReadInt32LittleEndian(pbLen);
+			if(n < 0 || n > MaxMessage) throw new InvalidDataException("Message too long.");
+			var pb = new byte[n];
+			return await ReadAllAsync(s, pb, 0, n, cts.Token) ? pb : null;
+		}
+		catch(OperationCanceledException) when(!ct.IsCancellationRequested)
+		{
+			throw new InvalidDataException("Message too slow.");
+		}
 	}
 
 	public static async Task WriteAsync(Stream s, byte[] pb, CancellationToken ct = default)
@@ -37,18 +63,20 @@ internal static class BrowserPipe
 		await s.FlushAsync(ct);
 	}
 
-	private static async Task<bool> ReadAllAsync(Stream s, byte[] pb, CancellationToken ct)
+	/// <summary>Fills pb from i up to nEnd; false if the stream ended first.</summary>
+	private static async Task<bool> ReadAllAsync(Stream s, byte[] pb, int i, int nEnd, CancellationToken ct)
 	{
-		int i = 0;
-		while(i < pb.Length)
+		while(i < nEnd)
 		{
-			int n = await s.ReadAsync(pb.AsMemory(i), ct);
+			int n = await s.ReadAsync(pb.AsMemory(i, nEnd - i), ct);
 			if(n == 0) return false;
 			i += n;
 		}
 		return true;
 	}
 
+	/// <summary>Identification only: Lockwren may see who connects, but can't
+	/// act as the proxy's user.</summary>
 	public static NamedPipeClientStream Client() =>
-		new(".", Name, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+		new(".", Name, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly, TokenImpersonationLevel.Identification);
 }

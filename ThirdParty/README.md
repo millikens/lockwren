@@ -131,7 +131,11 @@ Security changes (behaviour differs from upstream on purpose):
 
 * `TextBox.cs`, `TextBoxTextInputMethodClient.cs`: masked boxes are marked as
   passwords for input methods, which can't read their text; on Windows they get
-  no input method at all, like native password boxes.
+  no input method at all, like native password boxes. A box with the class
+  `secret` keeps all this while its password is shown.
+* `IBusX11TextInputMethod.cs`: IBus is told when a box holds a password
+  (purpose `PASSWORD`, hints `NO_SPELLCHECK` and `PRIVATE`); upstream told it
+  nothing.
 * `PrimarySelectionHelper.cs`: selecting text on Linux no longer puts it on the
   primary selection, where every program can read it.
 * `AtSpiEditableTextHandler.cs`: assistive tools can't insert into or delete from

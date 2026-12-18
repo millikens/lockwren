@@ -65,22 +65,59 @@ internal static class WinClipboard
 				"CanIncludeInClipboardHistory", "CanUploadToCloudClipboard", "Clipboard Viewer Ignore" })
 				if(!SetBytes(RegisterClipboardFormatW(strFormat), pbZero)) { EmptyClipboard(); return false; }
 			if(!SetBytes(CF_UNICODETEXT, pb)) { EmptyClipboard(); return false; }
+			// Read while it's still ours: once closed, another program may
+			// already have changed it, and that number would be taken for ours
+			uSequence = GetClipboardSequenceNumber();
 		}
 		finally
 		{
 			Array.Clear(pb);
 			CloseClipboard();
 		}
-
-		uSequence = GetClipboardSequenceNumber();
 		return true;
 	}
 
-	public static bool Clear(IntPtr hWnd)
+	[DllImport("user32.dll")]
+	private static extern IntPtr GetClipboardData(uint uFormat);
+	[DllImport("kernel32.dll")]
+	private static extern UIntPtr GlobalSize(IntPtr hMem);
+
+	/// <summary>Empties the clipboard if it still holds what was copied: its
+	/// sequence number is unchanged, or (a clipboard tool having put the same
+	/// text back) fIsOurs recognises its text, given as UTF-16 bytes without
+	/// a string being made of it. Checked and emptied in one go, so nothing
+	/// can change in between. False if the clipboard can't be opened.</summary>
+	public static bool ClearIfOurs(IntPtr hWnd, uint uSequence, Func<byte[], bool> fIsOurs)
 	{
 		if(!Open(hWnd)) return false;
-		try { return EmptyClipboard(); }
-		finally { CloseClipboard(); }
+		byte[]? pb = null;
+		try
+		{
+			if(GetClipboardSequenceNumber() != uSequence)
+			{
+				IntPtr h = GetClipboardData(CF_UNICODETEXT);
+				if(h == IntPtr.Zero) return true; // No text: not ours any more
+				IntPtr p = GlobalLock(h);
+				if(p == IntPtr.Zero) return true;
+				try
+				{
+					// Ours is short; anything longer is someone else's
+					int cb = (int)Math.Min((ulong)GlobalSize(h), 1024 * 1024) & ~1;
+					int n = 0;
+					while(n + 1 < cb && (Marshal.ReadByte(p, n) != 0 || Marshal.ReadByte(p, n + 1) != 0)) n += 2;
+					pb = new byte[n];
+					Marshal.Copy(p, pb, 0, n);
+				}
+				finally { GlobalUnlock(h); }
+				if(!fIsOurs(pb)) return true;
+			}
+			return EmptyClipboard();
+		}
+		finally
+		{
+			if(pb != null) Array.Clear(pb);
+			CloseClipboard();
+		}
 	}
 
 	private static bool SetBytes(uint uFormat, byte[] pb)

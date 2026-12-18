@@ -699,7 +699,9 @@ namespace KeePassLib
 		/// taken on the editing thread. The <c>Modified</c> flag is left alone,
 		/// as the live database may have changed since the snapshot.
 		/// </summary>
-		public void SaveSnapshot(PwGroup pgSnapshot, IStatusLogger slLogger)
+		/// <param name="fBeforeCommit">Called once the new file is written and
+		/// before it replaces the old one; throwing there leaves the old file.</param>
+		public void SaveSnapshot(PwGroup pgSnapshot, IStatusLogger slLogger, Action fBeforeCommit = null)
 		{
 			if(pgSnapshot == null) throw new ArgumentNullException("pgSnapshot");
 
@@ -717,6 +719,7 @@ namespace KeePassLib
 						kdbx.Save(s, pgSnapshot, KdbxFormat.Default, slLogger);
 					}
 
+					if(fBeforeCommit != null) fBeforeCommit();
 					ft.CommitWrite();
 				}
 

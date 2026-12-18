@@ -137,7 +137,7 @@
           <!-- Master password -->
           <StackPanel>
             <TextBlock Text="Master password" Classes="fieldLabel" />
-            <TextBox x:Name="PasswordBox" Classes="large" PasswordChar="•" IsUndoEnabled="False">
+            <TextBox x:Name="PasswordBox" Classes="large secret" PasswordChar="•" IsUndoEnabled="False">
               <TextBox.InnerLeftContent>
                 <Path x:Name="KeyIcon" Classes="icon" Margin="12,0,2,0" Opacity="0.7" />
               </TextBox.InnerLeftContent>
@@ -156,7 +156,7 @@
           <!-- New database: confirm password -->
           <StackPanel x:Name="ConfirmPanel" IsVisible="False">
             <TextBlock Text="Repeat master password" Classes="fieldLabel" />
-            <TextBox x:Name="ConfirmBox" Classes="large" PasswordChar="•" IsUndoEnabled="False" />
+            <TextBox x:Name="ConfirmBox" Classes="large secret" PasswordChar="•" IsUndoEnabled="False" />
             <ProgressBar x:Name="NewStrengthBar" Minimum="0" Maximum="1" Height="4" MinHeight="4" Margin="0,10,0,4" />
             <TextBlock x:Name="NewStrengthText" Classes="caption" />
           </StackPanel>

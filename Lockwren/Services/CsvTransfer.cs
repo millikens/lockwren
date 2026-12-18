@@ -17,6 +17,7 @@ public sealed record CsvImportResult(PwGroup Group, int Entries, string Format);
 public static class CsvTransfer
 {
 	private enum Col { Ignore, Custom, Title, UserName, Password, Url, Notes, Group, Totp, Tags }
+	private const int MaxGroupDepth = 32;
 
 	// Header names (lower case, no spaces or underscores) and what they hold
 	private static readonly Dictionary<string, Col> g_dCols = new Dictionary<string, Col>
@@ -40,6 +41,25 @@ public static class CsvTransfer
 	};
 
 	// ---- Reading ---------------------------------------------------------
+
+	/// <summary>The file's text: UTF-8 (or UTF-16 with a byte order mark), as
+	/// password managers export; anything else (an old spreadsheet save) is
+	/// read as Windows Western European rather than turned into "�".</summary>
+	public static string Decode(byte[] pb, out bool bNotUtf8)
+	{
+		bNotUtf8 = false;
+		if(pb.Length >= 2 && ((pb[0] == 0xFF && pb[1] == 0xFE) || (pb[0] == 0xFE && pb[1] == 0xFF)))
+		{
+			using var sr = new StreamReader(new MemoryStream(pb), Encoding.UTF8, true);
+			return sr.ReadToEnd();
+		}
+		int iStart = pb.Length >= 3 && pb[0] == 0xEF && pb[1] == 0xBB && pb[2] == 0xBF ? 3 : 0;
+		try { return new UTF8Encoding(false, true).GetString(pb, iStart, pb.Length - iStart); }
+		catch(DecoderFallbackException) { }
+		bNotUtf8 = true;
+		Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+		return Encoding.GetEncoding(1252).GetString(pb);
+	}
 
 	/// <summary>Splits CSV text into rows (RFC 4180: quoted fields may hold
 	/// commas, quotes and line breaks). The delimiter is a comma, or a
@@ -135,8 +155,8 @@ public static class CsvTransfer
 		bool bStripRoot = iGroup >= 0 && lRows.Skip(1).All(v => iGroup >= v.Length || v[iGroup].Trim().Length == 0 ||
 			v[iGroup].Trim() == "Root" || v[iGroup].Trim().StartsWith("Root/", StringComparison.Ordinal));
 
+		// Built apart and added at the end, so a failure part-way adds nothing
 		var pgImport = new PwGroup(true, true, strGroupName, PwIcon.Folder);
-		pd.RootGroup.AddGroup(pgImport, true);
 		MemoryProtectionConfig mp = pd.MemoryProtection;
 		int n = 0;
 
@@ -171,7 +191,8 @@ public static class CsvTransfer
 			{
 				if(cols[i] != Col.Custom || v[i].Trim().Length == 0) continue;
 				string strName = vHeader[i].Trim();
-				if(strName.Length == 0 || PwDefs.IsStandardField(strName) || Totp.IsTotpField(strName)) strName = $"Column {i + 1}";
+				// A column can't pose as a field with a meaning of its own (a passkey's, a code's)
+				if(strName.Length == 0 || PwDefs.IsStandardField(strName) || Totp.IsTotpField(strName) || Passkey.IsPasskeyField(strName)) strName = $"Column {i + 1}";
 				pe.Strings.Set(strName, new ProtectedString(false, v[i].Trim()));
 			}
 
@@ -180,6 +201,7 @@ public static class CsvTransfer
 			GroupFor(pgImport, strPath).AddEntry(pe, true);
 			++n;
 		}
+		pd.RootGroup.AddGroup(pgImport, true);
 		return new CsvImportResult(pgImport, n, DescribeFormat(vHeader));
 	}
 
@@ -194,7 +216,9 @@ public static class CsvTransfer
 	private static PwGroup GroupFor(PwGroup pgImport, string strPath)
 	{
 		PwGroup pg = pgImport;
-		foreach(string strName in strPath.Split(new[] { '/', '\\' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+		// A path deeper than any real one is cut short: thousands of levels
+		// would make every later walk through the tree overflow the stack
+		foreach(string strName in strPath.Split(new[] { '/', '\\' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Take(MaxGroupDepth))
 		{
 			PwGroup? pgSub = pg.Groups.FirstOrDefault(g => g.Name == strName);
 			if(pgSub == null)

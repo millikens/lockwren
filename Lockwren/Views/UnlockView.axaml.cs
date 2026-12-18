@@ -55,6 +55,8 @@ public partial class UnlockView : UserControl
 	public UnlockView() : this(new AppSettings(), null) { }
 
 	/// <param name="strPath">Database to preselect, e.g. from the command line.</param>
+	private readonly Avalonia.Threading.DispatcherTimer m_idleClear;
+
 	public UnlockView(AppSettings s, string? strPath)
 	{
 		InitializeComponent();
@@ -74,8 +76,20 @@ public partial class UnlockView : UserControl
 		KeyFileIcon.Data = Icons.Key;
 		RevealIcon.Data = Icons.Eye;
 
-		PasswordBox.TextChanged += (_, _) => { HideError(); UpdateNewStrength(); };
-		ConfirmBox.TextChanged += (_, _) => HideError();
+		// A password typed and then left there (the user called away) is
+		// cleared after a minute, rather than waiting for anyone to press Enter
+		m_idleClear = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
+		m_idleClear.Tick += (_, _) =>
+		{
+			m_idleClear.Stop();
+			if(m_bBusy) return;
+			PasswordBox.Text = string.Empty;
+			ConfirmBox.Text = string.Empty;
+		};
+		void Typed() { m_idleClear.Stop(); if(!string.IsNullOrEmpty(PasswordBox.Text) || !string.IsNullOrEmpty(ConfirmBox.Text)) m_idleClear.Start(); }
+		PasswordBox.TextChanged += (_, _) => { HideError(); UpdateNewStrength(); Typed(); };
+		ConfirmBox.TextChanged += (_, _) => { HideError(); Typed(); };
+		DetachedFromVisualTree += (_, _) => m_idleClear.Stop();
 		// Focus once the window is really shown; focus set while it is still
 		// opening is lost
 		Loaded += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(() => PasswordBox.Focus(),
@@ -255,26 +269,37 @@ public partial class UnlockView : UserControl
 		{
 			if(m_fResume(key))
 			{
+				m_nWrong = 0;
 				PasswordBox.Text = string.Empty;
 				Resumed?.Invoke();
 			}
-			else ShowWrongKey();
+			else await WrongKeyAsync();
 			return;
 		}
 
-		SetBusy(true);
 		string strPath = m_strPath;
+		if(!m_bCreate && TopLevel.GetTopLevel(this) is Window wOwner)
+		{
+			// A file asking for hours of key derivation, or more memory than there is
+			SetBusy(true);
+			string? strWarning = await Task.Run(() => KdfCost.Warning(strPath));
+			SetBusy(false);
+			if(strWarning != null && await Dialogs.AskCarefullyAsync(wOwner, "This file could take very long to open",
+				strWarning + "\n\nOpen it anyway?", "Don't open", "Open anyway") != "Open anyway") return;
+		}
+
+		SetBusy(true);
 		PwDatabase pd = new PwDatabase();
 		try
 		{
 			IOConnectionInfo ioc = DatabaseFile.GetConnection(strPath);
 			if(m_bCreate) await Task.Run(() => CreateDatabase(pd, ioc, key, strPath));
-			else await Task.Run(() => pd.Open(ioc, key, null));
+			else await Task.Run(() => DatabaseFile.OpenAndHash(pd, ioc, key));
 		}
 		catch(InvalidCompositeKeyException)
 		{
 			SetBusy(false);
-			ShowWrongKey();
+			await WrongKeyAsync();
 			return;
 		}
 		catch(Exception ex)
@@ -288,11 +313,33 @@ public partial class UnlockView : UserControl
 		m_settings.LastKeyFilePath = m_strKeyFile;
 		m_settings.Save();
 
+		m_nWrong = 0;
 		PasswordBox.Text = string.Empty;
 		ConfirmBox.Text = string.Empty;
 		SetBusy(false);
 		Unlocked?.Invoke(pd, strPath);
 	}
+
+	private int m_nWrong;
+
+	/// <summary>Says the key is wrong, after a wait that doubles with each
+	/// wrong try (up to half a minute). The lock screen's check is a quick
+	/// comparison, not the file's slow key derivation: without the wait,
+	/// a program driving this box could try guesses as fast as it can type.</summary>
+	private async Task WrongKeyAsync()
+	{
+		++m_nWrong;
+		if(m_nWrong > 2)
+		{
+			SetBusy(true);
+			await Task.Delay(TimeSpan.FromSeconds(Math.Min(30, 1 << Math.Min(m_nWrong - 3, 5))));
+			SetBusy(false);
+		}
+		ShowWrongKey();
+	}
+
+	/// <summary>A message on the lock screen, such as why a database was closed.</summary>
+	public void ShowNotice(string strText) => ErrorText.Text = strText;
 
 	private void ShowWrongKey()
 	{

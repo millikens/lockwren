@@ -14,8 +14,10 @@ internal static unsafe class SystemLibraries
 {
 	private const uint LOAD_LIBRARY_SEARCH_SYSTEM32 = 0x00000800;
 
-	// Shipped with the app
-	private static readonly string[] g_vOwn = { "libSkiaSharp", "libHarfBuzzSharp", "av_libGLESv2", "KeePassLibC" };
+	// Shipped with the app, loaded from its folder by full path only. (KeePassLib's
+	// optional native helper, KeePassLibC, isn't shipped: it is switched off,
+	// and a copy planted next to the program is never loaded.)
+	private static readonly string[] g_vOwn = { "libSkiaSharp", "libHarfBuzzSharp", "av_libGLESv2" };
 
 	private static delegate* unmanaged<char*, IntPtr, uint, IntPtr> g_pLoadLibraryEx;
 
@@ -29,6 +31,7 @@ internal static unsafe class SystemLibraries
 		// For libraries that the bundled native code loads itself
 		var pSetDirs = (delegate* unmanaged<uint, int>)NativeLibrary.GetExport(hKernel, "SetDefaultDllDirectories");
 		pSetDirs(LOAD_LIBRARY_SEARCH_SYSTEM32);
+		KeePassLib.Native.NativeLib.AllowNative = false;
 
 		foreach(string strAssembly in new[] { "Lockwren", "KeePassLib", "Avalonia.Base", "Avalonia.Controls",
 			"Avalonia.OpenGL", "Avalonia.Win32", "Avalonia.Win32.Automation", "Avalonia.Vulkan", "SkiaSharp" })
@@ -42,7 +45,19 @@ internal static unsafe class SystemLibraries
 
 	private static IntPtr Resolve(string strName, Assembly a, DllImportSearchPath? sp)
 	{
-		if(g_vOwn.Any(s => strName.StartsWith(s, StringComparison.OrdinalIgnoreCase))) return IntPtr.Zero; // Normal search
+		if(g_vOwn.FirstOrDefault(s => strName.StartsWith(s, StringComparison.OrdinalIgnoreCase)) is string strOwn)
+		{
+			string strFile = Path.Combine(AppContext.BaseDirectory, strOwn + ".dll");
+			// Not NativeLibrary.Load: that looks for the library's own imports
+			// (av_libGLESv2's dxgi.dll, say) in its folder first. With the
+			// full path the library comes from there, its imports from the
+			// system folder only.
+			fixed(char* pFile = strFile)
+			{
+				IntPtr hOwn = g_pLoadLibraryEx(pFile, IntPtr.Zero, LOAD_LIBRARY_SEARCH_SYSTEM32);
+				return hOwn != IntPtr.Zero ? hOwn : throw new DllNotFoundException(strFile + " is missing or can't be loaded.");
+			}
+		}
 		fixed(char* p = strName)
 		{
 			IntPtr h = g_pLoadLibraryEx(p, IntPtr.Zero, LOAD_LIBRARY_SEARCH_SYSTEM32);

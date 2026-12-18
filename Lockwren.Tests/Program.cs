@@ -1,4 +1,4 @@
-using System.Reflection;
+﻿using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 using Avalonia;
@@ -53,6 +53,8 @@ internal static partial class Program
 	private static async Task RunAll(bool bClipboard)
 	{
 		await Test("A failed save leaves the old file as it was", FailedSave);
+		await Test("Key files aren't replaced, a late change stops a save, costly files are caught", DataSafety);
+		await Test("Imports, attachment names and settings are kept in bounds", ImportBounds);
 		await Test("A save cut off half-way leaves the old file as it was", CutOffSave);
 		await Test("A file changed elsewhere isn't overwritten; merging keeps both", ChangedElsewhere);
 		await Test("Merging with a different master password changes nothing", MergeOtherKey);
@@ -65,6 +67,10 @@ internal static partial class Program
 		await Test("Auto-lock isn't held off by an open dialog", LockWithDialog);
 		await Test("Auto-lock covers a database that can't be saved, then closes it", LockFailedSave);
 		await Test("Locking Windows locks the database", LockWithWindows);
+		await Test("The screen turning off or sleep locks", LockOnPower);
+		await Test("The lock screen waits after wrong passwords and clears a password left typed", LockScreenWaits);
+		await Test("Settings are saved, checked, and screen-capture protection follows them", SettingsWindow);
+		await Test("Opening warns about costly files and points out a leftover safety copy", OpenThroughLockScreen);
 		await Test("A change made while locking is saved too", ChangeWhileLocking);
 		await Test("Locking twice at once is harmless", LockTwice);
 		await Test("The conflict question appears, and Merge saves both", ConflictDialog);
@@ -87,6 +93,7 @@ internal static partial class Program
 		await Test("Browser logins match the site, not look-alikes", BrowserUrlMatching);
 		await Test("Browsers reach Lockwren through the proxy", BrowserThroughProxy);
 		await Test("Passkeys register and sign in as websites check them", BrowserPasskeys);
+		await Test("A browser goes through the proxy to the real window and its questions", BrowserRealWindow);
 		await Test("Accessibility tools aren't told a hidden password", Accessibility);
 		await Test("Input methods can't read a hidden password", InputMethods);
 		await Test("Toolkit: sizes, bus addresses and network paths are checked", Toolkit);
@@ -95,6 +102,7 @@ internal static partial class Program
 			await Test("Ctrl+C in a text box is kept out of history and cleared", ClipboardFromTextBox);
 			await Test("A busy clipboard fails the copy rather than its protection", ClipboardBusyCopy);
 			await Test("A busy clipboard is cleared as soon as it's free", ClipboardBusyClear);
+			await Test("A copy put back by a clipboard tool is cleared; other text isn't", ClipboardReposted);
 		}
 		else Console.WriteLine("SKIP  clipboard tests: no private clipboard");
 	}
@@ -150,6 +158,136 @@ internal static partial class Program
 		Check(pbBefore.AsSpan().SequenceEqual(File.ReadAllBytes(vm.FilePath)), "file changed");
 		Check(Directory.GetFiles(g_strDir, "failed*").Length == 1, "left files behind");
 		Check(vm.IsModified && vm.SaveError != null, "state");
+	}
+
+	private static async Task DataSafety()
+	{
+		// A key file is never written over another file
+		string strKey = Path.Combine(g_strDir, "safety.keyx");
+		MasterKeyChange.CreateKeyFile(strKey);
+		byte[] pbKey = File.ReadAllBytes(strKey);
+		Check(Throws(() => MasterKeyChange.CreateKeyFile(strKey)) && pbKey.AsSpan().SequenceEqual(File.ReadAllBytes(strKey)),
+			"an existing key file is never replaced");
+		_ = new KeePassLib.Keys.KcpKeyFile(strKey);
+		Check(Directory.GetFiles(g_strDir, "*safety.keyx*.tmp").Length == 0 && Directory.GetFiles(g_strDir, ".safety*").Length == 0,
+			"no temporary key files left");
+
+		// A change found just before the new file goes in leaves the old one
+		DatabaseViewModel vm = OpenVm(Create("precommit"));
+		byte[] pbBefore = File.ReadAllBytes(vm.FilePath);
+		AddEntry(vm, "New");
+		PwGroup pgSnap = vm.Database.RootGroup.CloneDeep();
+		Check(Throws(() => vm.Database.SaveSnapshot(pgSnap, null, () => throw new DatabaseChangedException())) &&
+			pbBefore.AsSpan().SequenceEqual(File.ReadAllBytes(vm.FilePath)) && Directory.GetFiles(g_strDir, "precommit*").Length == 1,
+			"refused at the last moment, the old file stays and nothing is left behind");
+		await vm.SaveAsync();
+		Check(!vm.IsModified, "and saving normally still works");
+
+		// Saving doesn't touch the live key settings from the save thread
+		byte[] pbSalt = vm.Database.KdfParameters.GetByteArray("S")!.ToArray();
+		AddEntry(vm, "Another");
+		await vm.SaveAsync();
+		Check(vm.Database.KdfParameters.GetByteArray("S")!.SequenceEqual(pbSalt), "a save's fresh salt goes to the file only");
+		vm.Close();
+
+		// Bytes after the last block don't make every save look like a conflict
+		string strTrailing = Create("trailing");
+		using(var fs = new FileStream(strTrailing, FileMode.Append)) fs.Write(new byte[16]);
+		var pdTrailing = new PwDatabase();
+		DatabaseFile.OpenAndHash(pdTrailing, IOConnectionInfo.FromPath(strTrailing), Key(Master));
+		var vmTrailing = new DatabaseViewModel(pdTrailing, strTrailing);
+		AddEntry(vmTrailing, "After");
+		await vmTrailing.SaveAsync();
+		Check(!vmTrailing.IsModified && !vmTrailing.IsConflict, "a file with trailing bytes saves");
+		vmTrailing.Close();
+
+		// A block claiming 1 GiB is refused before anything that size is set aside
+		string strHuge = Create("hugeblock");
+		byte[] pbFile = File.ReadAllBytes(strHuge);
+		int iPos = 12; // After the signatures and version
+		while(true)
+		{
+			byte bId = pbFile[iPos];
+			int cbField = BitConverter.ToInt32(pbFile, iPos + 1);
+			iPos += 5 + cbField;
+			if(bId == 0) break;
+		}
+		iPos += 32 + 32 + 32; // Header hash, header HMAC, first block's HMAC
+		Check(BitConverter.ToInt32(pbFile, iPos) is > 0 and <= 1024 * 1024, "found the first block's size");
+		BitConverter.GetBytes(0x40000000).CopyTo(pbFile, iPos);
+		File.WriteAllBytes(strHuge, pbFile);
+		long cbBefore = GC.GetTotalAllocatedBytes(true);
+		var pdHuge = new PwDatabase();
+		Check(Throws(() => pdHuge.Open(IOConnectionInfo.FromPath(strHuge), Key(Master), null)), "opened");
+		Check(GC.GetTotalAllocatedBytes(true) - cbBefore < 256L * 1024 * 1024, "set aside the claimed size");
+
+		// A file asking for hours of key derivation is caught from its header
+		var kdfp = new KeePassLib.Cryptography.KeyDerivation.AesKdf().GetDefaultParameters();
+		kdfp.SetUInt64(KeePassLib.Cryptography.KeyDerivation.AesKdf.ParamRounds, 5_000_000_000);
+		byte[] pbParams = KeePassLib.Cryptography.KeyDerivation.KdfParameters.SerializeExt(kdfp);
+		var ms = new MemoryStream();
+		var bw = new BinaryWriter(ms);
+		bw.Write(0x9AA2D903u); bw.Write(0xB54BFB67u); bw.Write(0x00040001u);
+		bw.Write((byte)11); bw.Write(pbParams.Length); bw.Write(pbParams);
+		bw.Write((byte)0); bw.Write(4); bw.Write(new byte[] { 13, 10, 13, 10 });
+		string strCostly = Path.Combine(g_strDir, "costly.kdbx");
+		File.WriteAllBytes(strCostly, ms.ToArray());
+		Check(KdfCost.Read(strCostly)?.AesRounds == 5_000_000_000 && KdfCost.Warning(strCostly) != null, "a costly file is warned about");
+		string strNormal = Create("normal-cost");
+		Check(KdfCost.Warning(strNormal) == null, "a usual file isn't");
+		var pdOpen = new PwDatabase();
+		pdOpen.Open(IOConnectionInfo.FromPath(strNormal), Key(Master), null);
+		try { Check(KdfCost.Warning(strNormal, pdOpen) == null, "nor one like the open database"); }
+		finally { pdOpen.Close(); }
+		Check(KdfCost.Read(Path.Combine(g_strDir, "nothing-here.kdbx")) == null, "no file, no cost");
+	}
+
+	private static Task ImportBounds()
+	{
+		// Text that isn't UTF-8 is read as Windows Western European
+		Check(CsvTransfer.Decode(Encoding.UTF8.GetBytes("pässword€"), out bool b1) == "pässword€" && !b1, "UTF-8 read as is");
+		Check(CsvTransfer.Decode(new byte[] { 0xEF, 0xBB, 0xBF, 0x61 }, out bool b2) == "a" && !b2, "byte order mark dropped");
+		Check(CsvTransfer.Decode(new byte[] { 0x70, 0xE4, 0x80 }, out bool b3) == "pä€" && b3, "Windows-1252 recognised");
+
+		// A CSV group path can't nest without end
+		var pd = new PwDatabase();
+		pd.New(IOConnectionInfo.FromPath(Path.Combine(g_strDir, "bounds.kdbx")), Key(Master));
+		string strDeep = string.Join("/", Enumerable.Range(0, 5000).Select(i => "g" + i));
+		var lRows = new List<string[]> { new[] { "Title", "Password", "Group" }, new[] { "Deep", "x", strDeep } };
+		PwGroup pgImport = CsvTransfer.Import(pd, lRows, "Imported").Group;
+		int nDepth = 0;
+		for(PwGroup? pg = pgImport.FindEntry(pgImport.GetEntries(true).First().Uuid, true)!.ParentGroup; pg != pgImport; pg = pg!.ParentGroup) ++nDepth;
+		Check(nDepth == 32, "CSV paths cut at 32 levels");
+
+		// Nor can another database's groups
+		var pgRoot = new PwGroup(true, true, "Root", PwIcon.Folder);
+		PwGroup pgAt = pgRoot;
+		for(int i = 0; i < 100; ++i) { var pgSub = new PwGroup(true, true, "g", PwIcon.Folder); pgAt.AddGroup(pgSub, true); pgAt = pgSub; }
+		Check(Throws(() => DatabaseImport.CheckDepth(pgRoot)), "a database 100 levels deep is refused");
+		Check(!Throws(() => DatabaseImport.CheckDepth(pd.RootGroup)), "a usual one isn't");
+
+		// Attachment names can't point outside the folder chosen
+		Check(EntryPanel.SafeFileName(@"..\..\Startup\run.exe") == "run.exe", "folders dropped");
+		Check(EntryPanel.SafeFileName("CON.txt") == "_CON.txt" && EntryPanel.SafeFileName("com1") == "_com1", "device names");
+		Check(EntryPanel.SafeFileName("a:b*c?.txt") == "a_b_c_.txt" && EntryPanel.SafeFileName("..") == "Attachment" &&
+			EntryPanel.SafeFileName("report.pdf. ") == "report.pdf", "bad characters and endings");
+
+		// A damaged settings file doesn't stop the app
+		string strSaved = AppSettings.FilePath;
+		try
+		{
+			AppSettings.FilePath = Path.Combine(g_strDir, "settings-test.json");
+			File.WriteAllText(AppSettings.FilePath, "{\"RecentDatabases\": null, \"BrowserReplaced\": null, \"Theme\": null, \"AutoLockMinutes\": -5}");
+			AppSettings s = AppSettings.Load();
+			s.AddRecent("x.kdbx");
+			Check(s.BrowserReplaced != null && s.Theme == "System" && s.AutoLockMinutes == 0, "nulls in the file become defaults");
+			File.WriteAllText(AppSettings.FilePath, "{ not json");
+			Check(AppSettings.Load().AutoLockMinutes == 5 && File.Exists(AppSettings.FilePath + ".bad"), "a corrupt file is kept aside");
+			s.Save();
+			Check(AppSettings.Load().RecentDatabases.SequenceEqual(new[] { "x.kdbx" }) && !File.Exists(AppSettings.FilePath + ".tmp"), "saved whole");
+		}
+		finally { AppSettings.FilePath = strSaved; }
+		return Task.CompletedTask;
 	}
 
 	private static Task CutOffSave()
@@ -406,6 +544,13 @@ internal static partial class Program
 		Check(Totp.Parse("otpauth://totp/x?secret=" + str32 + "&digits=12", out _) == null, "12 digits");
 		Check(Totp.Parse("hello world", out _) == null, "nonsense key");
 		Check(Totp.Parse(str32.ToLowerInvariant(), out _)?.Secret.SequenceEqual(pb) == true, "plain key");
+		Check(Totp.DecodeBase32(str32 + "==")!.SequenceEqual(pb) && Totp.DecodeBase32("KEY=" + str32) == null, "padding at the end only");
+		TotpSettings? sKee = Totp.Parse($"key={str32}&size=8&step=60&otpHashMode=Sha256&type=Totp", out _);
+		Check(sKee != null && sKee.Secret.SequenceEqual(pb) && sKee.Digits == 8 && sKee.Period == 60 && sKee.Algorithm == TotpAlgorithm.Sha256,
+			"KeeOtp's format, not read as a key with \"key\" in it");
+		Check(Totp.Parse($"key={str32}&type=hotp", out _) == null, "KeeOtp counter codes refused");
+		TotpSettings? sSteam = Totp.Parse($"otpauth://totp/Steam:x?secret={str32}&digits=5&encoder=steam", out _);
+		Check(sSteam != null && sSteam.Steam && Totp.Generate(sSteam).Length == 5, "Steam codes as KeePassXC writes them (5 digits)");
 
 		// Every way an entry can store it gives the same code
 		string strExpected = Totp.Generate(new TotpSettings { Secret = pb });
@@ -463,11 +608,21 @@ internal static partial class Program
 		string strNow() => Totp.Generate(Totp.Parse(strKey, out _)!);
 
 		Check(Find<StackPanel>(p, "OtpSection").IsVisible, "code not shown");
+		Check(Find<TextBlock>(p, "OtpCodeText").Text == "••• •••", "code shown before it's asked for");
+		var tOtpEye = Find<Avalonia.Controls.Primitives.ToggleButton>(p, "OtpRevealToggle");
+		Check(tOtpEye.IsVisible, "no eye to show the code");
+		tOtpEye.IsChecked = true;
+		Call(p, "OnOtpReveal", null, null);
 		// The code may have moved on to the next 30 seconds since it was shown
 		string strShown = Find<TextBlock>(p, "OtpCodeText").Text!.Replace(" ", string.Empty);
 		string strBefore = Totp.Generate(Totp.Parse(strKey, out _)!, DateTime.UtcNow.AddSeconds(-5));
 		Check(strShown == strNow() || strShown == strBefore, "wrong code");
 		Check(p.CurrentOtpCode() == strNow(), "copy");
+		tOtpEye.IsChecked = false;
+		Call(p, "OnOtpReveal", null, null);
+		Check(Find<TextBlock>(p, "OtpCodeText").Text == "••• •••", "code still shown after hiding");
+		tOtpEye.IsChecked = true;
+		Call(p, "OnOtpReveal", null, null);
 		Check(lFields.Count == 1, "storage fields listed as custom fields");
 
 		// An unrelated edit keeps the code; "otp" can't be a custom field
@@ -727,6 +882,8 @@ internal static partial class Program
 			return l!;
 		}
 		void Refused(string s) => Check(AutoTypeSequence.Parse(s, out string? e) == null && e != null, s + " accepted");
+		Refused("{S:KPEX_PASSKEY_PRIVATE_KEY_PEM}");
+		Refused("{S: KPEX_PASSKEY_USER_HANDLE}");
 
 		var l = P(AutoTypeSequence.Default);
 		Check(l.Count == 4 && l[0] == new AtAction(AtKind.Field, PwDefs.UserNameField) && l[1] == new AtAction(AtKind.Key, Key: AtKey.Tab) &&
@@ -850,6 +1007,55 @@ internal static partial class Program
 		Check(AutoTypeMatch.Find(pd, "Expired session").Count == 0, "expired entry matched");
 		Check(Found("Notepad").Length == 0 && Found("").Length == 0, "partial window rule matched");
 
+		// Audit: guesses must be whole words, not the browser's own name
+		Add("Google");
+		Add("Pay", "https://paypal.com");
+		Check(!Found("Inbox - Gmail - Google Chrome").Contains("Google"), "a browser's name made every page fit");
+		Check(Found("Google - Google Chrome").Contains("Google"), "the site's own title still fits");
+		Check(!Found("Bankrupt news - Mozilla Firefox").Contains("Bank"), "part of a word fitted");
+		Check(!Found("paypal.com.check.example - Google Chrome").Contains("Pay") && !Found("my-paypal.com - Edge").Contains("Pay"),
+			"a look-alike host fitted");
+		Check(Found("Log in | paypal.com - Google Chrome").Contains("Pay") && Found("Go to paypal.com.").Contains("Pay"), "the real host");
+		var swGlob = System.Diagnostics.Stopwatch.StartNew();
+		Check(!AutoTypeMatch.WindowMatches("*a*a*a*a*a*a*a*a*a*a*a*a*b", string.Concat(Enumerable.Repeat("a ", 500))) &&
+			!AutoTypeMatch.WindowMatches("*-*-*-*-*-*-*-*-*-*-*-*=", new string('-', 4000)), "slow rules matched");
+		Check(swGlob.ElapsedMilliseconds < 200, $"window rules took {swGlob.ElapsedMilliseconds} ms");
+		Check(AutoTypeMatch.WindowMatches("*sign*in*", "Please Sign in here") && AutoTypeMatch.WindowMatches("a*b*c", "aXbYc") &&
+			!AutoTypeMatch.WindowMatches("a*b*c", "aXbYcd"), "wildcards");
+
+		// Only a specific rule with the usual sequence is typed without asking
+		bool Silent(string strWindow) => AutoTypeMatch.Find(pd, strWindow) is { Count: 1 } l && l[0].TypeWithoutAsking;
+		PwEntry peQuiet = Add("Quiet");
+		peQuiet.AutoType.Add(new KeePassLib.Collections.AutoTypeAssociation("Router admin*", ""));
+		Check(Silent("Router admin page"), "a specific rule asked");
+		Check(!Silent("Untitled - Notepad"), "a rule with its own sequence went unasked");
+		Check(!Silent("GitHub - Mozilla Firefox"), "a title guess went unasked");
+		Check(!AutoTypeMatch.IsSpecificRule("*") && !AutoTypeMatch.IsSpecificRule("*ab*") && !AutoTypeMatch.IsSpecificRule("//.//") &&
+			AutoTypeMatch.IsSpecificRule("*bash*"), "specific rules");
+
+		// Sequences can't wait long or type line breaks from fields
+		Check(AutoTypeSequence.Parse("{DELAY 10000}{DELAY 6000}x", out _) == null, "delays over 15 s allowed");
+		Check(AutoTypeSequence.Parse("{DELAY=5000}x", out _) == null, "a 5 s pause between keys allowed");
+		Check(AutoTypeSequence.Parse("{DELAY 500}{DELAY=100}x", out _) != null, "short delays refused");
+		Check(AutoTypeSequence.IsSingleLineField(PwDefs.PasswordField) && !AutoTypeSequence.IsSingleLineField(PwDefs.NotesField), "single-line fields");
+
+		// Importing leaves rules and sequences out
+		var pdOther = new PwDatabase();
+		pdOther.New(IOConnectionInfo.FromPath(Path.Combine(g_strDir, "other.kdbx")), Key(Master));
+		PwEntry peTrap = NewEntry("Trap");
+		peTrap.AutoType.Add(new KeePassLib.Collections.AutoTypeAssociation("*", "rm -rf ~{ENTER}"));
+		peTrap.AutoType.DefaultSequence = "{PASSWORD}";
+		pdOther.RootGroup.AddEntry(peTrap, true);
+		pdOther.RootGroup.DefaultAutoTypeSequence = "^l{URL}{ENTER}";
+		Check(DatabaseImport.CountAutoTypeSettings(pdOther) == 3, "rules and sequences counted: " + DatabaseImport.CountAutoTypeSettings(pdOther));
+		(PwGroup pgImp, _) = DatabaseImport.AddCopyOf(pd, pdOther, "Imported");
+		DatabaseImport.RemoveAutoTypeSettings(pgImp);
+		PwEntry peCopy = pgImp.GetEntries(true).Single();
+		Check(peCopy.AutoType.AssociationsCount == 0 && peCopy.AutoType.DefaultSequence.Length == 0 && pgImp.DefaultAutoTypeSequence.Length == 0 &&
+			AutoTypeSequence.For(peCopy) == AutoTypeSequence.Default, "an imported rule survived");
+		pgImp.ParentGroup!.Groups.Remove(pgImp);
+		pdOther.Close();
+
 		var pgBin = new PwGroup(true, true, "Recycle Bin", PwIcon.TrashBin);
 		pd.RootGroup.AddGroup(pgBin, true);
 		pd.RecycleBinEnabled = true;
@@ -944,6 +1150,170 @@ internal static partial class Program
 		await CloseWindow(w);
 	}
 
+	private static async Task LockOnPower()
+	{
+		// The screen turning off: the only sign Modern Standby gives
+		(MainWindow w, DatabaseViewModel vm, _) = await OpenWindow(Create("displayoff"));
+		nint h = w.TryGetPlatformHandle()!.Handle;
+		unsafe
+		{
+			byte* p = stackalloc byte[24];
+			new Guid("6FE69556-704A-47A0-8F24-C28D936FDA47").TryWriteBytes(new Span<byte>(p, 16));
+			*(uint*)(p + 16) = 4;
+			*(uint*)(p + 20) = 1; // On
+			SendMessage(h, 0x0218, 0x8013, (nint)p);
+		}
+		await Task.Delay(300);
+		Check(vm.Database.IsOpen, "locked when the screen turned on");
+		unsafe
+		{
+			byte* p = stackalloc byte[24];
+			new Guid("6FE69556-704A-47A0-8F24-C28D936FDA47").TryWriteBytes(new Span<byte>(p, 16));
+			*(uint*)(p + 16) = 4;
+			*(uint*)(p + 20) = 0; // Off
+			SendMessage(h, 0x0218, 0x8013, (nint)p);
+		}
+		for(int i = 0; i < 60 && vm.Database.IsOpen; ++i) await Task.Delay(50);
+		Check(!vm.Database.IsOpen, "not locked when the screen turned off");
+		await CloseWindow(w);
+
+		// Going to sleep
+		(w, vm, _) = await OpenWindow(Create("suspend"));
+		SendMessage(w.TryGetPlatformHandle()!.Handle, 0x0218, 0x0004, 0);
+		for(int i = 0; i < 60 && vm.Database.IsOpen; ++i) await Task.Delay(50);
+		Check(!vm.Database.IsOpen, "not locked on sleep");
+		await CloseWindow(w);
+	}
+
+	private static async Task LockScreenWaits()
+	{
+		(MainWindow w, DatabaseViewModel vm, EntryPanel p) = await OpenWindow(Create("waits"));
+		BeginEdit(w);
+		Find<TextBox>(p, "NotesBox").Text = "kept";
+		await LockUnattended(w);
+		var v = (UnlockView)Host(w)!;
+		bool Busy() => (bool)Field(v, "m_bBusy")!;
+
+		Unlock(v, "wrong1");
+		Unlock(v, "wrong2");
+		Check(!Busy(), "a wait after only two wrong passwords");
+		var sw = System.Diagnostics.Stopwatch.StartNew();
+		Unlock(v, "wrong3");
+		Check(Busy(), "no wait after the third wrong password");
+		Unlock(v, Master);
+		Check(Host(w) == v, "the right password counted during the wait");
+		while(Busy() && sw.ElapsedMilliseconds < 5000) await Task.Delay(20);
+		Check(sw.ElapsedMilliseconds is >= 900 and < 2000, $"third wait {sw.ElapsedMilliseconds} ms, not 1 s");
+		sw.Restart();
+		Unlock(v, "wrong4");
+		while(Busy() && sw.ElapsedMilliseconds < 6000) await Task.Delay(20);
+		Check(sw.ElapsedMilliseconds is >= 1900 and < 3000, $"fourth wait {sw.ElapsedMilliseconds} ms, not 2 s");
+
+		// A password typed and left is cleared
+		var timer = (Avalonia.Threading.DispatcherTimer)Field(v, "m_idleClear")!;
+		timer.Interval = TimeSpan.FromMilliseconds(200);
+		Find<TextBox>(v, "PasswordBox").Text = "half-typed";
+		for(int i = 0; i < 40 && Find<TextBox>(v, "PasswordBox").Text != string.Empty; ++i) await Task.Delay(50);
+		Check(string.IsNullOrEmpty(Find<TextBox>(v, "PasswordBox").Text), "a password left in the box isn't cleared");
+
+		Unlock(v, Master);
+		Check(Host(w) is DatabaseView && Find<TextBox>(p, "NotesBox").Text == "kept", "the right password, after the waits");
+		p.Save();
+		await vm.SaveAsync();
+		await CloseWindow(w);
+	}
+
+	private static async Task SettingsWindow()
+	{
+		(MainWindow w, _, _) = await OpenWindow(Create("settingswin"));
+		uint Affinity(TopLevel t) { GetWindowDisplayAffinity(t.TryGetPlatformHandle()!.Handle, out uint a); return a; }
+		// The tests run on a desktop of their own, where Windows can't keep
+		// windows out of capture; there only the settings are checked
+		uint a0 = Affinity(w);
+		bool bCapture = a0 == 0x11 || SetWindowDisplayAffinity(w.TryGetPlatformHandle()!.Handle, 0x11);
+		uint Expect(uint a) => bCapture ? a : 0;
+		Check(a0 == Expect(0x11), $"window not kept out of screenshots (affinity {a0:x})");
+
+		var tShow = (Task)Call(w, "ShowSettingsAsync")!;
+		Window d = await Dialog(w);
+		Check(Affinity(d) == Expect(0x11), "the Settings window itself can be captured");
+		var combo = d.GetVisualDescendants().OfType<ComboBox>().Single();
+		combo.SelectedIndex = 3; // 10 minutes
+		CheckBox Box(string strStart) => d.GetVisualDescendants().OfType<CheckBox>().Single(c => (c.Content as string)!.StartsWith(strStart));
+		Box("Hide Lockwren").IsChecked = false;
+		TextBox tbHotkey = d.GetVisualDescendants().OfType<TextBox>().Single(t => t.PlaceholderText == "None");
+		tbHotkey.Text = "Shift+Q";
+		Button Btn(string s) => d.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == s);
+		Btn("OK").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+		await Task.Delay(100);
+		Check(d.IsVisible && d.GetVisualDescendants().OfType<TextBlock>().Any(t => t.IsVisible && (t.Text ?? "").Contains("isn't a shortcut")),
+			"a shortcut without Ctrl or Alt was accepted");
+		tbHotkey.Text = "Ctrl+Alt+K";
+		Btn("OK").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+		await tShow;
+		var s = AppSettings.Load();
+		Check(s.AutoLockMinutes == 10 && !s.ProtectFromCapture && s.AutoTypeHotkey == "Ctrl+Alt+K", "settings not saved");
+		Check(Affinity(w) == Expect(0), "still kept out of screenshots after switching it off");
+
+		// And back on
+		tShow = (Task)Call(w, "ShowSettingsAsync")!;
+		d = await Dialog(w);
+		Check(Affinity(d) == Expect(0), "a new window kept out of screenshots while switched off");
+		Box("Hide Lockwren").IsChecked = true;
+		Btn("OK").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+		await tShow;
+		Check(Affinity(w) == Expect(0x11), "not kept out of screenshots after switching it back on");
+		await CloseWindow(w);
+	}
+
+	private static async Task OpenThroughLockScreen()
+	{
+		async Task<MainWindow> Start(string strPath)
+		{
+			var w = new MainWindow(new AppSettings { WarnWeakKeySettings = false }, strPath)
+			{
+				ShowActivated = false, ShowInTaskbar = false,
+				WindowStartupLocation = WindowStartupLocation.Manual, Position = new PixelPoint(-4000, -4000)
+			};
+			w.Show();
+			await Task.Delay(250);
+			return w;
+		}
+		Button Btn(Window d, string s) => d.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == s);
+		async Task Press(Window d, string s)
+		{
+			await Task.Delay(Dialogs.InputGrace + TimeSpan.FromMilliseconds(150));
+			Btn(d, s).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+			for(int i = 0; i < 40 && d.IsVisible; ++i) await Task.Delay(50);
+		}
+
+		// A file that would take hours to open: warned first, and not opened by default
+		string strCostly = Path.Combine(g_strDir, "costly.kdbx");
+		Check(File.Exists(strCostly), "the costly file from the data safety test is gone");
+		MainWindow w = await Start(strCostly);
+		var v = (UnlockView)Host(w)!;
+		Unlock(v, Master);
+		Window d = await Dialog(w);
+		Check(d.Title == "This file could take very long to open", "no warning before a costly open: " + d.Title);
+		Check(!Btn(d, "Don't open").IsDefault && !Btn(d, "Open anyway").IsDefault, "Enter answers the cost warning");
+		await Press(d, "Don't open");
+		await Task.Delay(200);
+		Check(Host(w) == v && !(bool)Field(v, "m_bBusy")!, "opening went ahead after Don't open");
+		await CloseWindow(w);
+
+		// A safety copy left by a save that didn't finish is pointed out
+		string strPath = Create("leftover");
+		File.Copy(strPath, strPath + ".saving.bak");
+		w = await Start(strPath);
+		Unlock((UnlockView)Host(w)!, Master);
+		d = await Dialog(w);
+		Check(d.Title == "A save didn't finish" && d.GetVisualDescendants().OfType<TextBlock>().Any(t => (t.Text ?? "").Contains("leftover.kdbx.saving.bak")),
+			"the leftover copy isn't pointed out: " + d.Title);
+		await Press(d, "OK");
+		Check(File.Exists(strPath + ".saving.bak"), "the leftover copy was deleted");
+		await CloseWindow(w);
+	}
+
 	private static async Task LockWithWindows()
 	{
 		(MainWindow w, DatabaseViewModel vm, _) = await OpenWindow(Create("winlock"));
@@ -1025,6 +1395,12 @@ internal static partial class Program
 		var c = (Avalonia.Input.TextInput.TextInputMethodClient)Field(tb, "_imClient")!;
 		Check(tb.Text == Secret && c.SurroundingText.Length == 0 && !c.SupportsSurroundingText, "readable");
 		Check(Avalonia.Input.TextInput.TextInputOptions.GetContentType(tb) == Avalonia.Input.TextInput.TextInputContentType.Password, "not marked");
+		// Shown, it still gets no input method
+		Find<Avalonia.Controls.Primitives.ToggleButton>(p, "RevealToggle").IsChecked = true;
+		Check(tb.PasswordChar == '\0', "not shown");
+		var e = new Avalonia.Input.TextInput.TextInputMethodClientRequestedEventArgs { RoutedEvent = Avalonia.Input.InputElement.TextInputMethodClientRequestedEvent };
+		tb.RaiseEvent(e);
+		Check(e.Client == null, "input method given the shown password");
 		p.Cancel();
 		await CloseWindow(w);
 	}
@@ -1087,6 +1463,20 @@ internal static partial class Program
 		Check(SecureClipboard.Instance.IsPending, "gave up");
 		await Task.Delay(2500);
 		Check(string.IsNullOrEmpty(await w.Clipboard!.TryGetTextAsync2()), "not cleared");
+		await CloseWindow(w);
+	}
+
+	private static async Task ClipboardReposted()
+	{
+		(MainWindow w, _, _) = await OpenWindow(Create("reposted"));
+		// A clipboard tool puts the same text back: still ours, still cleared
+		Check(await SecureClipboard.Instance.CopyAsync(w, Secret, "Password"), "not copied");
+		await Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(w.Clipboard!, Secret);
+		Check(await SecureClipboard.Instance.ClearAsync() && string.IsNullOrEmpty(await w.Clipboard!.TryGetTextAsync2()), "re-posted copy not cleared");
+		// Something else copied since: left alone
+		Check(await SecureClipboard.Instance.CopyAsync(w, Secret, "Password"), "not copied again");
+		await Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(w.Clipboard!, "the user's own text");
+		Check(await SecureClipboard.Instance.ClearAsync() && await w.Clipboard!.TryGetTextAsync2() == "the user's own text", "someone else's text cleared");
 		await CloseWindow(w);
 	}
 
@@ -1218,6 +1608,12 @@ internal static partial class Program
 
 	private static void Check(bool b, string strWhat) { if(!b) throw new TestException(strWhat); }
 
+	private static bool Throws(Action a)
+	{
+		try { a(); return false; }
+		catch(Exception) { return true; }
+	}
+
 	private static async Task Throws<T>(Func<Task> f) where T : Exception
 	{
 		try { await f(); }
@@ -1237,6 +1633,8 @@ internal static partial class Program
 	private sealed class Disposer(Action a) : IDisposable { public void Dispose() => a(); }
 
 	[DllImport("user32.dll")] private static extern nint SendMessage(nint h, uint m, nint w, nint l);
+	[DllImport("user32.dll")] private static extern bool GetWindowDisplayAffinity(nint h, out uint a);
+	[DllImport("user32.dll")] private static extern bool SetWindowDisplayAffinity(nint h, uint a);
 	[DllImport("user32.dll")] private static extern nint GetProcessWindowStation();
 	[DllImport("user32.dll")] private static extern bool SetProcessWindowStation(nint h);
 	[DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Unicode)] private static extern nint CreateWindowStationW(string? s, uint f, uint a, nint sa);

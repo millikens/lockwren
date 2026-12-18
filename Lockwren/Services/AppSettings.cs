@@ -30,6 +30,10 @@ public sealed class AppSettings
 	/// (KeePassXC), to put back when browser integration is switched off.</summary>
 	public Dictionary<string, string> BrowserReplaced { get; set; } = new();
 
+	/// <summary>Leave the windows out of screenshots, recordings and screen
+	/// sharing (Windows). On unless switched off in Settings.</summary>
+	public bool ProtectFromCapture { get; set; } = true;
+
 	/// <summary>Write the file a moment after each change.</summary>
 	public bool AutoSave { get; set; } = true;
 
@@ -51,15 +55,30 @@ public sealed class AppSettings
 
 	public static AppSettings Load()
 	{
+		string strPath = FilePath;
 		try
 		{
-			string strPath = FilePath;
 			if(!File.Exists(strPath) && (strPath == g_strDefaultPath) && File.Exists(g_strLegacyPath))
 				strPath = g_strLegacyPath;
 			if(File.Exists(strPath))
-				return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(strPath)) ?? new AppSettings();
+			{
+				AppSettings s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(strPath)) ?? new AppSettings();
+				// "null" in the file mustn't become a crash later
+				s.RecentDatabases ??= new List<string>();
+				s.RecentDatabases.RemoveAll(x => string.IsNullOrEmpty(x));
+				s.BrowserReplaced ??= new Dictionary<string, string>();
+				s.AutoTypeHotkey ??= string.Empty;
+				s.Theme ??= "System";
+				s.AutoLockMinutes = Math.Clamp(s.AutoLockMinutes, 0, 24 * 60);
+				return s;
+			}
 		}
-		catch(Exception) { } // Corrupt or unreadable: start fresh
+		catch(Exception)
+		{
+			// Corrupt or unreadable: start fresh, but keep the file to look at
+			// (it holds what browser integration replaced, to put back)
+			try { if(strPath == FilePath) File.Copy(strPath, strPath + ".bad", true); } catch(Exception) { }
+		}
 		return new AppSettings();
 	}
 
@@ -73,12 +92,18 @@ public sealed class AppSettings
 
 	public void Save()
 	{
+		string strTemp = FilePath + ".tmp";
 		try
 		{
+			// Write beside it, then swap: a crash mid-write mustn't leave half a file
 			Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-			File.WriteAllText(FilePath, JsonSerializer.Serialize(this,
+			File.WriteAllText(strTemp, JsonSerializer.Serialize(this,
 				new JsonSerializerOptions { WriteIndented = true }));
+			File.Move(strTemp, FilePath, true);
 		}
-		catch(Exception) { } // Settings are a convenience only
+		catch(Exception) // Settings are a convenience only
+		{
+			try { File.Delete(strTemp); } catch(Exception) { }
+		}
 	}
 }

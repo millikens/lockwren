@@ -33,6 +33,7 @@ using System.Security.Cryptography;
 using KeePassLib.Collections;
 using KeePassLib.Cryptography;
 using KeePassLib.Cryptography.Cipher;
+using KeePassLib.Cryptography.KeyDerivation;
 using KeePassLib.Delegates;
 using KeePassLib.Interfaces;
 using KeePassLib.Resources;
@@ -216,6 +217,14 @@ namespace KeePassLib.Serialization
 		private IStatusLogger m_slLogger = null;
 
 		private uint m_uFileVersion = 0;
+		// Read once per save: the header and the data must agree even if the
+		// setting changes on another thread while the file is written
+		private PwCompressionAlgorithm m_caWrite = PwCompressionAlgorithm.GZip;
+		// A save works on its own copies, not the live database the UI thread
+		// may be changing meanwhile: the tree it was given, and KDF parameters
+		// with a fresh salt
+		private PwGroup m_pgWriteRoot = null;
+		private KdfParameters m_kdfpWrite = null;
 		private byte[] m_pbMasterSeed = null;
 		// private byte[] m_pbTransformSeed = null;
 		private byte[] m_pbEncryptionIV = null;
@@ -376,8 +385,9 @@ namespace KeePassLib.Serialization
 				return true;
 			};
 
-			gh(m_pwDatabase.RootGroup);
-			m_pwDatabase.RootGroup.TraverseTree(TraversalMethod.PreOrder, gh, eh);
+			PwGroup pgRoot = m_pgWriteRoot ?? m_pwDatabase.RootGroup;
+			gh(pgRoot);
+			pgRoot.TraverseTree(TraversalMethod.PreOrder, gh, eh);
 
 			if(uMin >= FileVersion32_4_1) return uMin; // All below is <= 4.1
 
@@ -413,7 +423,7 @@ namespace KeePassLib.Serialization
 				Debug.Assert(m_pwDatabase != null);
 				Debug.Assert(m_pwDatabase.MasterKey != null);
 				ProtectedBinary pbinUser = m_pwDatabase.MasterKey.GenerateKey32Ex(
-					m_pwDatabase.KdfParameters, m_slLogger);
+					m_kdfpWrite ?? m_pwDatabase.KdfParameters, m_slLogger);
 				Debug.Assert(pbinUser != null);
 				if(pbinUser == null)
 					throw new SecurityException(KLRes.InvalidCompositeKey);

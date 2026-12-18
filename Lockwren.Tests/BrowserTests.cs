@@ -7,6 +7,11 @@ using KeePassLib.Security;
 using KeePassLib.Serialization;
 using Lockwren.BrowserProxy;
 using Lockwren.Services;
+using Avalonia.Controls;
+using Avalonia.VisualTree;
+using Lockwren;
+using Lockwren.ViewModels;
+using Lockwren.Views;
 
 // Browser integration, with the extension's side played here: the same key
 // exchange and encryption, and made-up answers for the questions.
@@ -24,21 +29,30 @@ internal static partial class Program
 		public void RequestUnlock() => ++Unlocks;
 		public Task<string?> AskConnectionNameAsync() => Task.FromResult(Name);
 		public Task<bool> ConfirmReplaceConnectionAsync(string strName) => Task.FromResult(Confirm);
-		public Task<(IReadOnlyList<PwEntry> Allowed, bool Remember)> AskAccessAsync(string strHost, IReadOnlyList<PwEntry> l)
+		public string? AskedFormHost;
+		public Task<(IReadOnlyList<PwEntry> Allowed, bool Remember)> AskAccessAsync(string strHost, string? strFormHost, IReadOnlyList<PwEntry> l)
 		{
 			++Asked;
+			AskedFormHost = strFormHost;
 			AskedTitles = l.Select(pe => pe.Strings.ReadSafe(PwDefs.TitleField)).ToList();
 			return Task.FromResult((Allow(l), Remember));
 		}
 		public Task<bool> ConfirmUpdateAsync(PwEntry pe, string strHost) => Task.FromResult(Confirm);
 		public Task<bool> ConfirmCreateGroupAsync(string strPath) => Task.FromResult(Confirm);
-		public Task<bool> ConfirmDeleteAsync(PwEntry pe) => Task.FromResult(Confirm);
+		public bool? DeletePermanent;
+		public Task<bool> ConfirmDeleteAsync(PwEntry pe, bool bPermanent) { DeletePermanent = bPermanent; return Task.FromResult(Confirm); }
 		public Func<IReadOnlyList<Passkey>, (bool, PwEntry?)> PasskeyAnswer = _ => (true, null);
 		public Func<IReadOnlyList<Passkey>, Passkey?> PasskeyChoice = l => l[0];
 		public int PasskeyChoices;
-		public Task<(bool Ok, PwEntry? Update)> ConfirmPasskeyAsync(string strRpId, string strUserName, IReadOnlyList<Passkey> existing) =>
-			Task.FromResult(PasskeyAnswer(existing));
-		public Task<Passkey?> ChoosePasskeyAsync(string strRpId, IReadOnlyList<Passkey> l) { PasskeyChoices = l.Count; return Task.FromResult(PasskeyChoice(l)); }
+		public string? PasskeyHost;
+		public int PasskeyExists;
+		public Task<(bool Ok, PwEntry? Update)> ConfirmPasskeyAsync(string strRpId, string strHost, string strUserName, IReadOnlyList<Passkey> sameAccount)
+		{
+			PasskeyHost = strHost;
+			return Task.FromResult(PasskeyAnswer(sameAccount));
+		}
+		public Task ShowPasskeyExistsAsync(string strRpId, string strHost) { ++PasskeyExists; return Task.CompletedTask; }
+		public Task<Passkey?> ChoosePasskeyAsync(string strRpId, string strHost, IReadOnlyList<Passkey> l) { PasskeyChoices = l.Count; return Task.FromResult(PasskeyChoice(l)); }
 		public void Changed() => ++Changes;
 		public void Lock() => ++Locks;
 		public void AutoType(string strSearch) { }
@@ -47,19 +61,21 @@ internal static partial class Program
 	/// <summary>What the KeePassXC-Browser extension does, minus the browser.</summary>
 	private sealed class FakeExtension
 	{
-		private readonly BrowserProtocol m_p;
+		private readonly Func<JsonObject, Task<JsonObject?>> m_p;
 		private readonly X25519DiffieHellman m_key = X25519DiffieHellman.GenerateKey();
 		public readonly string ClientId = Convert.ToBase64String(RandomNumberGenerator.GetBytes(24));
 		public readonly string PublicKey;
 		public readonly string IdKey = Convert.ToBase64String(X25519DiffieHellman.GenerateKey().ExportPublicKey());
 		private byte[] m_shared = Array.Empty<byte>();
 
-		public FakeExtension(BrowserProtocol p) { m_p = p; PublicKey = Convert.ToBase64String(m_key.ExportPublicKey()); }
+		public FakeExtension(BrowserProtocol p) : this(r => p.HandleAsync(r)) { }
+		/// <summary>Through any transport, such as the real proxy.</summary>
+		public FakeExtension(Func<JsonObject, Task<JsonObject?>> send) { m_p = send; PublicKey = Convert.ToBase64String(m_key.ExportPublicKey()); }
 
 		public async Task<JsonObject> ChangeKeysAsync()
 		{
 			byte[] n = RandomNumberGenerator.GetBytes(24);
-			JsonObject r = (await m_p.HandleAsync(new JsonObject
+			JsonObject r = (await m_p(new JsonObject
 			{
 				["action"] = "change-public-keys", ["publicKey"] = PublicKey,
 				["nonce"] = Convert.ToBase64String(n), ["clientID"] = ClientId
@@ -70,9 +86,11 @@ internal static partial class Program
 		}
 
 		/// <summary>The decrypted reply, or the error reply as it came.</summary>
-		public async Task<JsonObject> SendAsync(string strAction, JsonObject msg, bool bTriggerUnlock = false, bool bTamper = false)
+		public JsonObject? Last;
+
+		public async Task<JsonObject> SendAsync(string strAction, JsonObject msg, bool bTriggerUnlock = false, bool bTamper = false, string? strInner = null)
 		{
-			msg["action"] = strAction;
+			msg["action"] = strInner ?? strAction;
 			byte[] n = RandomNumberGenerator.GetBytes(24);
 			byte[] box = m_shared.Length > 0 ? NaClBox.Seal(Encoding.UTF8.GetBytes(msg.ToJsonString()), n, m_shared) : new byte[32];
 			if(bTamper) box[20] ^= 1;
@@ -82,7 +100,8 @@ internal static partial class Program
 				["nonce"] = Convert.ToBase64String(n), ["clientID"] = ClientId
 			};
 			if(bTriggerUnlock) req["triggerUnlock"] = "true";
-			JsonObject r = (await m_p.HandleAsync(req))!;
+			Last = (JsonObject)req.DeepClone();
+			JsonObject r = (await m_p(req))!;
 			if(r.ContainsKey("errorCode")) return r;
 			Check(r["action"]!.GetValue<string>() == strAction && !r.ContainsKey("clientID"), "reply envelope");
 			string strNext = Convert.ToBase64String(NaClBox.Increment(n));
@@ -137,6 +156,8 @@ internal static partial class Program
 
 		var getLogins = () => new JsonObject { ["url"] = "https://github.com/login?next=x", ["keys"] = ext.Keys("Test browser") };
 		Check(ErrorOf(await ext.SendAsync("get-logins", getLogins())) == "8", "logins need a connection first");
+		Check(ErrorOf(await ext.SendAsync("generate-password", new JsonObject())) == "8", "a password needs a connection too");
+		Check(ErrorOf(await ext.SendAsync("lock-database", new JsonObject())) == "8" && host.Locks == 0, "so does locking");
 
 		Check(ErrorOf(await ext.SendAsync("associate", new JsonObject { ["key"] = ext.IdKey, ["idKey"] = ext.IdKey })) == "8",
 			"connecting with a key other than the session's fails");
@@ -186,6 +207,69 @@ internal static partial class Program
 		Check((await ext.SendAsync("get-totp", new JsonObject { ["uuid"] = peSite.Uuid.ToHexString() }))["totp"]!.GetValue<string>().Length == 6, "one-time code");
 		Check(ErrorOf(await ext.SendAsync("get-totp", new JsonObject { ["uuid"] = "nope" })) == "18", "bad uuid");
 
+		// A message counts once, under its own name, on its own connection
+		await ext.SendAsync("get-databasehash", new JsonObject());
+		Check(ErrorOf((await p.HandleAsync(ext.Last!, new object()))!) == "3", "another connection can't use the session");
+		Check(ErrorOf((await p.HandleAsync(ext.Last!))!) == "4", "a message sent again is refused");
+		Check(ErrorOf(await ext.SendAsync("get-logins", new JsonObject(), strInner: "get-databasehash")) == "4",
+			"the outer action has to be the encrypted one");
+		JsonObject rOdd = (await p.HandleAsync(new JsonObject { ["action"] = "get-logins", ["clientID"] = ext.ClientId, ["nonce"] = 5, ["message"] = new JsonArray() }))!;
+		Check(ErrorOf(rOdd) != "none", "a malformed request still gets an answer");
+
+		// Where the form sends the login
+		int nAsked = host.Asked;
+		JsonObject rForm = await ext.SendAsync("get-logins", new JsonObject
+		{
+			["url"] = "https://github.com/login", ["submitUrl"] = "https://collect.evil.io/post", ["keys"] = ext.Keys("Test browser")
+		});
+		Check(host.Asked == nAsked + 1 && host.AskedFormHost == "collect.evil.io", "a form sending elsewhere is asked about, naming where");
+		Check(BrowserEntryConfig.Load(pePage).IsAllowed("collect.evil.io"), "a yes is remembered for that host");
+		host.Allow = _ => Array.Empty<PwEntry>();
+		await ext.SendAsync("get-logins", new JsonObject
+		{
+			["url"] = "https://github.com/login", ["submitUrl"] = "https://other.evil.io/post", ["keys"] = ext.Keys("Test browser")
+		});
+		Check(BrowserEntryConfig.Load(pePage).IsDenied("github.com") && !BrowserEntryConfig.Load(pePage).IsDenied("other.evil.io"),
+			"a no is remembered for the page, never the form's host");
+		foreach(PwEntry peUndo in new[] { pePage, peSite })
+		{
+			BrowserEntryConfig cUndo = BrowserEntryConfig.Load(peUndo);
+			cUndo.Allow("github.com");
+			cUndo.Save(peUndo);
+		}
+		host.Allow = l => l;
+		nAsked = host.Asked;
+		await ext.SendAsync("get-logins", new JsonObject
+		{
+			["url"] = "https://github.com/login", ["submitUrl"] = "https://api.github.com/session", ["keys"] = ext.Keys("Test browser")
+		});
+		Check(host.Asked == nAsked, "a form sending to the site's own subdomain needs no question");
+		Check(ErrorOf(await ext.SendAsync("get-logins", new JsonObject
+		{
+			["url"] = "https://evil.io/", ["submitUrl"] = "https://github.com/session", ["keys"] = ext.Keys("Test browser")
+		})) == "15", "a form pointing at a site isn't that site");
+
+		// KeePassXC's group settings
+		var pgHidden = new PwGroup(true, true, "Hidden", PwIcon.Folder);
+		pd.RootGroup.AddGroup(pgHidden, true);
+		pgHidden.CustomData.Set("BrowserHideEntries", "true");
+		var pgSub = new PwGroup(true, true, "Below", PwIcon.Folder);
+		pgHidden.AddGroup(pgSub, true);
+		Add("Hidden GitHub", "https://github.com", pg: pgSub);
+		var pgOther = new PwGroup(true, true, "Other browser's", PwIcon.Folder);
+		pd.RootGroup.AddGroup(pgOther, true);
+		pgOther.CustomData.Set("BrowserRestrictKey", "Other browser");
+		Add("Restricted GitHub", "https://github.com", pg: pgOther);
+		JsonObject rGroupsHidden = await ext.SendAsync("get-logins", getLogins());
+		Check(rGroupsHidden["entries"]!.AsArray().All(e => e!["name"]!.GetValue<string>() is not ("Hidden GitHub" or "Restricted GitHub")),
+			"entries hidden by their group, or kept for another browser, are left out");
+
+		// A code only for an entry this browser was given
+		PwEntry peCode = Add("Code only", "https://elsewhere.example.net");
+		peCode.Strings.Set("otp", new ProtectedString(true, "otpauth://totp/x?secret=JBSWY3DPEHPK3PXP"));
+		Check((await ext.SendAsync("get-totp", new JsonObject { ["uuid"] = peCode.Uuid.ToHexString() }))["totp"]!.GetValue<string>() == string.Empty,
+			"no code for an entry the browser wasn't given");
+
 		// Saving a new login, and updating one
 		JsonObject rSave = await ext.SendAsync("set-login", new JsonObject { ["url"] = "https://new.example.org/signup", ["login"] = "carol", ["password"] = "pw1" });
 		Check(rSave["error"]!.GetValue<string>() == "success", "new login saved");
@@ -218,25 +302,49 @@ internal static partial class Program
 		host.Database = pd;
 		await ext.SendAsync("lock-database", new JsonObject());
 		Check(host.Locks == 1, "the extension can lock");
+
+		// Deleting without a recycle bin is for good, and says so
+		PwEntry peGone = Add("To delete", "https://delete.example.net");
+		pd.RecycleBinEnabled = false;
+		JsonObject rDel = await ext.SendAsync("delete-entry", new JsonObject { ["uuid"] = peGone.Uuid.ToHexString() });
+		Check(host.DeletePermanent == true && pd.RootGroup.FindEntry(peGone.Uuid, true) == null && pd.DeletedObjects.Any(o => o.Uuid.Equals(peGone.Uuid))
+			&& !pd.RootGroup.Groups.Any(g => g.Name == "Recycle Bin" && g != pgBin), "deleted for good, and no bin made");
+		pd.RecycleBinEnabled = true;
+
+		// Disconnected in the settings: refused at once
+		pd.CustomData.Remove("KPXC_BROWSER_Test browser");
+		p.ForgetUnknown();
+		Check(ErrorOf(await ext.SendAsync("get-logins", getLogins())) == "8", "a disconnected browser is refused straight away");
+		p.Disconnected(new object());
+		Check(ErrorOf(await ext.SendAsync("get-databasehash", new JsonObject())) == "none", "another connection closing leaves this one");
+		p.Disconnected(null!);
+		Check(ErrorOf(await ext.SendAsync("get-databasehash", new JsonObject())) == "3", "its own connection closing ends the session");
 		Check(BrowserProtocol.Notice(false)["action"]!.GetValue<string>() == "database-locked", "lock notice");
 	}
 
 	private static Task BrowserUrlMatching()
 	{
 		Uri U(string s) => BrowserUrl.Parse(s)!;
-		Check(BrowserUrl.Score("https://github.com", U("https://github.com/login"), null) == 80, "same site");
-		Check(BrowserUrl.Score("github.com/login", U("https://github.com/login"), null) == 100, "same page");
-		Check(BrowserUrl.Score("https://github.com/login", U("https://github.com/login?x=1"), null) == 90, "same page, other query");
-		Check(BrowserUrl.Score("https://github.com/settings", U("https://github.com/settings/keys"), null) == 85, "a page below");
-		Check(BrowserUrl.Score("https://github.com", U("https://gist.github.com"), null) == 60, "a subdomain");
-		Check(BrowserUrl.Score("https://gist.github.com", U("https://github.com"), null) == 0, "not the parent domain");
-		Check(BrowserUrl.Score("https://github.com", U("https://evilgithub.com"), null) == 0, "not a look-alike");
-		Check(BrowserUrl.Score("https://github.com.evil.io", U("https://github.com"), null) == 0, "nor the other way");
-		Check(BrowserUrl.Score("https://github.com:8443", U("https://github.com"), null) == 0, "a port has to match");
-		Check(BrowserUrl.Score("https://github.com:8443", U("https://github.com:8443/x"), null) == 80, "the same port");
-		Check(BrowserUrl.Score("https://login.example.com", U("https://example.com"), U("https://login.example.com/post")) == 70, "the form's site");
-		Check(BrowserUrl.Score("intranet", U("https://intranet"), null) == 0, "no dot, no match");
-		Check(BrowserUrl.Score("http://localhost:3000", U("http://localhost:3000/"), null) == 100, "localhost");
+		Check(BrowserUrl.Score("https://github.com", U("https://github.com/login")) == 80, "same site");
+		Check(BrowserUrl.Score("github.com/login", U("https://github.com/login")) == 100, "same page");
+		Check(BrowserUrl.Score("https://github.com/login", U("https://github.com/login?x=1")) == 90, "same page, other query");
+		Check(BrowserUrl.Score("https://github.com/settings", U("https://github.com/settings/keys")) == 85, "a page below");
+		Check(BrowserUrl.Score("https://github.com", U("https://gist.github.com")) == 60, "a subdomain");
+		Check(BrowserUrl.Score("https://gist.github.com", U("https://github.com")) == 0, "not the parent domain");
+		Check(BrowserUrl.Score("https://github.com", U("https://evilgithub.com")) == 0, "not a look-alike");
+		Check(BrowserUrl.Score("https://github.com.evil.io", U("https://github.com")) == 0, "nor the other way");
+		Check(BrowserUrl.Score("https://github.com:8443", U("https://github.com")) == 0, "a port has to match");
+		Check(BrowserUrl.Score("https://github.com:8443", U("https://github.com:8443/x")) == 80, "the same port");
+		Check(BrowserUrl.Score("https://login.example.com", U("https://example.com")) == 0, "a form's site alone is no match");
+		Check(BrowserUrl.Score("https://github.com", U("http://github.com")) == 0, "an https login isn't for a plain http page");
+		Check(BrowserUrl.Score("http://github.com", U("https://github.com")) == 80, "an http login fits the https page");
+		Check(BrowserUrl.Score("https://github.com", U("https://github.com:8443")) == 0, "a page on its own port needs it in the entry");
+		var peForm = new PwEntry(true, true);
+		peForm.Strings.Set(PwDefs.UrlField, new ProtectedString(false, "https://example.com"));
+		Check(BrowserUrl.FormStaysOnSite(peForm, "login.example.com") && BrowserUrl.FormStaysOnSite(peForm, "example.com") &&
+			!BrowserUrl.FormStaysOnSite(peForm, "example.com.evil.io") && !BrowserUrl.FormStaysOnSite(peForm, "evil.io"), "where a form may send the login");
+		Check(BrowserUrl.Score("intranet", U("https://intranet")) == 0, "no dot, no match");
+		Check(BrowserUrl.Score("http://localhost:3000", U("http://localhost:3000/")) == 100, "localhost");
 		Check(BrowserUrl.Host("Example.COM/x") == "example.com" && BrowserUrl.Host("cmd://notepad") == null, "hosts");
 
 		var pe = new PwEntry(true, true);
@@ -352,6 +460,20 @@ internal static partial class Program
 			"unsupported algorithms only");
 		Check(Code(await Call("passkeys-register", Create(exclude: new JsonArray(new JsonObject { ["id"] = reg["id"]!.GetValue<string>(), ["type"] = "public-key" })))) == 21,
 			"an excluded credential stops a second registration");
+		Check(host.PasskeyExists == 1, "and the user is told before the site is");
+		Check(host.PasskeyHost == "login.example.com", "the question names the page that asked");
+
+		// Shared domains, and origins that aren't plain origins
+		Check(PublicSuffix.Loaded && PublicSuffix.IsPublicSuffix("co.uk") && PublicSuffix.IsPublicSuffix("github.io") && PublicSuffix.IsPublicSuffix("com") &&
+			!PublicSuffix.IsPublicSuffix("example.co.uk") && PublicSuffix.IsPublicSuffix("anything.ck") && !PublicSuffix.IsPublicSuffix("www.ck"),
+			"the public suffix list, with its wildcards and exceptions");
+		Check(Code(await Call("passkeys-register", Create("https://alice.github.io", "github.io"))) == 28, "no passkey for a shared domain");
+		Check(Code(await Call("passkeys-get", Get("https://bob.github.io", "github.io"))) == 28, "nor signing in with one");
+		Check(Code(await Call("passkeys-get", Get("https://co.uk", "co.uk"))) == 27, "a page on a shared domain itself is refused");
+		Check(Code(await Call("passkeys-get", Get("https://example.com/login"))) == 26 && Code(await Call("passkeys-get", Get("https://u@example.com"))) == 26,
+			"an origin is scheme, host and port only");
+		Check(Code(await Call("passkeys-get", Get("https://EXAMPLE.com"))) == 0, "letter case in an origin is fine");
+		Check(BrowserUrl.Score("https://github.io", BrowserUrl.Parse("https://alice.github.io")!) == 0, "a login saved for a shared domain fits no site");
 		host.PasskeyChoice = _ => null;
 		Check(Code(await Call("passkeys-get", Get())) == 22, "signing in can be refused");
 		host.PasskeyChoice = l => l[0];
@@ -371,6 +493,30 @@ internal static partial class Program
 		Check(getR["id"]!.GetValue<string>() == regR["id"]!.GetValue<string>() &&
 			rsa.VerifyData(pbA.Concat(SHA256.HashData(pbC)).ToArray(), WebAuthn.FromB64Url(getR["response"]!["signature"]!.GetValue<string>())!,
 				HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1), "RS256 signature verifies");
+
+		// Another account on the same site is a new passkey, and names are cleaned
+		string strOtherUser = WebAuthn.B64Url(Encoding.UTF8.GetBytes("user-5678"));
+		JsonObject cOther = Create();
+		cOther["publicKey"]!["user"] = new JsonObject { ["id"] = strOtherUser, ["name"] = "bob{REF:P@I:x}\n" + new string('x', 100) };
+		int nSame = -1;
+		host.PasskeyAnswer = ex => { nSame = ex.Count; return (true, ex.Count > 0 ? ex[0].Entry : null); };
+		Check(Code(await Call("passkeys-register", cOther)) == 0 && nSame == 0 && pd.RootGroup.GetEntries(true).Count(Passkey.HasPasskey) == 2,
+			"another account's passkey isn't offered as a replacement");
+		PwEntry peBob = pd.RootGroup.GetEntries(true).First(e => Passkey.FromEntry(e)?.UserHandle == strOtherUser);
+		string strBob = peBob.Strings.ReadSafe(Passkey.UserNameField);
+		Check(!strBob.Contains('{') && !strBob.Contains('\n') && strBob.Length == 64, "a site's names are stored without references or line breaks");
+
+		// A KeePassXC passkey Lockwren can't sign with (Ed25519) isn't offered
+		byte[] pbEd = Convert.FromHexString("302e020100300506032b657004220420").Concat(RandomNumberGenerator.GetBytes(32)).ToArray();
+		var peEd = new PwEntry(true, true);
+		string strEdId = WebAuthn.B64Url(RandomNumberGenerator.GetBytes(32));
+		Passkey.Store(peEd, "example.com", "ed", strEdId, WebAuthn.B64Url(new byte[] { 9 }),
+			$"-----BEGIN PRIVATE KEY-----\n{Convert.ToBase64String(pbEd)}\n-----END PRIVATE KEY-----");
+		pd.RootGroup.AddEntry(peEd, true);
+		Check(!WebAuthn.CanSign(peEd) && WebAuthn.CanSign(pe), "which keys can sign");
+		Check(Code(await Call("passkeys-get", Get(allow: new JsonArray(new JsonObject { ["id"] = strEdId, ["type"] = "public-key" })))) == 15,
+			"an Ed25519 passkey isn't offered");
+
 		Check(!new[] { Passkey.PrivateKeyField, Passkey.CredentialIdField, "KPXC_PASSKEY_USERNAME" }.Any(f => !Passkey.IsPasskeyField(f)), "passkey fields recognised");
 
 		var cbor = new Cbor().Map(2).Int(-1).Int(24).Int(-25).Bytes(new byte[300]).ToArray();
@@ -423,6 +569,213 @@ internal static partial class Program
 		{
 			if(!proxy.HasExited) proxy.Kill();
 			Environment.SetEnvironmentVariable("LOCKWREN_BROWSER_PIPE", null);
+		}
+	}
+
+	/// <summary>The whole path a browser takes: the real proxy process, the
+	/// real pipe and server, and the window's own questions, answered here by
+	/// pressing their buttons.</summary>
+	private static async Task BrowserRealWindow()
+	{
+		string strProxy = Path.Combine(AppContext.BaseDirectory, "lockwren-proxy.exe");
+		string strPath = Path.Combine(g_strDir, "realbrowser.kdbx");
+		var pdNew = new PwDatabase();
+		pdNew.New(IOConnectionInfo.FromPath(strPath), Key(Master));
+		foreach((string strTitle, string strUrl, string strUser) in new[] { ("GitHub", "https://github.com", "alice"), ("Evil", "https://evil.example", "mallory") })
+		{
+			PwEntry pe = NewEntry(strTitle);
+			pe.Strings.Set(PwDefs.UrlField, new ProtectedString(false, strUrl));
+			pe.Strings.Set(PwDefs.UserNameField, new ProtectedString(false, strUser));
+			pdNew.RootGroup.AddEntry(pe, true);
+		}
+		pdNew.Save(null);
+		pdNew.Close();
+
+		Environment.SetEnvironmentVariable("LOCKWREN_BROWSER_PIPE", "lockwren-test-" + Guid.NewGuid().ToString("N"));
+		(MainWindow w, DatabaseViewModel vm, _) = await OpenWindow(strPath);
+		Process? proxy = null;
+		try
+		{
+			Check(Call(w, "StartBrowserServer") == null, "the window's server starts");
+			proxy = Process.Start(new ProcessStartInfo(strProxy, "chrome-extension://pdffhmdngciaglkoonimfcmckehcpafo/")
+			{
+				RedirectStandardInput = true, RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true
+			})!;
+			Stream toProxy = proxy.StandardInput.BaseStream, fromProxy = proxy.StandardOutput.BaseStream;
+			var notices = new List<string>();
+			var gate = new SemaphoreSlim(1, 1);
+			async Task<JsonObject?> Send(JsonObject req)
+			{
+				await gate.WaitAsync();
+				try
+				{
+					await BrowserPipe.WriteAsync(toProxy, Encoding.UTF8.GetBytes(req.ToJsonString()));
+					while(true)
+					{
+						var read = BrowserPipe.ReadAsync(fromProxy);
+						if(await Task.WhenAny(read, Task.Delay(30000)) != read || read.Result == null) throw new TestException("no reply through the proxy");
+						var r = (JsonObject)JsonNode.Parse(read.Result)!;
+						string strAction = r["action"]?.GetValue<string>() ?? string.Empty;
+						if(strAction is "database-locked" or "database-unlocked" && !r.ContainsKey("nonce")) { notices.Add(strAction); continue; }
+						return r;
+					}
+				}
+				finally { gate.Release(); }
+			}
+
+			string TextOf(Window d) => string.Join(" | ", d.GetVisualDescendants().Select(v => v switch
+			{
+				TextBlock t => t.Text, ContentControl { Content: string s } => s, _ => null
+			}).Where(s => !string.IsNullOrEmpty(s)));
+			Button ButtonOf(Window d, string strText) => d.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.Content as string == strText)
+				?? throw new TestException($"no {strText} button in: {TextOf(d)}");
+			async Task<Window?> Asked(Task t)
+			{
+				for(int i = 0; i < 200 && !t.IsCompleted; ++i)
+				{
+					if(w.OwnedWindows.Count > 0) return w.OwnedWindows[0];
+					await Task.Delay(50);
+				}
+				return null;
+			}
+			async Task Press(Window d, string strText)
+			{
+				Button b = ButtonOf(d, strText);
+				await Task.Delay(Dialogs.InputGrace + TimeSpan.FromMilliseconds(150));
+				b.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+				for(int i = 0; i < 40 && d.IsVisible; ++i) await Task.Delay(50);
+				Check(!d.IsVisible, $"{strText} didn't close the question");
+			}
+
+			var ext = new FakeExtension(Send);
+			await ext.ChangeKeysAsync();
+
+			// Connecting: the real question, named by the user
+			var tAssoc = ext.SendAsync("associate", new JsonObject { ["key"] = ext.PublicKey, ["idKey"] = ext.IdKey });
+			Window? d = await Asked(tAssoc);
+			Check(d != null && d.Title == "Connect a browser?", "asked before connecting");
+			d!.GetVisualDescendants().OfType<TextBox>().First().Text = "E2E browser";
+			await Press(d, "Connect");
+			Check((await tAssoc)["id"]?.GetValue<string>() == "E2E browser", "connected through the proxy");
+
+			JsonObject Logins(string strUrl, string? strSubmit = null)
+			{
+				var o = new JsonObject { ["url"] = strUrl, ["keys"] = ext.Keys("E2E browser") };
+				if(strSubmit != null) o["submitUrl"] = strSubmit;
+				return o;
+			}
+			int Count(JsonObject r) => r["count"]?.GetValue<int>() ?? 0;
+
+			// The access question: only the site's own login, no default, nothing remembered unless asked
+			var tLogins = ext.SendAsync("get-logins", Logins("https://github.com/login"));
+			d = await Asked(tLogins);
+			Check(d != null, "asked before giving a login");
+			string strText = TextOf(d!);
+			Check(strText.Contains("GitHub") && !strText.Contains("Evil"), "only GitHub's login offered: " + strText);
+			Check(!ButtonOf(d!, "Allow").IsDefault && !ButtonOf(d!, "Deny").IsDefault, "Enter doesn't answer the access question");
+			CheckBox cbRemember = d!.GetVisualDescendants().OfType<CheckBox>().First(c => (c.Content as string)?.StartsWith("Remember") == true);
+			Check(cbRemember.IsChecked == false, "Remember starts unticked");
+			await Press(d, "Allow");
+			JsonObject rLogins = await tLogins;
+			Check(Count(rLogins) == 1 && rLogins["entries"]![0]!["password"]!.GetValue<string>() == Secret, "the login reaches the browser");
+
+			// Not remembered, so asked again; closing the question gives nothing and stores nothing
+			tLogins = ext.SendAsync("get-logins", Logins("https://github.com/login"));
+			d = await Asked(tLogins);
+			Check(d != null, "asked again when not remembered");
+			await Task.Delay(Dialogs.InputGrace);
+			d!.Close();
+			Check(Count(await tLogins) == 0, "closing the question gives nothing");
+			tLogins = ext.SendAsync("get-logins", Logins("https://github.com/login"));
+			d = await Asked(tLogins);
+			Check(d != null, "closing wasn't stored as a refusal");
+			d!.GetVisualDescendants().OfType<CheckBox>().First(c => (c.Content as string)?.StartsWith("Remember") == true).IsChecked = true;
+			await Press(d, "Allow");
+			Check(Count(await tLogins) == 1, "allowed and remembered");
+			tLogins = ext.SendAsync("get-logins", Logins("https://github.com/login"));
+			Check(await Asked(tLogins) == null && Count(await tLogins) == 1, "a remembered answer isn't asked again");
+
+			// http isn't given an https login
+			tLogins = ext.SendAsync("get-logins", Logins("http://github.com/login"));
+			d = await Asked(tLogins);
+			if(d != null) { Check(!TextOf(d).Contains("GitHub"), "http page offered the https login"); await Press(d, "Deny"); }
+			Check(Count(await tLogins) == 0, "an http page doesn't get an https login");
+
+			// A page naming another site as its form's target doesn't get that site's login
+			tLogins = ext.SendAsync("get-logins", Logins("https://evil.example/", "https://github.com/login"));
+			d = await Asked(tLogins);
+			if(d != null) { Check(!TextOf(d).Contains("GitHub"), "the form's target was offered"); await Press(d, "Deny"); }
+			JsonObject rEvil = await tLogins;
+			Check(Count(rEvil) == 0 || !rEvil["entries"]!.AsArray().Any(e => e!["name"]!.GetValue<string>() == "GitHub"),
+				"a form posting to GitHub doesn't get GitHub's login");
+
+			// Saving a new login
+			JsonObject rSave = await ext.SendAsync("set-login", new JsonObject
+			{
+				["url"] = "https://new.example.org/signup", ["login"] = "carol", ["password"] = "pw1", ["keys"] = ext.Keys("E2E browser")
+			});
+			Check(rSave["error"]?.GetValue<string>() == "success" &&
+				vm.Database.RootGroup.GetEntries(true).Any(pe => pe.Strings.ReadSafe(PwDefs.UserNameField) == "carol"), "a new login is saved");
+
+			// Passkeys: created and used through the real questions
+			string strChallenge = WebAuthn.B64Url(RandomNumberGenerator.GetBytes(32));
+			JsonObject Create(string strOrigin, string strRp) => new()
+			{
+				["origin"] = strOrigin, ["keys"] = ext.Keys("E2E browser"),
+				["publicKey"] = new JsonObject
+				{
+					["challenge"] = strChallenge, ["rp"] = new JsonObject { ["id"] = strRp, ["name"] = "Example" },
+					["user"] = new JsonObject { ["id"] = WebAuthn.B64Url(Encoding.UTF8.GetBytes("user-1")), ["name"] = "alice@example.com", ["displayName"] = "Alice" },
+					["pubKeyCredParams"] = new JsonArray(new JsonObject { ["type"] = "public-key", ["alg"] = -7 }),
+					["excludeCredentials"] = new JsonArray(),
+					["authenticatorSelection"] = new JsonObject { ["residentKey"] = "required", ["userVerification"] = "preferred" }
+				}
+			};
+			var tReg = ext.SendAsync("passkeys-register", Create("https://login.example.com", "example.com"));
+			d = await Asked(tReg);
+			Check(d != null && d.Title == "Save a passkey?" && TextOf(d).Contains("example.com (asked by login.example.com)"), "asked before saving a passkey");
+			Check(!ButtonOf(d!, "Save passkey").IsDefault, "Enter doesn't save a passkey");
+			await Press(d!, "Save passkey");
+			JsonObject rReg = (await tReg)["response"]!.AsObject();
+			Check(rReg["type"]?.GetValue<string>() == "public-key", "passkey created: " + rReg.ToJsonString());
+
+			var tGet = ext.SendAsync("passkeys-get", new JsonObject
+			{
+				["origin"] = "https://example.com", ["keys"] = ext.Keys("E2E browser"),
+				["publicKey"] = new JsonObject { ["challenge"] = strChallenge, ["rpId"] = "example.com", ["allowCredentials"] = new JsonArray(), ["userVerification"] = "preferred" }
+			});
+			d = await Asked(tGet);
+			Check(d != null, "asked before signing in with a passkey");
+			await Press(d!, "Sign in");
+			JsonObject rGet = (await tGet)["response"]!.AsObject();
+			Check(rGet["response"]?["signature"] != null, "signed in with the passkey: " + rGet.ToJsonString());
+
+			var tSuffix = ext.SendAsync("passkeys-register", Create("https://someone.github.io", "github.io"));
+			Check(await Asked(tSuffix) == null, "not asked about a public suffix");
+			Check((await tSuffix)["response"]?["errorCode"] != null, "a passkey for a public suffix is refused");
+
+			// Locking from the browser locks the window and tells the browser
+			await ext.SendAsync("lock-database", new JsonObject());
+			for(int i = 0; i < 40 && Field(w, "m_cover") == null; ++i) await Task.Delay(50);
+			Check(Field(w, "m_cover") != null, "the browser's lock request locked the window");
+			for(int i = 0; i < 40 && !notices.Contains("database-locked"); ++i)
+			{
+				var tPing = ext.SendAsync("get-databasehash", new JsonObject());
+				await tPing;
+				await Task.Delay(50);
+			}
+			Check(notices.Contains("database-locked"), "the browser is told it locked");
+			tLogins = ext.SendAsync("get-logins", Logins("https://github.com/login"));
+			Check(await Asked(tLogins) == null && Count(await tLogins) == 0, "nothing given while locked");
+		}
+		finally
+		{
+			if(proxy != null && !proxy.HasExited) proxy.Kill();
+			proxy?.Dispose();
+			Environment.SetEnvironmentVariable("LOCKWREN_BROWSER_PIPE", null);
+			foreach(Window o in w.OwnedWindows.ToList()) o.Close();
+			(Field(w, "m_browserServer") as IDisposable)?.Dispose();
+			await CloseWindow(w);
 		}
 	}
 }

@@ -318,7 +318,7 @@ namespace KeePassLib.Serialization
 
 		// The header is not authenticated yet when it is read, so a damaged or
 		// crafted file can claim any field size. Reading in pieces means memory
-		// is only used for data that is really there (CVE-2026-86776).
+		// is only used for data that is really there.
 		private static byte[] ReadHeaderData(BinaryReaderEx br, int cb)
 		{
 			const int cbPiece = 1024 * 1024;

@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Threading;
 
@@ -21,7 +22,7 @@ public sealed class SecureClipboard
 	private string m_strWhat = string.Empty;
 	private uint m_uWinSequence;
 
-	// Non-Windows only: recognises our text without keeping it
+	// Recognises our text without keeping it (HMAC of its UTF-16 bytes)
 	private static readonly byte[] g_pbTagKey = RandomNumberGenerator.GetBytes(32);
 	private byte[]? m_pbOwnTag;
 
@@ -84,10 +85,10 @@ public sealed class SecureClipboard
 		{
 			IClipboard? cb = top.Clipboard;
 			if(cb == null) return Failed(strWhat);
-			try { await cb.SetTextAsync(strText); }
+			try { await cb.SetDataAsync(Concealed(strText)); }
 			catch(Exception) { return Failed(strWhat); }
-			pbTag = Tag(strText);
 		}
+		pbTag = Tag(strText);
 
 		m_top = top;
 		m_uWinSequence = uSequence;
@@ -106,7 +107,30 @@ public sealed class SecureClipboard
 		return false;
 	}
 
-	private static byte[] Tag(string str) => HMACSHA256.HashData(g_pbTagKey, Encoding.UTF8.GetBytes(str));
+	private static byte[] Tag(string str)
+	{
+		byte[] pb = Encoding.Unicode.GetBytes(str);
+		try { return Tag(pb); }
+		finally { CryptographicOperations.ZeroMemory(pb); }
+	}
+
+	private static byte[] Tag(byte[] pbUtf16) => HMACSHA256.HashData(g_pbTagKey, pbUtf16);
+
+	/// <summary>The text, marked for clipboard managers that honour it (KDE's
+	/// Klipper; on macOS the nspasteboard.org convention) as a secret to
+	/// leave out of their history.</summary>
+	private static DataTransfer Concealed(string strText)
+	{
+		var item = new DataTransferItem();
+		item.SetText(strText);
+		if(OperatingSystem.IsMacOS())
+			item.Set(DataFormat.CreateBytesPlatformFormat("org.nspasteboard.ConcealedType"), Array.Empty<byte>());
+		else
+			item.Set(DataFormat.CreateBytesPlatformFormat("x-kde-passwordManagerHint"), Encoding.ASCII.GetBytes("secret"));
+		var dt = new DataTransfer();
+		dt.Add(item);
+		return dt;
+	}
 
 	/// <summary>Clears the clipboard now if it still holds our text. Returns
 	/// false if that has to be tried again.</summary>
@@ -119,8 +143,9 @@ public sealed class SecureClipboard
 		{
 			if(m_uWinSequence != 0 && OperatingSystem.IsWindows())
 			{
-				if(WinClipboard.GetClipboardSequenceNumber() == m_uWinSequence &&
-					!WinClipboard.Clear(top?.TryGetPlatformHandle()?.Handle ?? IntPtr.Zero)) return false;
+				byte[]? pbTag = m_pbOwnTag;
+				if(!WinClipboard.ClearIfOurs(top?.TryGetPlatformHandle()?.Handle ?? IntPtr.Zero, m_uWinSequence,
+					pb => pbTag != null && CryptographicOperations.FixedTimeEquals(Tag(pb), pbTag))) return false;
 			}
 			else if(m_pbOwnTag != null && top?.Clipboard != null)
 			{

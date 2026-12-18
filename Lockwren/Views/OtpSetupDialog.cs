@@ -29,6 +29,7 @@ public static class OtpSetupDialog
 		var key = new TextBox
 		{
 			PasswordChar = '•', // Kept from input methods and accessibility tools until shown
+			Classes = { "secret" }, // And from input methods when shown too
 			IsUndoEnabled = false,
 			PlaceholderText = "Setup key or otpauth:// link",
 			FontFamily = (FontFamily)Application.Current!.FindResource("KpMono")!

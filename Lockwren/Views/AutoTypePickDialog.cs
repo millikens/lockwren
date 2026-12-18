@@ -8,16 +8,25 @@ using Lockwren.Services;
 
 namespace Lockwren.Views;
 
-/// <summary>Asks which entry to type when several fit the window.</summary>
+/// <summary>
+/// Asks before auto-type types: which entry, if several fit, and whether to
+/// type at all when the match was a guess (a title or website in the window
+/// title) or the entry types something other than the usual login. Shows the
+/// window and program it would go to, and any unusual sequence in full.
+/// </summary>
 public static class AutoTypePickDialog
 {
-	public static Task<AutoTypeCandidate?> ShowAsync(Window owner, string strWindow, IReadOnlyList<AutoTypeCandidate> l)
+	/// <summary>Keys pressed this soon after it opens are ignored, so typing
+	/// already under way (or a program pressing Enter) can't answer it.</summary>
+	private static readonly TimeSpan InputGrace = TimeSpan.FromMilliseconds(500);
+
+	public static Task<AutoTypeCandidate?> ShowAsync(Window owner, string strWindow, string strProgram, IReadOnlyList<AutoTypeCandidate> l)
 	{
 		var w = new Window
 		{
-			Title = "Choose an entry",
+			Title = l.Count == 1 ? "Auto-type" : "Choose an entry",
 			SizeToContent = SizeToContent.Height,
-			Width = 460,
+			Width = 480,
 			CanResize = false,
 			ShowInTaskbar = false,
 			WindowStartupLocation = WindowStartupLocation.CenterOwner
@@ -31,8 +40,14 @@ public static class AutoTypePickDialog
 			string strGroup = pe.ParentGroup?.ParentGroup != null ? pe.ParentGroup.Name : string.Empty;
 			var item = new StackPanel { Spacing = 2, Margin = new Thickness(2, 4), Tag = c };
 			item.Children.Add(new TextBlock { Text = pe.Strings.ReadSafe(PwDefs.TitleField), FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
-			string strDetail = string.Join(" · ", new[] { strUser, strGroup }.Where(s => s.Length > 0));
+			string strDetail = string.Join(" · ", new[] { strUser, strGroup, Why(c) }.Where(s => s.Length > 0));
 			if(strDetail.Length > 0) item.Children.Add(new TextBlock { Text = strDetail, Opacity = 0.7, TextTrimming = TextTrimming.CharacterEllipsis });
+			if(!AutoTypeSequence.IsDefault(c.Sequence))
+				item.Children.Add(new TextBlock
+				{
+					Text = "Types: " + Shorten(c.Sequence), FontFamily = new FontFamily("Cascadia Mono, Consolas, monospace"),
+					FontSize = 12, TextWrapping = TextWrapping.Wrap, Foreground = Brushes.DarkOrange
+				});
 			list.Items.Add(item);
 		}
 		list.SelectedIndex = 0;
@@ -41,8 +56,11 @@ public static class AutoTypePickDialog
 		ok.Classes.Add("accent");
 		var cancel = new Button { Content = "Cancel", MinWidth = 96, HorizontalContentAlignment = HorizontalAlignment.Center };
 
+		DateTime dtOpened = DateTime.MaxValue;
+		bool TooSoon() => DateTime.UtcNow - dtOpened < InputGrace;
 		void Choose()
 		{
+			if(TooSoon()) return;
 			if(list.SelectedItem is StackPanel { Tag: AutoTypeCandidate c }) w.Close(c);
 		}
 		ok.Click += (_, _) => Choose();
@@ -55,13 +73,19 @@ public static class AutoTypePickDialog
 		};
 		w.Opened += (_, _) =>
 		{
+			dtOpened = DateTime.UtcNow;
 			list.Focus();
 			(list.ContainerFromIndex(0) as Control)?.Focus();
 		};
 
+		string strWhere = strProgram.Length > 0 ? $"“{Shorten(strWindow)}” ({strProgram})" : $"“{Shorten(strWindow)}”";
 		var panel = new StackPanel { Margin = new Thickness(24), Spacing = 8 };
-		panel.Children.Add(new TextBlock { Text = "Which entry?", FontSize = 18, FontWeight = FontWeight.SemiBold });
-		panel.Children.Add(new TextBlock { Text = $"Several entries fit “{strWindow}”. Lockwren will type the one you choose there.", TextWrapping = TextWrapping.Wrap });
+		panel.Children.Add(new TextBlock { Text = l.Count == 1 ? "Type this login?" : "Which entry?", FontSize = 18, FontWeight = FontWeight.SemiBold });
+		panel.Children.Add(new TextBlock
+		{
+			Text = l.Count == 1 ? $"Lockwren will type it into {strWhere}." : $"Several entries fit {strWhere}. Lockwren will type the one you choose there.",
+			TextWrapping = TextWrapping.Wrap
+		});
 		panel.Children.Add(list);
 		panel.Children.Add(new StackPanel
 		{
@@ -72,5 +96,19 @@ public static class AutoTypePickDialog
 		w.Content = panel;
 
 		return w.ShowDialog<AutoTypeCandidate?>(owner);
+	}
+
+	private static string Why(AutoTypeCandidate c) => c.Kind switch
+	{
+		AutoTypeMatchKind.Rule => "window rule “" + Shorten(c.Rule, 40) + "”",
+		AutoTypeMatchKind.Title => "its title is in the window's name",
+		AutoTypeMatchKind.Host => "its website is in the window's name",
+		_ => string.Empty
+	};
+
+	private static string Shorten(string s, int nMax = 200)
+	{
+		s = s.ReplaceLineEndings(" ");
+		return s.Length > nMax ? s[..nMax] + "…" : s;
 	}
 }

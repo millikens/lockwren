@@ -30,7 +30,7 @@ public static class MasterKeyDialog
 
 		TextBox Secret(string strName)
 		{
-			var tb = new TextBox { PasswordChar = '•', IsUndoEnabled = false };
+			var tb = new TextBox { PasswordChar = '•', IsUndoEnabled = false, Classes = { "secret" } };
 			Avalonia.Automation.AutomationProperties.SetName(tb, strName);
 			return tb;
 		}
@@ -79,7 +79,7 @@ public static class MasterKeyDialog
 				AllowMultiple = false
 			});
 			string? strPath = l.Count > 0 ? l[0].TryGetLocalPath() : null;
-			if(strPath != null) { strKeyFile = strPath; UpdateKeyFile(); }
+			if(strPath != null && w.IsVisible) { strKeyFile = strPath; UpdateKeyFile(); }
 		};
 		create.Click += async (_, _) =>
 		{
@@ -88,10 +88,10 @@ public static class MasterKeyDialog
 				Title = "Create key file",
 				SuggestedFileName = (strDbName.Length > 0 ? strDbName : "Database") + ".keyx",
 				DefaultExtension = "keyx",
-				ShowOverwritePrompt = true
+				ShowOverwritePrompt = false // Refused below instead: a key file is never replaced
 			});
 			string? strPath = f?.TryGetLocalPath();
-			if(strPath == null) return;
+			if(strPath == null || !w.IsVisible) return; // Closed meanwhile (locked)
 			try
 			{
 				MasterKeyChange.CreateKeyFile(strPath);
@@ -116,6 +116,22 @@ public static class MasterKeyDialog
 			if(bAsking) return;
 			string strNew = newPw.Text ?? string.Empty;
 			string strConfirm = show.IsChecked == true ? strNew : confirm.Text ?? string.Empty;
+			string strCurrent = current.Text ?? string.Empty;
+			if(MasterKeyChange.HasPassword(keyCurrent) && strCurrent.Length > 0)
+			{
+				bAsking = true;
+				ok.IsEnabled = false;
+				bool bRight = await MasterKeyChange.CheckCurrentPasswordAsync(keyCurrent, strCurrent);
+				ok.IsEnabled = true;
+				bAsking = false;
+				if(!w.IsVisible) return;
+				if(!bRight)
+				{
+					error.Text = "The current master password is wrong.";
+					error.IsVisible = true;
+					return;
+				}
+			}
 			string? strError = MasterKeyChange.Build(keyCurrent, current.Text ?? string.Empty, strNew, strConfirm,
 				strKeyFile, out CompositeKey? key);
 			error.Text = strError ?? string.Empty;
@@ -145,8 +161,8 @@ public static class MasterKeyDialog
 		panel.Children.Add(new TextBlock { Text = "Change master key", FontSize = 18, FontWeight = FontWeight.SemiBold });
 		panel.Children.Add(new TextBlock
 		{
-			Text = "The new key is used from the next save, which happens straight away. Copies of the file made before now, " +
-				"such as backups or synced copies, still open with the old key.",
+			Text = "Lockwren saves with the new key straight away; if that save fails, the old key stays. Copies of the file made " +
+				"before now, such as backups or synced copies, still open with the old key.",
 			TextWrapping = TextWrapping.Wrap
 		});
 		if(bHasPassword) { panel.Children.Add(Label("Current master password")); panel.Children.Add(current); }

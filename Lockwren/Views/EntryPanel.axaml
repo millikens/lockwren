@@ -130,7 +130,7 @@
             <TextBlock Text="Password" Classes="fieldLabel" />
             <TextBlock x:Name="StrengthText" Grid.Column="1" FontSize="12" FontWeight="SemiBold" />
           </Grid>
-          <TextBox x:Name="PasswordBox" Classes="field" IsUndoEnabled="False" FontFamily="{StaticResource KpMono}"
+          <TextBox x:Name="PasswordBox" Classes="field secret" IsUndoEnabled="False" FontFamily="{StaticResource KpMono}"
                    AutomationProperties.Name="Password">
             <TextBox.InnerRightContent>
               <StackPanel Orientation="Horizontal">
@@ -191,6 +191,10 @@
             <TextBlock x:Name="OtpCodeText" FontFamily="{StaticResource KpMono}" FontSize="20" FontWeight="SemiBold"
                        VerticalAlignment="Center" Margin="11,0,0,0" AutomationProperties.Name="One-time code" />
             <StackPanel Grid.Column="1" Orientation="Horizontal">
+              <ToggleButton x:Name="OtpRevealToggle" Classes="iconButton" Click="OnOtpReveal" ToolTip.Tip="Show code"
+                            AutomationProperties.Name="Show one-time code">
+                <Path x:Name="OtpRevealIcon" Classes="icon" />
+              </ToggleButton>
               <Button x:Name="OtpCopyButton" Classes="iconButton" Click="OnCopyOtp" ToolTip.Tip="Copy code (Ctrl+T)"
                       AutomationProperties.Name="Copy one-time code">
                 <Path Classes="icon" Data="{x:Static svc:Icons.Copy}" />
@@ -214,6 +218,13 @@
             <TextBlock Text="Set up one-time code" VerticalAlignment="Center" />
           </StackPanel>
         </Button>
+
+        <!-- Auto-type: shown only when the entry types something other than the usual login, or has window rules -->
+        <StackPanel x:Name="AutoTypeSection" IsVisible="False">
+          <TextBlock Text="Auto-type" Classes="fieldLabel" />
+          <TextBlock x:Name="AutoTypeText" Margin="11,4,0,0" TextWrapping="Wrap" FontSize="12"
+                     FontFamily="{StaticResource KpMono}" />
+        </StackPanel>
 
         <!-- Passkey: which site and account; the key itself is never shown -->
         <StackPanel x:Name="PasskeySection" IsVisible="False">

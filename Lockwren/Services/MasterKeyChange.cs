@@ -22,6 +22,30 @@ public static class MasterKeyChange
 		return kpOld.KeyData.Equals(kpNew.KeyData, false);
 	}
 
+	/// <summary>True if the file is the key file in this key (or the key has
+	/// none to compare with).</summary>
+	public static bool IsCurrentKeyFile(CompositeKey key, string? strKeyFile)
+	{
+		if(key.GetUserKey(typeof(KcpKeyFile)) is not KcpKeyFile kfOld) return true;
+		if(strKeyFile == null) return false;
+		try { return kfOld.KeyData.Equals(new KcpKeyFile(strKeyFile).KeyData, false); }
+		catch(Exception) { return false; } // Not a key file at all
+	}
+
+	private static int g_nWrong;
+
+	/// <summary>Like IsCurrentPassword, but a wrong password is answered only
+	/// after a wait that doubles with each wrong try (up to half a minute):
+	/// this is a quick comparison, not the file's slow key derivation, so
+	/// guesses would otherwise cost nothing.</summary>
+	public static async Task<bool> CheckCurrentPasswordAsync(CompositeKey key, string strPassword)
+	{
+		if(IsCurrentPassword(key, strPassword)) { g_nWrong = 0; return true; }
+		++g_nWrong;
+		if(g_nWrong > 2) await Task.Delay(TimeSpan.FromSeconds(Math.Min(30, 1 << Math.Min(g_nWrong - 3, 5))));
+		return false;
+	}
+
 	/// <summary>Builds the new key, or returns what's wrong (key is then null).
 	/// A weak password is allowed here; the caller asks about it.</summary>
 	public static string? Build(CompositeKey keyCurrent, string strCurrent, string strNew, string strConfirm,
@@ -54,6 +78,31 @@ public static class MasterKeyChange
 		finally { CryptographicOperations.ZeroMemory(pb); }
 	}
 
-	/// <summary>Writes a new random key file (KeePass's .keyx format).</summary>
-	public static void CreateKeyFile(string strPath) => KcpKeyFile.Create(strPath, null);
+	/// <summary>Writes a new random key file (KeePass's .keyx format). Never
+	/// over another file: that could be the key another database needs, and
+	/// overwriting it would lock that database for good. Written beside it
+	/// first and moved into place whole, then read back.</summary>
+	public static void CreateKeyFile(string strPath)
+	{
+		strPath = Path.GetFullPath(strPath);
+		if(File.Exists(strPath) || Directory.Exists(strPath))
+			throw new IOException("A file with that name is already there. Key files are never replaced, in case a database needs it. Choose a new name.");
+		string strTmp = Path.Combine(Path.GetDirectoryName(strPath)!, "." + Path.GetFileName(strPath) + "." + Guid.NewGuid().ToString("N")[..8] + ".tmp");
+		try
+		{
+			// Linux and macOS: the owner's alone, rather than the default
+			// mode that lets every user of the computer read it
+			if(!OperatingSystem.IsWindows())
+				using(new FileStream(strTmp, new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write,
+					UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite })) { }
+			KcpKeyFile.Create(strTmp, null);
+			_ = new KcpKeyFile(strTmp, true); // Reads back as a key
+			File.Move(strTmp, strPath, false); // Fails if something appeared there meanwhile
+		}
+		finally
+		{
+			try { if(File.Exists(strTmp)) File.Delete(strTmp); }
+			catch(Exception ex) when(ex is IOException or UnauthorizedAccessException) { }
+		}
+	}
 }

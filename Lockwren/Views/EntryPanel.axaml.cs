@@ -81,7 +81,11 @@ public partial class EntryPanel : UserControl
 		SetEditable(false);
 		IsVisible = false;
 		// Colours come from the theme, which is only known once on screen
-		AttachedToVisualTree += (_, _) => { if(!m_bEditing && m_entry != null) UpdateStrength(Secrets.EstimateBits(m_entry)); };
+		AttachedToVisualTree += (_, _) =>
+		{
+			if(!m_bEditing && m_entry != null) UpdateStrength(Secrets.EstimateBits(m_entry));
+			UpdateOtp(); // The timer stopped while off screen; a code left showing would be stale
+		};
 		GenerateButton.Flyout!.Closed += (_, _) => GeneratedText.Text = string.Empty;
 		DetachedFromVisualTree += (_, _) => m_otpTimer?.Stop();
 	}
@@ -94,6 +98,7 @@ public partial class EntryPanel : UserControl
 	public void ShowEntry(PwEntry? pe)
 	{
 		if(m_bEditing) return;
+		if(pe != m_entry) m_bOtpShown = false;
 		m_entry = pe;
 		IsVisible = pe != null;
 		if(pe == null)
@@ -139,9 +144,24 @@ public partial class EntryPanel : UserControl
 		LoadCustomFields(pe);
 		LoadAttachments(pe);
 		UpdateOtp();
+		ShowAutoTypeSettings(pe);
 		Passkey? k = Passkey.FromEntry(pe);
 		PasskeySection.IsVisible = k != null;
 		PasskeyText.Text = k == null ? string.Empty : k.UserName.Length > 0 ? $"{k.UserName} on {k.RelyingParty}" : k.RelyingParty;
+	}
+
+	/// <summary>The entry's own window rules and the sequence it types, when
+	/// that isn't the usual login, so nothing auto-type does is hidden.</summary>
+	private void ShowAutoTypeSettings(PwEntry pe)
+	{
+		var l = new List<string>();
+		string strSeq = AutoTypeSequence.For(pe);
+		if(AutoTypeSequence.IsEnabled(pe) && !AutoTypeSequence.IsDefault(strSeq))
+			l.Add("Types " + strSeq + (string.IsNullOrWhiteSpace(pe.AutoType.DefaultSequence) ? " (set on its group)" : string.Empty));
+		foreach(KeePassLib.Collections.AutoTypeAssociation a in pe.AutoType.Associations)
+			l.Add($"In “{a.WindowName}”" + (string.IsNullOrWhiteSpace(a.Sequence) ? string.Empty : ": types " + a.Sequence));
+		AutoTypeSection.IsVisible = l.Count > 0;
+		AutoTypeText.Text = string.Join(Environment.NewLine, l);
 	}
 
 	// ---- One-time code -------------------------------------------------
@@ -163,6 +183,14 @@ public partial class EntryPanel : UserControl
 	/// <summary>Shows or hides the code row and refreshes the code. The
 	/// timer runs only while a code is on screen; the secret is read again
 	/// each second rather than kept.</summary>
+	private bool m_bOtpShown;
+
+	private void OnOtpReveal(object? sender, RoutedEventArgs e)
+	{
+		m_bOtpShown = OtpRevealToggle.IsChecked == true;
+		UpdateOtp();
+	}
+
 	private void UpdateOtp()
 	{
 		TotpSettings? s = IsVisible ? CurrentOtp() : null;
@@ -173,6 +201,13 @@ public partial class EntryPanel : UserControl
 		OtpChangeButton.IsVisible = m_bEditing;
 		OtpRemoveButton.IsVisible = m_bEditing;
 		OtpCopyButton.IsVisible = s != null;
+		OtpRevealToggle.IsVisible = s != null;
+		if(s == null) m_bOtpShown = false;
+		OtpRevealToggle.IsChecked = m_bOtpShown;
+		OtpRevealIcon.Data = m_bOtpShown ? Icons.EyeOff : Icons.Eye;
+		string strReveal = m_bOtpShown ? "Hide code" : "Show code";
+		ToolTip.SetTip(OtpRevealToggle, strReveal);
+		AutomationProperties.SetName(OtpRevealToggle, strReveal.Replace("code", "one-time code"));
 
 		if(s == null)
 		{
@@ -188,7 +223,9 @@ public partial class EntryPanel : UserControl
 		{
 			int nLeft = Totp.SecondsLeft(s);
 			OtpCodeText.FontSize = 20;
-			OtpCodeText.Text = Totp.Format(Totp.Generate(s));
+			// Like a password, the code stays hidden until asked for: it's
+			// enough, with the password, to sign in
+			OtpCodeText.Text = m_bOtpShown ? Totp.Format(Totp.Generate(s)) : Totp.Format(new string('•', s.Digits));
 			OtpSecondsText.Text = $"{nLeft} s";
 			OtpBar.Value = (double)nLeft / s.Period;
 			string strKey = nLeft <= 5 ? "KpWarn" : "KpSubtle";
@@ -348,7 +385,7 @@ public partial class EntryPanel : UserControl
 		ErrorText.IsVisible = false;
 		foreach(IStorageFile f in l)
 		{
-			if(!m_bEditing) return; // Saved or cancelled meanwhile
+			if(!m_bEditing || TopLevel.GetTopLevel(this) == null) return; // Saved, cancelled or locked meanwhile
 			await AttachAsync(f);
 		}
 	}
@@ -402,6 +439,22 @@ public partial class EntryPanel : UserControl
 		}
 	}
 
+	/// <summary>An attachment's name as a plain file name: the name comes from
+	/// the database, which may come from anyone, so no folders (..\..\Startup),
+	/// no characters Windows refuses and no device names (CON, NUL).</summary>
+	internal static string SafeFileName(string strName)
+	{
+		string s = strName.Replace('\\', '/');
+		s = s[(s.LastIndexOf('/') + 1)..];
+		char[] vBad = System.IO.Path.GetInvalidFileNameChars().Concat(new[] { ':', '*', '?', '"', '<', '>', '|' }).ToArray();
+		s = new string(s.Select(c => char.IsControl(c) || vBad.Contains(c) ? '_' : c).ToArray()).Trim().TrimEnd('.', ' ');
+		if(s.Length > 200) s = s[..200];
+		string strStem = s.Split('.')[0].ToUpperInvariant();
+		if(strStem is "CON" or "PRN" or "AUX" or "NUL" or "CONIN$" or "CONOUT$" || (strStem.Length == 4 && (strStem.StartsWith("COM") || strStem.StartsWith("LPT")) && char.IsDigit(strStem[3])))
+			s = "_" + s;
+		return s.Length == 0 || s.Trim('.').Length == 0 ? "Attachment" : s;
+	}
+
 	private async Task SaveAttachmentAsync(AttachmentRow r)
 	{
 		IStorageProvider? sp = TopLevel.GetTopLevel(this)?.StorageProvider;
@@ -409,10 +462,10 @@ public partial class EntryPanel : UserControl
 		IStorageFile? f = await sp.SaveFilePickerAsync(new FilePickerSaveOptions
 		{
 			Title = "Save attachment",
-			SuggestedFileName = r.Name,
+			SuggestedFileName = SafeFileName(r.Name),
 			ShowOverwritePrompt = true
 		});
-		if(f == null) return;
+		if(f == null || TopLevel.GetTopLevel(this) == null) return; // Locked meanwhile: the view was taken down
 
 		byte[] pb = r.Data.ReadData();
 		try
@@ -486,6 +539,7 @@ public partial class EntryPanel : UserControl
 			PasswordChar = r.IsHidden ? '•' : '\0' // Masked before any text goes in
 		};
 		r.ValueBox.Classes.Add("field");
+		r.ValueBox.Classes.Set("secret", r.IsHidden); // No input method even when shown
 		AutomationProperties.SetName(r.ValueBox, r.Name.Length > 0 ? r.Name : "Field value");
 
 		var buttons = new StackPanel { Orientation = Orientation.Horizontal };
@@ -503,6 +557,7 @@ public partial class EntryPanel : UserControl
 			r.HideToggle.IsCheckedChanged += (_, _) =>
 			{
 				r.IsHidden = r.HideToggle.IsChecked == true;
+				r.ValueBox.Classes.Set("secret", r.IsHidden);
 				r.ValueBox.IsUndoEnabled = !r.IsHidden;
 				r.Reveal.IsVisible = r.IsHidden;
 				r.Reveal.IsChecked = false;
@@ -609,6 +664,7 @@ public partial class EntryPanel : UserControl
 			if(f.Name.Length == 0) return "Give each custom field a name, or remove it.";
 			if(PwDefs.IsStandardField(f.Name)) return $"“{f.Name}” is a built-in field. Choose another name.";
 			if(Totp.IsTotpField(f.Name)) return $"“{f.Name}” is used for one-time codes. Choose another name.";
+			if(Passkey.IsPasskeyField(f.Name)) return $"“{f.Name}” is used for passkeys. Choose another name.";
 			if(!hs.Add(f.Name)) return $"There are two fields called “{f.Name}”. Give each a different name.";
 		}
 		return null;
@@ -715,6 +771,8 @@ public partial class EntryPanel : UserControl
 		m_bEditing = false;
 		ResetPendingOtp();
 		m_strNewPassword = string.Empty;
+		m_lGroups.Clear(); // Only needed while editing; would keep the tree alive
+		GroupBox.ItemsSource = null;
 		SetEditable(false);
 		UpdatePlaceholders();
 	}
@@ -845,6 +903,8 @@ public partial class EntryPanel : UserControl
 	/// goes out of sight behind the lock screen.</summary>
 	public void HideSecrets()
 	{
+		m_bOtpShown = false;
+		UpdateOtp();
 		GenerateButton.Flyout!.Hide();
 		RevealToggle.IsChecked = false;
 		foreach(FieldRow r in m_lFields) if(r.Reveal != null) r.Reveal.IsChecked = false;

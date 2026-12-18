@@ -20,17 +20,23 @@ internal interface IBrowserHost
 	Task<string?> AskConnectionNameAsync();
 	Task<bool> ConfirmReplaceConnectionAsync(string strName);
 	/// <summary>Which of the entries the site may use, and whether to remember
-	/// that. Entries not returned are refused.</summary>
-	Task<(IReadOnlyList<PwEntry> Allowed, bool Remember)> AskAccessAsync(string strHost, IReadOnlyList<PwEntry> entries);
+	/// that. Entries not returned are refused. strFormHost: where the page's
+	/// form sends the login, if not the page's own host.</summary>
+	Task<(IReadOnlyList<PwEntry> Allowed, bool Remember)> AskAccessAsync(string strHost, string? strFormHost, IReadOnlyList<PwEntry> entries);
 	Task<bool> ConfirmUpdateAsync(PwEntry pe, string strHost);
 	Task<bool> ConfirmCreateGroupAsync(string strPath);
-	Task<bool> ConfirmDeleteAsync(PwEntry pe);
+	/// <summary>bPermanent: there's no recycle bin, so it's gone for good.</summary>
+	Task<bool> ConfirmDeleteAsync(PwEntry pe, bool bPermanent);
 	/// <summary>Whether to save a new passkey for the site, and in which entry:
 	/// Ok false to refuse; Update an existing passkey's entry, or null for a
-	/// new entry.</summary>
-	Task<(bool Ok, PwEntry? Update)> ConfirmPasskeyAsync(string strRpId, string strUserName, IReadOnlyList<Passkey> existing);
+	/// new entry. strHost is the page asking (strRpId may be a domain above
+	/// it); sameAccount, passkeys this site already has for the same account.</summary>
+	Task<(bool Ok, PwEntry? Update)> ConfirmPasskeyAsync(string strRpId, string strHost, string strUserName, IReadOnlyList<Passkey> sameAccount);
 	/// <summary>Which passkey to sign in with, or null to refuse.</summary>
-	Task<Passkey?> ChoosePasskeyAsync(string strRpId, IReadOnlyList<Passkey> l);
+	Task<Passkey?> ChoosePasskeyAsync(string strRpId, string strHost, IReadOnlyList<Passkey> l);
+	/// <summary>Tells the user the site asked for a passkey they already have
+	/// (the site is told only after this is seen).</summary>
+	Task ShowPasskeyExistsAsync(string strRpId, string strHost);
 	/// <summary>The database was changed: mark it modified and refresh.</summary>
 	void Changed();
 	void Lock();
@@ -60,38 +66,95 @@ internal sealed class BrowserProtocol
 		ErrAssociation = 8, ErrIncorrectAction = 12, ErrEmpty = 13, ErrNoUrl = 14, ErrNoLogins = 15,
 		ErrNoGroups = 16, ErrCreateGroup = 17, ErrNoUuid = 18, ErrAllDenied = 19, ErrReferences = 34;
 
-	private sealed class Session : IDisposable
+	/// <summary>One browser's key exchange: the shared key, which connection
+	/// it came over, which stored connection (id and key) it has proved it
+	/// is, the nonces it has used and the entries it has been given.</summary>
+	private sealed class Session
 	{
 		public required string ClientKey;
 		public required byte[] Shared;
-		public bool Associated;
-		public void Dispose() => CryptographicOperations.ZeroMemory(Shared);
+		public object? Connection;
+		public long Order;
+		public string? AssocId, AssocKey;
+		public readonly HashSet<string> Nonces = new();
+		public readonly Queue<string> NonceOrder = new();
+		public readonly HashSet<PwUuid> Given = new();
+		public bool PasskeyPending;
+
+		/// <summary>False if the nonce was used before (a replayed message).</summary>
+		public bool UseNonce(string strNonce)
+		{
+			if(!Nonces.Add(strNonce)) return false;
+			NonceOrder.Enqueue(strNonce);
+			if(NonceOrder.Count > MaxNonces) Nonces.Remove(NonceOrder.Dequeue());
+			return true;
+		}
 	}
+
+	private const int MaxClientId = 128, MaxSessionsPerConnection = 4, MaxNonces = 4096, MaxActionEcho = 64;
+	private const int MaxFieldLength = 10000, MaxUrlLength = 4096, MaxGroupPath = 255, MaxGroupDepth = 8;
 
 	private readonly IBrowserHost m_host;
 	private readonly Dictionary<string, Session> m_sessions = new();
+	private long m_lOrder;
+	// Hosts with a question on screen: a second request waits for its answer
+	private readonly Dictionary<string, Task> m_asking = new(StringComparer.OrdinalIgnoreCase);
 
 	public BrowserProtocol(IBrowserHost host) { m_host = host; }
 
-	/// <summary>Forgets every browser's session keys (on lock, they connect again).</summary>
+	/// <summary>On lock: every browser has to prove again which connection
+	/// it is, and loses the entries it was given.</summary>
 	public void ResetSessions()
 	{
-		foreach(Session s in m_sessions.Values) s.Associated = false;
+		foreach(Session s in m_sessions.Values) { s.AssocId = s.AssocKey = null; s.Given.Clear(); }
 	}
 
-	/// <summary>The reply to one request, or null for none.</summary>
-	public async Task<JsonObject?> HandleAsync(JsonObject req)
+	/// <summary>After a browser is disconnected in the settings: its sessions
+	/// stop being trusted at once.</summary>
+	public void ForgetUnknown()
+	{
+		foreach(Session s in m_sessions.Values)
+			if(!IsAssociated(s)) { s.AssocId = s.AssocKey = null; s.Given.Clear(); }
+	}
+
+	/// <summary>The connection closed: its sessions and keys go too.</summary>
+	public void Disconnected(object connection)
+	{
+		foreach(var kv in m_sessions.Where(kv => kv.Value.Connection == connection).ToList())
+		{
+			m_sessions.Remove(kv.Key);
+			CryptographicOperations.ZeroMemory(kv.Value.Shared);
+		}
+	}
+
+	/// <summary>Checked on every request, not remembered: a browser
+	/// disconnected in the settings is refused from then on.</summary>
+	private bool IsAssociated(Session s) => s.AssocId != null && s.AssocKey != null && IsKnown(s.AssocId, s.AssocKey);
+
+	/// <summary>The reply to one request, or null for none. A request that
+	/// can't be understood gets an error rather than silence.</summary>
+	public async Task<JsonObject?> HandleAsync(JsonObject req, object? connection = null)
+	{
+		try { return await HandleCoreAsync(req, connection); }
+		catch(Exception ex) when(ex is InvalidOperationException or ArgumentException or FormatException or JsonException or KeyNotFoundException)
+		{
+			return Error(Str(req, "action"), ErrIncorrectAction);
+		}
+	}
+
+	private async Task<JsonObject?> HandleCoreAsync(JsonObject req, object? connection)
 	{
 		string strAction = Str(req, "action");
 		if(req.Count == 0) return Error(strAction, ErrEmpty);
-		if(strAction.Length == 0) return Error(string.Empty, ErrIncorrectAction);
+		if(strAction.Length == 0 || strAction.Length > MaxActionEcho) return Error(string.Empty, ErrIncorrectAction);
 		string strClient = Str(req, "clientID");
-		if(strClient.Length == 0) return null;
+		if(strClient.Length == 0 || strClient.Length > MaxClientId) return null;
 
-		if(strAction == "change-public-keys") return ChangePublicKeys(req, strClient);
+		if(strAction == "change-public-keys") return ChangePublicKeys(req, strClient, connection);
 
-		m_sessions.TryGetValue(strClient, out Session? s);
-		if(strAction != "request-autotype" && m_host.Database == null)
+		// A session belongs to the connection that made it
+		if(m_sessions.TryGetValue(strClient, out Session? s) && s.Connection != connection) s = null;
+		if(m_host.Database == null)
 		{
 			if(s == null) return Error(strAction, ErrNoPublicKey);
 			if(Str(req, "triggerUnlock") == "true") m_host.RequestUnlock();
@@ -99,7 +162,8 @@ internal sealed class BrowserProtocol
 		}
 		if(s == null) return Error(strAction, ErrNoPublicKey);
 
-		byte[]? pbNonce = FromB64(Str(req, "nonce"));
+		string strNonce = Str(req, "nonce");
+		byte[]? pbNonce = FromB64(strNonce);
 		byte[]? pbBox = FromB64(Str(req, "message"));
 		if(pbNonce == null || pbNonce.Length != NaClBox.NonceBytes || pbBox == null) return Error(strAction, ErrDecrypt);
 		byte[]? pbPlain = NaClBox.Open(pbBox, pbNonce, s.Shared);
@@ -108,27 +172,31 @@ internal sealed class BrowserProtocol
 		try { m = JsonNode.Parse(pbPlain) as JsonObject; }
 		catch(JsonException) { m = null; }
 		finally { CryptographicOperations.ZeroMemory(pbPlain); }
-		if(m == null) return Error(strAction, ErrDecrypt);
+		// The action that counts is the encrypted one, and a message is good
+		// once: a copy can't be sent again, or under another action's name
+		if(m == null || Str(m, "action") != strAction || !s.UseNonce(Convert.ToBase64String(pbNonce))) return Error(strAction, ErrDecrypt);
 
+		bool bAssoc = IsAssociated(s);
 		JsonObject? r = strAction switch
 		{
 			"get-databasehash" => Reply(("hash", DatabaseHash())),
 			"associate" => await AssociateAsync(s, m),
 			"test-associate" => TestAssociate(s, m),
-			"get-logins" => s.Associated ? await GetLoginsAsync(m) : Err(ErrAssociation),
-			"get-totp" => s.Associated ? GetTotp(m) : Err(ErrAssociation),
-			"set-login" => s.Associated ? await SetLoginAsync(m) : Err(ErrAssociation),
-			"generate-password" => Reply(("password", GeneratePassword())),
-			"lock-database" => LockDatabase(),
-			"get-database-groups" => s.Associated ? GetGroups() : Err(ErrAssociation),
-			"create-new-group" => s.Associated ? await CreateGroupAsync(m) : Err(ErrAssociation),
+			"get-logins" => bAssoc ? await GetLoginsAsync(s, m) : Err(ErrAssociation),
+			"get-totp" => bAssoc ? GetTotp(s, m) : Err(ErrAssociation),
+			"set-login" => bAssoc ? await SetLoginAsync(s, m) : Err(ErrAssociation),
+			"generate-password" => bAssoc ? Reply(("password", GeneratePassword())) : Err(ErrAssociation),
+			"lock-database" => bAssoc ? LockDatabase() : Err(ErrAssociation),
+			"get-database-groups" => bAssoc ? GetGroups() : Err(ErrAssociation),
+			"create-new-group" => bAssoc ? await CreateGroupAsync(m) : Err(ErrAssociation),
 			"get-database-entries" => Err(ErrAllDenied),
-			"delete-entry" => s.Associated ? await DeleteEntryAsync(m) : Err(ErrAssociation),
-			"request-autotype" => RequestAutoType(m),
-			"passkeys-register" => s.Associated ? await PasskeyRegisterAsync(m) : Err(ErrAssociation),
-			"passkeys-get" => s.Associated ? await PasskeyGetAsync(m) : Err(ErrAssociation),
+			"delete-entry" => bAssoc ? await DeleteEntryAsync(m) : Err(ErrAssociation),
+			"request-autotype" => bAssoc ? RequestAutoType(m) : Err(ErrAssociation),
+			"passkeys-register" => bAssoc ? await PasskeyRegisterAsync(s, m) : Err(ErrAssociation),
+			"passkeys-get" => bAssoc ? await PasskeyGetAsync(s, m) : Err(ErrAssociation),
 			_ => Err(ErrIncorrectAction)
 		};
+		if(!m_sessions.ContainsValue(s)) return null; // Gone (disconnected) while asking
 		if(r == null) return null;
 		if(r.TryGetPropertyValue("errorCode", out JsonNode? nCode)) return Error(strAction, int.Parse(nCode!.GetValue<string>()));
 
@@ -159,7 +227,7 @@ internal sealed class BrowserProtocol
 
 	// ---- Actions ---------------------------------------------------------
 
-	private JsonObject ChangePublicKeys(JsonObject req, string strClient)
+	private JsonObject ChangePublicKeys(JsonObject req, string strClient, object? connection)
 	{
 		const string A = "change-public-keys";
 		string strKey = Str(req, "publicKey");
@@ -173,8 +241,18 @@ internal sealed class BrowserProtocol
 		try { pbShared = NaClBox.SharedKey(host, pbKey); }
 		catch(CryptographicException) { return Error(A, ErrNoPublicKey); }
 
-		if(m_sessions.Remove(strClient, out Session? old)) old.Dispose();
-		m_sessions[strClient] = new Session { ClientKey = strKey, Shared = pbShared };
+		// The old key isn't wiped here: a request still waiting for an answer
+		// may hold it. Its reply is dropped, as its session is gone.
+		if(m_sessions.TryGetValue(strClient, out Session? old) && old.Connection != connection) return Error(A, ErrNoPublicKey);
+		m_sessions.Remove(strClient);
+		// A few sessions per connection; the oldest go first
+		var lMine = m_sessions.Where(kv => kv.Value.Connection == connection).OrderBy(kv => kv.Value.Order).ToList();
+		for(int i = 0; i <= lMine.Count - MaxSessionsPerConnection; ++i)
+		{
+			m_sessions.Remove(lMine[i].Key);
+			CryptographicOperations.ZeroMemory(lMine[i].Value.Shared);
+		}
+		m_sessions[strClient] = new Session { ClientKey = strKey, Shared = pbShared, Connection = connection, Order = ++m_lOrder };
 		return new JsonObject
 		{
 			["action"] = A,
@@ -199,10 +277,12 @@ internal sealed class BrowserProtocol
 		if(pd.CustomData.Exists(KeyPrefix + strName) && !await m_host.ConfirmReplaceConnectionAsync(strName)) return Err(ErrDenied);
 		if(m_host.Database != pd) return Err(ErrNotOpen);
 
+		if(strName.Length > 64 || strName.Any(char.IsControl)) return Err(ErrDenied);
 		pd.CustomData.Set(KeyPrefix + strName, strIdKey);
 		pd.CustomData.Set(CreatedPrefix + strName, DateTime.Now.ToString("g"));
 		m_host.Changed();
-		s.Associated = true;
+		ForgetUnknown(); // A browser this one replaced is cut off now
+		(s.AssocId, s.AssocKey) = (strName, strIdKey);
 		return Reply(("hash", DatabaseHash()), ("id", strName));
 	}
 
@@ -211,7 +291,8 @@ internal sealed class BrowserProtocol
 		string strId = Str(m, "id"), strKey = Str(m, "key");
 		if(strId.Length == 0 || strKey.Length == 0) return Err(ErrNotOpen);
 		if(!IsKnown(strId, strKey)) return Err(ErrAssociation);
-		s.Associated = true;
+		if(s.AssocId != strId) s.Given.Clear();
+		(s.AssocId, s.AssocKey) = (strId, strKey);
 		return Reply(("hash", DatabaseHash()), ("id", strId));
 	}
 
@@ -222,11 +303,11 @@ internal sealed class BrowserProtocol
 			Encoding.UTF8.GetBytes(strStored), Encoding.UTF8.GetBytes(strKey));
 	}
 
-	private async Task<JsonObject?> GetLoginsAsync(JsonObject m)
+	private async Task<JsonObject?> GetLoginsAsync(Session s, JsonObject m)
 	{
 		string strUrl = Str(m, "url");
-		if(strUrl.Length == 0) return Err(ErrNoUrl);
-		// Only for a browser this database knows
+		if(strUrl.Length == 0 || strUrl.Length > MaxUrlLength) return Err(ErrNoUrl);
+		// The extension names the connections it holds; one has to be known here
 		bool bKnown = m["keys"] is JsonArray a && a.OfType<JsonObject>().Any(k => IsKnown(Str(k, "id"), Str(k, "key")));
 		if(!bKnown) return Err(ErrNoLogins);
 		PwDatabase pd = m_host.Database!;
@@ -235,31 +316,49 @@ internal sealed class BrowserProtocol
 		bool bHttpAuth = Str(m, "httpAuth") == "true";
 		string? strHost = BrowserUrl.Host(strUrl);
 		if(strHost == null) return Err(ErrNoUrl);
-		string? strFormHost = strSubmit.Length > 0 ? BrowserUrl.Host(strSubmit) : null;
+		string? strFormHost = strSubmit.Length > 0 && strSubmit.Length <= MaxUrlLength ? BrowserUrl.Host(strSubmit) : null;
+		if(strFormHost == strHost) strFormHost = null;
 
-		var lMatches = BrowserUrl.Find(pd, strUrl, strSubmit, bHttpAuth);
+		// One question per site at a time: a second request waits for the
+		// first one's answer rather than asking again
+		while(m_asking.TryGetValue(strHost, out Task? tAsking)) await tAsking;
+		if(m_host.Database != pd || !IsAssociated(s)) return Err(ErrNotOpen);
+
+		// Matched on the page alone. A form that sends the login somewhere
+		// other than the entry's own site needs its own yes for that host.
+		var lMatches = BrowserUrl.Find(pd, strUrl, bHttpAuth, s.AssocId);
 		var lAllowed = new List<PwEntry>();
 		var lAsk = new List<PwEntry>();
 		foreach(PwEntry pe in lMatches)
 		{
 			BrowserEntryConfig c = BrowserEntryConfig.Load(pe);
-			if(c.IsDenied(strHost) || (strFormHost != null && c.IsDenied(strFormHost))) continue;
-			if(c.IsAllowed(strHost) && (strFormHost == null || c.IsAllowed(strFormHost))) lAllowed.Add(pe);
+			if(c.IsDenied(strHost)) continue;
+			bool bFormOk = strFormHost == null || BrowserUrl.FormStaysOnSite(pe, strFormHost) || c.IsAllowed(strFormHost);
+			if(c.IsAllowed(strHost) && bFormOk) lAllowed.Add(pe);
 			else lAsk.Add(pe);
 		}
 		if(lAsk.Count > 0)
 		{
-			var (lYes, bRemember) = await m_host.AskAccessAsync(strHost, lAsk);
-			if(m_host.Database != pd) return Err(ErrNotOpen);
+			var tcs = new TaskCompletionSource();
+			m_asking[strHost] = tcs.Task;
+			(IReadOnlyList<PwEntry> lYes, bool bRemember) = (Array.Empty<PwEntry>(), false);
+			try { (lYes, bRemember) = await m_host.AskAccessAsync(strHost, strFormHost, lAsk); }
+			finally { m_asking.Remove(strHost); tcs.SetResult(); }
+			if(m_host.Database != pd || !IsAssociated(s)) return Err(ErrNotOpen);
 			lAllowed.AddRange(lYes);
 			if(bRemember)
 			{
 				foreach(PwEntry pe in lAsk)
 				{
 					BrowserEntryConfig c = BrowserEntryConfig.Load(pe);
-					bool bYes = lYes.Contains(pe);
-					foreach(string h in new[] { strHost, strFormHost }.OfType<string>().Distinct())
-						if(bYes) c.Allow(h); else c.Deny(h);
+					// A refusal is kept for the page only: the form's host
+					// may be a shared login service other sites use too
+					if(!lYes.Contains(pe)) c.Deny(strHost);
+					else
+					{
+						c.Allow(strHost);
+						if(strFormHost != null && !BrowserUrl.FormStaysOnSite(pe, strFormHost)) c.Allow(strFormHost);
+					}
 					c.Save(pe);
 				}
 				m_host.Changed();
@@ -268,7 +367,11 @@ internal sealed class BrowserProtocol
 		if(lAllowed.Count == 0) return Err(ErrNoLogins);
 
 		var arr = new JsonArray();
-		foreach(PwEntry pe in lMatches.Where(lAllowed.Contains)) arr.Add(EntryJson(pe));
+		foreach(PwEntry pe in lMatches.Where(lAllowed.Contains))
+		{
+			arr.Add(EntryJson(pe));
+			s.Given.Add(pe.Uuid);
+		}
 		return Reply(("hash", DatabaseHash()), ("id", Str(m, "id")), ("count", arr.Count), ("entries", arr));
 	}
 
@@ -294,20 +397,24 @@ internal sealed class BrowserProtocol
 		return o;
 	}
 
-	private JsonObject GetTotp(JsonObject m)
+	/// <summary>Only for an entry this browser was given for a page: the
+	/// extension asks for a fresh code after filling in the login.</summary>
+	private JsonObject GetTotp(Session session, JsonObject m)
 	{
 		PwEntry? pe = FindEntry(Str(m, "uuid"), out bool bValid);
 		if(!bValid) return Err(ErrNoUuid);
+		if(pe == null || !session.Given.Contains(pe.Uuid)) return Reply(("totp", string.Empty));
 		string strCode = string.Empty;
 		TotpSettings? s = Totp.FromEntry(pe);
 		if(s != null) { try { strCode = Totp.Generate(s); } finally { s.Clear(); } }
 		return Reply(("totp", strCode));
 	}
 
-	private async Task<JsonObject?> SetLoginAsync(JsonObject m)
+	private async Task<JsonObject?> SetLoginAsync(Session session, JsonObject m)
 	{
 		PwDatabase pd = m_host.Database!;
 		string strUrl = Str(m, "url"), strLogin = Str(m, "login"), strPassword = Str(m, "password");
+		if(strUrl.Length > MaxUrlLength || strLogin.Length > MaxFieldLength || strPassword.Length > MaxFieldLength) return Err(ErrNoUrl);
 		if(strLogin.Contains("{REF:", StringComparison.OrdinalIgnoreCase) || strPassword.Contains("{REF:", StringComparison.OrdinalIgnoreCase))
 			return Err(ErrReferences);
 		string? strHost = BrowserUrl.Host(strUrl);
@@ -335,9 +442,8 @@ internal sealed class BrowserProtocol
 			pe.Strings.Set(PwDefs.UserNameField, new ProtectedString(pd.MemoryProtection.ProtectUserName, strLogin));
 			pe.Strings.Set(PwDefs.PasswordField, Secrets.Protect(pd.MemoryProtection.ProtectPassword, strPassword));
 			var c = new BrowserEntryConfig();
+			// The page only: another host its form sent to is asked about when used
 			c.Allow(strHost);
-			string? strFormHost = BrowserUrl.Host(Str(m, "submitUrl"));
-			if(strFormHost != null) c.Allow(strFormHost);
 			c.Save(pe);
 			pg.AddEntry(pe, true, true);
 		}
@@ -376,7 +482,8 @@ internal sealed class BrowserProtocol
 	private async Task<JsonObject?> CreateGroupAsync(JsonObject m)
 	{
 		string strPath = Str(m, "groupName").Trim('/', ' ');
-		if(strPath.Length == 0) return Err(ErrCreateGroup);
+		if(strPath.Length == 0 || strPath.Length > MaxGroupPath || strPath.Any(char.IsControl)
+			|| strPath.Split('/', StringSplitOptions.RemoveEmptyEntries).Length > MaxGroupDepth) return Err(ErrCreateGroup);
 		PwDatabase pd = m_host.Database!;
 		PwGroup? pgExisting = FindPath(pd, strPath, false);
 		if(pgExisting == null)
@@ -393,9 +500,20 @@ internal sealed class BrowserProtocol
 		PwEntry? pe = FindEntry(Str(m, "uuid"), out bool bValid);
 		if(!bValid) return Err(ErrNoUuid);
 		PwDatabase pd = m_host.Database!;
-		if(pe == null || !await m_host.ConfirmDeleteAsync(pe) || m_host.Database != pd) return Reply(("success", "false"));
+		bool bPermanent = !pd.RecycleBinEnabled;
+		if(pe == null || !await m_host.ConfirmDeleteAsync(pe, bPermanent) || m_host.Database != pd || pe.ParentGroup == null
+			|| pd.RecycleBinEnabled == bPermanent) // Changed while asking
+			return Reply(("success", "false"));
+		if(bPermanent)
+		{
+			// No recycle bin: gone for good, as the question said
+			pe.ParentGroup.Entries.Remove(pe);
+			pd.DeletedObjects.Add(new PwDeletedObject(pe.Uuid, DateTime.UtcNow));
+			m_host.Changed();
+			return Reply();
+		}
 		// To the recycle bin, as a delete in the app would
-		PwGroup? pgBin = pd.RecycleBinEnabled ? pd.RootGroup.FindGroup(pd.RecycleBinUuid, true) : null;
+		PwGroup? pgBin = pd.RootGroup.FindGroup(pd.RecycleBinUuid, true);
 		if(pgBin == null)
 		{
 			pgBin = new PwGroup(true, true, "Recycle Bin", PwIcon.TrashBin) { EnableAutoType = false, EnableSearching = false };
@@ -403,7 +521,7 @@ internal sealed class BrowserProtocol
 			pd.RecycleBinUuid = pgBin.Uuid;
 			pd.RecycleBinChanged = DateTime.UtcNow;
 		}
-		pe.ParentGroup?.Entries.Remove(pe);
+		pe.ParentGroup.Entries.Remove(pe);
 		pgBin.AddEntry(pe, true, true);
 		pe.Touch(false);
 		m_host.Changed();
@@ -436,20 +554,39 @@ internal sealed class BrowserProtocol
 
 	private static string NormId(string s) => WebAuthn.FromB64Url(s) is byte[] pb ? WebAuthn.B64Url(pb) : s;
 
-	private async Task<JsonObject?> PasskeyRegisterAsync(JsonObject m)
+	/// <summary>A name a site gave, fit to store and show: one line, not too
+	/// long, and no field references for auto-type to follow.</summary>
+	internal static string CleanName(string s, int nMax = 64)
+	{
+		s = new string(s.Select(c => char.IsControl(c) ? ' ' : c).ToArray()).Trim();
+		if(s.Contains('{')) s = s.Replace('{', '(').Replace('}', ')');
+		return s.Length > nMax ? s[..nMax] : s;
+	}
+
+	/// <summary>How long the site waits (publicKey.timeout, in ms), within
+	/// what WebAuthn suggests; after it, the site has given up.</summary>
+	private static TimeSpan Timeout(JsonObject o)
+	{
+		double ms = o["timeout"] is JsonValue v && v.TryGetValue(out double d) && d > 0 ? d : 300000;
+		return TimeSpan.FromMilliseconds(Math.Clamp(ms, 30000, 600000));
+	}
+
+	private async Task<JsonObject?> PasskeyRegisterAsync(Session session, JsonObject m)
 	{
 		if(m["publicKey"] is not JsonObject o || o.Count == 0) return PasskeyError(WebAuthn.ErrEmptyKey);
-		string strOrigin = Str(m, "origin");
+		DateTime dtAsked = DateTime.UtcNow;
 		string strChallenge = Str(o, "challenge");
 		if((WebAuthn.FromB64Url(strChallenge)?.Length ?? 0) < 16) return PasskeyError(WebAuthn.ErrChallenge);
 		if(o["user"] is not JsonObject user) return PasskeyError(WebAuthn.ErrUserId);
 		string strUserHandle = Str(user, "id");
 		int nIdLen = WebAuthn.FromB64Url(strUserHandle)?.Length ?? 0;
 		if(nIdLen is 0 or > 64) return PasskeyError(WebAuthn.ErrUserId);
-		string strUser = Str(user, "name");
+		strUserHandle = NormId(strUserHandle);
+		string strUser = CleanName(Str(user, "name"));
 		JsonObject rp = o["rp"] as JsonObject ?? new JsonObject();
-		string? strRpId = WebAuthn.CheckOrigin(strOrigin, Str(rp, "id"), out int nError);
+		string? strRpId = WebAuthn.CheckOrigin(Str(m, "origin"), Str(rp, "id"), out int nError, out string strOrigin);
 		if(strRpId == null) return PasskeyError(nError);
+		string strHost = BrowserUrl.Host(strOrigin) ?? strRpId;
 
 		string strAttach = "platform";
 		if(o["authenticatorSelection"] is JsonObject sel && Str(sel, "authenticatorAttachment") is { Length: > 0 } a)
@@ -457,110 +594,154 @@ internal sealed class BrowserProtocol
 			if(a is not ("platform" or "cross-platform")) return PasskeyError(WebAuthn.ErrAttachment);
 			strAttach = a;
 		}
+		int nAlg = WebAuthn.ChooseAlgorithm(o["pubKeyCredParams"] as JsonArray);
+		if(nAlg == 0) return PasskeyError(WebAuthn.ErrNoAlgorithm);
 
-		List<Passkey> lExisting = PasskeysFor(strRpId);
-		if(o["excludeCredentials"] is JsonArray aEx)
+		// One passkey question at a time per browser
+		if(session.PasskeyPending) return PasskeyError(WebAuthn.ErrCancelled);
+		session.PasskeyPending = true;
+		try
 		{
-			var setEx = aEx.OfType<JsonObject>().Select(c => NormId(Str(c, "id"))).ToHashSet();
-			if(lExisting.Any(k => setEx.Contains(NormId(k.CredentialId)))) return PasskeyError(WebAuthn.ErrExcluded);
-		}
-		var key = WebAuthn.NewKey(o["pubKeyCredParams"] as JsonArray);
-		if(key == null) return PasskeyError(WebAuthn.ErrNoAlgorithm);
-
-		PwDatabase pd = m_host.Database!;
-		var (bOk, peUpdate) = await m_host.ConfirmPasskeyAsync(strRpId, strUser, lExisting);
-		if(!bOk) return PasskeyError(WebAuthn.ErrCancelled);
-		if(m_host.Database != pd) return Err(ErrNotOpen);
-
-		byte[] pbCredId = RandomNumberGenerator.GetBytes(32);
-		string strCredId = WebAuthn.B64Url(pbCredId);
-		PwEntry pe;
-		if(peUpdate != null)
-		{
-			pe = peUpdate;
-			pe.CreateBackup(pd);
-			pe.Touch(true);
-		}
-		else
-		{
-			string strRpName = Str(rp, "name");
-			PwGroup pg = FindPath(pd, Str(m, "groupName") is { Length: > 0 } g ? g : PasskeyGroup, true)!;
-			pe = new PwEntry(true, true);
-			pe.Strings.Set(PwDefs.TitleField, new ProtectedString(pd.MemoryProtection.ProtectTitle, $"{(strRpName.Length > 0 ? strRpName : strRpId)} (Passkey)"));
-			pe.Strings.Set(PwDefs.UserNameField, new ProtectedString(pd.MemoryProtection.ProtectUserName, strUser));
-			pe.Strings.Set(PwDefs.UrlField, new ProtectedString(pd.MemoryProtection.ProtectUrl, strOrigin));
-			pg.AddEntry(pe, true, true);
-		}
-		Passkey.Store(pe, strRpId, strUser, strCredId, strUserHandle, key.Value.Pem);
-		if(peUpdate != null) pe.MaintainBackups(pd);
-		m_host.Changed();
-
-		byte[] pbAuth = WebAuthn.AuthenticatorData(strRpId,
-			WebAuthn.FlagUp | WebAuthn.FlagUv | WebAuthn.FlagBe | WebAuthn.FlagBs | WebAuthn.FlagAt, pbCredId, key.Value.Cose);
-		byte[] pbClient = Encoding.UTF8.GetBytes(WebAuthn.ClientDataJson("webauthn.create", strChallenge, strOrigin));
-		var ext = new JsonObject();
-		if(o["extensions"] is JsonObject oExt && oExt.ContainsKey("credProps")) ext["credProps"] = new JsonObject { ["rk"] = true };
-		return Reply(("response", new JsonObject
-		{
-			["authenticatorAttachment"] = strAttach,
-			["id"] = strCredId,
-			["response"] = new JsonObject
+			PwDatabase pd = m_host.Database!;
+			if(o["excludeCredentials"] is JsonArray aEx)
 			{
-				["attestationObject"] = WebAuthn.B64Url(WebAuthn.AttestationObject(pbAuth)),
-				["clientDataJSON"] = WebAuthn.B64Url(pbClient),
-				["clientExtensionResults"] = ext,
-				["authenticatorData"] = WebAuthn.B64Url(pbAuth),
-				["publicKey"] = WebAuthn.B64Url(key.Value.Spki),
-				["publicKeyAlgorithm"] = key.Value.Alg
-			},
-			["type"] = "public-key"
-		}));
+				var setEx = aEx.OfType<JsonObject>().Select(c => NormId(Str(c, "id"))).ToHashSet();
+				if(PasskeysFor(strRpId).Any(k => setEx.Contains(NormId(k.CredentialId))))
+				{
+					// The site learns this only once the user has seen it
+					await m_host.ShowPasskeyExistsAsync(strRpId, strHost);
+					return m_host.Database == pd ? PasskeyError(WebAuthn.ErrExcluded) : Err(ErrNotOpen);
+				}
+			}
+
+			// The same account on this site: the same user handle
+			List<Passkey> lSame = PasskeysFor(strRpId).Where(k => NormId(k.UserHandle) == strUserHandle).ToList();
+			var (bOk, peUpdate) = await m_host.ConfirmPasskeyAsync(strRpId, strHost, strUser, lSame);
+			if(!bOk) return PasskeyError(WebAuthn.ErrCancelled);
+			if(m_host.Database != pd || !IsAssociated(session)) return Err(ErrNotOpen);
+			// The site stopped waiting: a passkey now would be one it never gets
+			if(DateTime.UtcNow - dtAsked > Timeout(o)) return PasskeyError(WebAuthn.ErrCancelled);
+			// The entry to replace may have gone while asking
+			if(peUpdate != null && (pd.RootGroup.FindEntry(peUpdate.Uuid, true) != peUpdate
+				|| !PasskeysFor(strRpId).Any(k => k.Entry == peUpdate))) return PasskeyError(WebAuthn.ErrCancelled);
+
+			// The key is made only now, after the yes
+			var key = WebAuthn.NewKey(nAlg);
+			try
+			{
+				byte[] pbCredId = RandomNumberGenerator.GetBytes(32);
+				string strCredId = WebAuthn.B64Url(pbCredId);
+				PwEntry pe;
+				if(peUpdate != null)
+				{
+					pe = peUpdate;
+					pe.CreateBackup(pd);
+					pe.Touch(true);
+				}
+				else
+				{
+					string strRpName = CleanName(Str(rp, "name"));
+					PwGroup pg = FindPath(pd, PasskeyGroupFor(Str(m, "groupName")), true)!;
+					pe = new PwEntry(true, true);
+					pe.Strings.Set(PwDefs.TitleField, new ProtectedString(pd.MemoryProtection.ProtectTitle, $"{(strRpName.Length > 0 ? strRpName : strRpId)} (Passkey)"));
+					pe.Strings.Set(PwDefs.UserNameField, new ProtectedString(pd.MemoryProtection.ProtectUserName, strUser));
+					pe.Strings.Set(PwDefs.UrlField, new ProtectedString(pd.MemoryProtection.ProtectUrl, strOrigin));
+					pg.AddEntry(pe, true, true);
+				}
+				Passkey.Store(pe, strRpId, strUser, strCredId, strUserHandle, key.Pem);
+				if(peUpdate != null) pe.MaintainBackups(pd);
+				m_host.Changed();
+
+				byte[] pbAuth = WebAuthn.AuthenticatorData(strRpId,
+					WebAuthn.FlagUp | WebAuthn.FlagUv | WebAuthn.FlagBe | WebAuthn.FlagBs | WebAuthn.FlagAt, pbCredId, key.Cose);
+				byte[] pbClient = Encoding.UTF8.GetBytes(WebAuthn.ClientDataJson("webauthn.create", strChallenge, strOrigin));
+				var ext = new JsonObject();
+				if(o["extensions"] is JsonObject oExt && oExt.ContainsKey("credProps")) ext["credProps"] = new JsonObject { ["rk"] = true };
+				return Reply(("response", new JsonObject
+				{
+					["authenticatorAttachment"] = strAttach,
+					["id"] = strCredId,
+					["response"] = new JsonObject
+					{
+						["attestationObject"] = WebAuthn.B64Url(WebAuthn.AttestationObject(pbAuth)),
+						["clientDataJSON"] = WebAuthn.B64Url(pbClient),
+						["clientExtensionResults"] = ext,
+						["authenticatorData"] = WebAuthn.B64Url(pbAuth),
+						["publicKey"] = WebAuthn.B64Url(key.Spki),
+						["publicKeyAlgorithm"] = nAlg
+					},
+					["type"] = "public-key"
+				}));
+			}
+			finally { Array.Clear(key.Pem); }
+		}
+		finally { session.PasskeyPending = false; }
 	}
 
-	private async Task<JsonObject?> PasskeyGetAsync(JsonObject m)
+	/// <summary>The group a new passkey goes in: the one the extension names,
+	/// if it's a sensible path, else KeePassXC's.</summary>
+	private static string PasskeyGroupFor(string strPath)
+	{
+		strPath = strPath.Trim('/', ' ');
+		return strPath.Length == 0 || strPath.Length > MaxGroupPath || strPath.Any(char.IsControl)
+			|| strPath.Split('/', StringSplitOptions.RemoveEmptyEntries).Length > MaxGroupDepth ? PasskeyGroup : strPath;
+	}
+
+	private async Task<JsonObject?> PasskeyGetAsync(Session session, JsonObject m)
 	{
 		if(m["publicKey"] is not JsonObject o || o.Count == 0) return PasskeyError(WebAuthn.ErrEmptyKey);
-		string strOrigin = Str(m, "origin");
-		string? strRpId = WebAuthn.CheckOrigin(strOrigin, Str(o, "rpId"), out int nError);
+		DateTime dtAsked = DateTime.UtcNow;
+		string? strRpId = WebAuthn.CheckOrigin(Str(m, "origin"), Str(o, "rpId"), out int nError, out string strOrigin);
 		if(strRpId == null) return PasskeyError(nError);
+		string strHost = BrowserUrl.Host(strOrigin) ?? strRpId;
 		string strChallenge = Str(o, "challenge");
 		if((WebAuthn.FromB64Url(strChallenge)?.Length ?? 0) < 16) return PasskeyError(WebAuthn.ErrChallenge);
 
-		List<Passkey> l = PasskeysFor(strRpId);
-		if(o["allowCredentials"] is JsonArray aAllow && aAllow.Count > 0)
-		{
-			var setAllow = aAllow.OfType<JsonObject>().Select(c => NormId(Str(c, "id"))).ToHashSet();
-			l = l.Where(k => setAllow.Contains(NormId(k.CredentialId))).ToList();
-		}
-		else l = l.Where(k => k.UserHandle.Length > 0).ToList(); // Discoverable ones only
+		HashSet<string>? setAllow = o["allowCredentials"] is JsonArray aAllow && aAllow.Count > 0
+			? aAllow.OfType<JsonObject>().Select(c => NormId(Str(c, "id"))).ToHashSet() : null;
+		List<Passkey> Usable() => PasskeysFor(strRpId)
+			.Where(k => setAllow != null ? setAllow.Contains(NormId(k.CredentialId)) : k.UserHandle.Length > 0) // Else discoverable ones only
+			.Where(k => WebAuthn.CanSign(k.Entry)).ToList();
+		List<Passkey> l = Usable();
 		if(l.Count == 0) return PasskeyError(WebAuthn.ErrNoLogins);
 
-		PwDatabase pd = m_host.Database!;
-		Passkey? k = await m_host.ChoosePasskeyAsync(strRpId, l);
-		if(k == null) return PasskeyError(WebAuthn.ErrCancelled);
-		if(m_host.Database != pd) return Err(ErrNotOpen);
-
-		byte bFlags = (byte)(WebAuthn.FlagUp | WebAuthn.FlagUv | (k.BackupEligible ? WebAuthn.FlagBe : 0) | (k.BackedUp ? WebAuthn.FlagBs : 0));
-		byte[] pbAuth = WebAuthn.AuthenticatorData(strRpId, bFlags);
-		byte[] pbClient = Encoding.UTF8.GetBytes(WebAuthn.ClientDataJson("webauthn.get", strChallenge, strOrigin));
-		byte[] pbSig;
-		string strPem = Secrets.Read(k.Entry.Strings.GetSafe(Passkey.PrivateKeyField));
-		try { pbSig = WebAuthn.Sign(strPem, pbAuth, pbClient); }
-		catch(Exception ex) when(ex is CryptographicException or ArgumentException) { return PasskeyError(WebAuthn.ErrUnknown); }
-		return Reply(("response", new JsonObject
+		if(session.PasskeyPending) return PasskeyError(WebAuthn.ErrCancelled);
+		session.PasskeyPending = true;
+		try
 		{
-			["authenticatorAttachment"] = "platform",
-			["id"] = k.CredentialId,
-			["response"] = new JsonObject
+			PwDatabase pd = m_host.Database!;
+			Passkey? k = await m_host.ChoosePasskeyAsync(strRpId, strHost, l);
+			if(k == null) return PasskeyError(WebAuthn.ErrCancelled);
+			if(m_host.Database != pd || !IsAssociated(session)) return Err(ErrNotOpen);
+			if(DateTime.UtcNow - dtAsked > Timeout(o)) return PasskeyError(WebAuthn.ErrCancelled);
+			// Still there, and still this site's, after the question
+			k = Usable().FirstOrDefault(x => x.Entry == k.Entry && x.CredentialId == k.CredentialId);
+			if(k == null) return PasskeyError(WebAuthn.ErrCancelled);
+
+			byte bFlags = (byte)(WebAuthn.FlagUp | WebAuthn.FlagUv | (k.BackupEligible ? WebAuthn.FlagBe : 0) | (k.BackedUp ? WebAuthn.FlagBs : 0));
+			byte[] pbAuth = WebAuthn.AuthenticatorData(strRpId, bFlags);
+			byte[] pbClient = Encoding.UTF8.GetBytes(WebAuthn.ClientDataJson("webauthn.get", strChallenge, strOrigin));
+			byte[] pbSig;
+			char[] pem = k.Entry.Strings.GetSafe(Passkey.PrivateKeyField).ReadChars();
+			try { pbSig = WebAuthn.Sign(pem, pbAuth, pbClient); }
+			catch(Exception ex) when(ex is CryptographicException or ArgumentException) { return PasskeyError(WebAuthn.ErrUnknown); }
+			finally { Array.Clear(pem); }
+			return Reply(("response", new JsonObject
 			{
-				["authenticatorData"] = WebAuthn.B64Url(pbAuth),
-				["clientDataJSON"] = WebAuthn.B64Url(pbClient),
-				["clientExtensionResults"] = new JsonObject(),
-				["signature"] = WebAuthn.B64Url(pbSig),
-				["userHandle"] = k.UserHandle
-			},
-			["type"] = "public-key"
-		}));
+				["authenticatorAttachment"] = "platform",
+				["id"] = k.CredentialId,
+				["response"] = new JsonObject
+				{
+					["authenticatorData"] = WebAuthn.B64Url(pbAuth),
+					["clientDataJSON"] = WebAuthn.B64Url(pbClient),
+					["clientExtensionResults"] = new JsonObject(),
+					["signature"] = WebAuthn.B64Url(pbSig),
+					["userHandle"] = k.UserHandle
+				},
+				["type"] = "public-key"
+			}));
+		}
+		finally { session.PasskeyPending = false; }
 	}
 
 	// ---- Helpers ---------------------------------------------------------

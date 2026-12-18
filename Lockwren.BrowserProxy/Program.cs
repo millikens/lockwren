@@ -34,7 +34,7 @@ async Task PumpFromLockwrenAsync(NamedPipeClientStream p)
 		}
 	}
 	catch(Exception ex) when(ex is IOException or InvalidDataException or OperationCanceledException or ObjectDisposedException) { }
-	if(pipe == p) pipe = null;
+	Interlocked.CompareExchange(ref pipe, null, p); // The main loop may have replaced it already
 	p.Dispose();
 }
 
@@ -42,18 +42,21 @@ try
 {
 	while(await BrowserPipe.ReadAsync(stdin, cts.Token) is byte[] pb)
 	{
-		pipe ??= await ConnectAsync();
-		if(pipe == null) continue;
-		try { await BrowserPipe.WriteAsync(pipe, pb, cts.Token); }
-		catch(IOException)
+		// The pump clears pipe when Lockwren goes away, so work on a copy
+		NamedPipeClientStream? p = Volatile.Read(ref pipe);
+		if(p == null) { p = await ConnectAsync(); Volatile.Write(ref pipe, p); }
+		if(p == null) continue;
+		try { await BrowserPipe.WriteAsync(p, pb, cts.Token); }
+		catch(Exception ex) when(ex is IOException or ObjectDisposedException)
 		{
 			// Lockwren went away; try once more with a new connection
-			pipe.Dispose();
-			pipe = await ConnectAsync();
-			if(pipe != null) try { await BrowserPipe.WriteAsync(pipe, pb, cts.Token); } catch(IOException) { }
+			p.Dispose();
+			p = await ConnectAsync();
+			Volatile.Write(ref pipe, p);
+			if(p != null) try { await BrowserPipe.WriteAsync(p, pb, cts.Token); } catch(Exception ex2) when(ex2 is IOException or ObjectDisposedException) { }
 		}
 	}
 }
 catch(InvalidDataException) { }
 cts.Cancel();
-pipe?.Dispose();
+Volatile.Read(ref pipe)?.Dispose();

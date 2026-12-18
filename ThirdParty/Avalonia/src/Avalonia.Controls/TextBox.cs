@@ -410,7 +410,9 @@ namespace Avalonia.Controls
             {
                 // KeePass fork: as in native Windows password boxes, no input method
                 // while masked, so it can't learn or suggest what is typed
-                if (!tb.IsReadOnly && !(OperatingSystem.IsWindows() && tb.IsPasswordBox))
+                // (a box with the "secret" class too when shown: revealing a
+                // password mustn't hand it to the input method)
+                if (!tb.IsReadOnly && !(OperatingSystem.IsWindows() && (tb.IsPasswordBox || tb.Classes.Contains("secret"))))
                 {
                     e.Client = tb._imClient;
                 }
@@ -1099,7 +1101,7 @@ namespace Avalonia.Controls
                 if (change.Property != IsReadOnlyProperty)
                 {
                     // KeePass fork: tell input methods that this is (no longer) a password
-                    if (IsPasswordBox)
+                    if (IsPasswordBox || Classes.Contains("secret"))
                     {
                         SetCurrentValue(Input.TextInput.TextInputOptions.ContentTypeProperty, Input.TextInput.TextInputContentType.Password);
                         SetCurrentValue(Input.TextInput.TextInputOptions.IsSensitiveProperty, true);
