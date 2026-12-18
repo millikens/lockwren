@@ -80,6 +80,7 @@ internal static class Program
 		await Test("CSV exports from browsers and password managers import", CsvImportFormats);
 		await Test("CSV export imports back the same, without the recycle bin", CsvRoundTrip);
 		await Test("Another database is copied in; a copy of this one is merged", ImportDatabase);
+		await Test("Auto-type sequences are read as KeePass reads them", AutoTypeSequences);
 		await Test("Accessibility tools aren't told a hidden password", Accessibility);
 		await Test("Input methods can't read a hidden password", InputMethods);
 		await Test("Toolkit: sizes, bus addresses and network paths are checked", Toolkit);
@@ -706,6 +707,60 @@ internal static class Program
 		pdCopy.Close();
 		pdOther.Close();
 		await CloseWindow(w);
+	}
+
+	private static Task AutoTypeSequences()
+	{
+		List<AtAction> P(string s)
+		{
+			List<AtAction>? l = AutoTypeSequence.Parse(s, out string? strError);
+			Check(l != null, $"{s} refused: {strError}");
+			return l!;
+		}
+		void Refused(string s) => Check(AutoTypeSequence.Parse(s, out string? e) == null && e != null, s + " accepted");
+
+		var l = P(AutoTypeSequence.Default);
+		Check(l.Count == 4 && l[0] == new AtAction(AtKind.Field, PwDefs.UserNameField) && l[1] == new AtAction(AtKind.Key, Key: AtKey.Tab) &&
+			l[2] == new AtAction(AtKind.Field, PwDefs.PasswordField) && l[3] == new AtAction(AtKind.Key, Key: AtKey.Enter), "default");
+
+		l = P("ab{+}c{TAB 3}~{s:PIN}{totp}{DELAY 200}{DELAY=50}{}}{{}");
+		Check(l[0] == new AtAction(AtKind.Text, "ab+c") && l.Skip(1).Take(3).All(a => a.Key == AtKey.Tab) && l[4].Key == AtKey.Enter &&
+			l[5] == new AtAction(AtKind.Field, "PIN") && l[6] == new AtAction(AtKind.Field, "{TOTP}") &&
+			l[7] == new AtAction(AtKind.Delay, Value: 200) && l[8] == new AtAction(AtKind.SetDelay, Value: 50) &&
+			l[9] == new AtAction(AtKind.Text, "}{") && l.Count == 10, "keys, fields and literals");
+
+		l = P("^a{DEL}+{TAB}%{F4}");
+		Check(l[0] == new AtAction(AtKind.Char, "a", Mods: AtMods.Ctrl) && l[1].Key == AtKey.Delete &&
+			l[2] == new AtAction(AtKind.Key, Key: AtKey.Tab, Mods: AtMods.Shift) && l[3] == new AtAction(AtKind.Key, Key: AtKey.F4, Mods: AtMods.Alt), "modifiers");
+		Check(P("{CLEARFIELD}").Count == 3, "clear field");
+
+		foreach(string s in new[] { "{USERNAME", "a}b", "{WIN}", "{APPACTIVATE x}", "{TAB 0}", "{TAB 500}", "{DELAY}", "^(ab)", "x^", "^{PASSWORD}", "{VKEY 13}" })
+			Refused(s);
+
+		// Where the sequence comes from, and switching it off
+		var pg = new PwGroup(true, true, "G", PwIcon.Folder);
+		PwEntry pe = NewEntry("Site");
+		pg.AddEntry(pe, true);
+		Check(AutoTypeSequence.For(pe) == AutoTypeSequence.Default && AutoTypeSequence.IsEnabled(pe), "default not used");
+		pg.DefaultAutoTypeSequence = "{PASSWORD}{ENTER}";
+		Check(AutoTypeSequence.For(pe) == "{PASSWORD}{ENTER}", "group's not used");
+		pe.AutoType.DefaultSequence = "{USERNAME}";
+		Check(AutoTypeSequence.For(pe) == "{USERNAME}", "entry's not used");
+		pg.EnableAutoType = false;
+		Check(!AutoTypeSequence.IsEnabled(pe), "group's switch ignored");
+		pg.EnableAutoType = null;
+		pe.AutoType.Enabled = false;
+		Check(!AutoTypeSequence.IsEnabled(pe), "entry's switch ignored");
+
+		Check(DatabaseView.ShortTitle("Untitled - Notepad") == "Notepad" && DatabaseView.ShortTitle("Inbox – Mail — Mozilla Firefox ") == "Mozilla Firefox" &&
+			DatabaseView.ShortTitle("Claude") == "Claude" && DatabaseView.ShortTitle("a - ") == "a -", "short window titles");
+
+		char[] v = AutoTypeSequence.ReadField(pe, PwDefs.PasswordField);
+		Check(new string(v) == Secret, "password");
+		Check(AutoTypeSequence.ReadField(pe, "Missing").Length == 0 && AutoTypeSequence.ReadField(pe, "{TOTP}").Length == 0, "missing fields");
+		Totp.WriteToEntry(pe, Totp.Parse("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", out _)!, "Site", "x");
+		Check(AutoTypeSequence.ReadField(pe, "{TOTP}").Length == 6, "one-time code");
+		return Task.CompletedTask;
 	}
 
 	private static void CustomFieldsRemove(EntryPanel p, System.Collections.IList l, string strName)

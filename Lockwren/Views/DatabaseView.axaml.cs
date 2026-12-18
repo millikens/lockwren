@@ -76,9 +76,17 @@ public partial class DatabaseView : UserControl
 		AttachedToVisualTree += (_, _) =>
 		{
 			SecureClipboard.Instance.StatusChanged += OnClipboardStatus;
+			if(OperatingSystem.IsWindows()) WinAutoType.TargetChanged += UpdateAutoTypeTarget;
+			if(TopLevel.GetTopLevel(this) is Window w) w.Activated += OnWindowActivated;
+			UpdateAutoTypeTarget();
 			EntryList.Focus();
 		};
-		DetachedFromVisualTree += (_, _) => SecureClipboard.Instance.StatusChanged -= OnClipboardStatus;
+		DetachedFromVisualTree += (_, _) =>
+		{
+			SecureClipboard.Instance.StatusChanged -= OnClipboardStatus;
+			if(OperatingSystem.IsWindows()) WinAutoType.TargetChanged -= UpdateAutoTypeTarget;
+			if(TopLevel.GetTopLevel(this) is Window w) w.Activated -= OnWindowActivated;
+		};
 	}
 
 	// ---- Drag and drop -------------------------------------------------
@@ -389,6 +397,7 @@ public partial class DatabaseView : UserControl
 				case Key.N: OnNewEntry(this, e); break;
 				case Key.B: await CopyUserNameAsync(); break;
 				case Key.T: await CopyOtpAsync(); break;
+				case Key.V when !bInText: await AutoTypeAsync(); break;
 				case Key.C when !bInText: await CopyPasswordAsync(); break;
 				case Key.U: await OpenUrlAsync(); break;
 				case Key.S: await SaveAsync(); break;
@@ -453,6 +462,64 @@ public partial class DatabaseView : UserControl
 	{
 		if(Selected == null) return;
 		await CopyAsync(Secrets.ReadPassword(Selected.Entry), "Password");
+	}
+
+	private void OnAutoType(object? sender, RoutedEventArgs e) => _ = AutoTypeAsync();
+
+	private bool m_bAutoTyping;
+
+	private void OnWindowActivated(object? sender, EventArgs e) => UpdateAutoTypeTarget(); // Its title may have changed meanwhile
+
+	/// <summary>Names the window auto-type will type into on its button, so
+	/// typing into the wrong one is easy to catch beforehand.</summary>
+	private void UpdateAutoTypeTarget()
+	{
+		string strTitle = OperatingSystem.IsWindows() ? ShortTitle(WinAutoType.TargetTitle) : string.Empty;
+		AutoTypeText.Text = strTitle.Length > 0 ? $"Auto-type into {strTitle}" : "Auto-type";
+		ToolTip.SetTip(AutoTypeButton, strTitle.Length > 0
+			? $"Type the username and password into “{(OperatingSystem.IsWindows() ? WinAutoType.TargetTitle : string.Empty)}” (Ctrl+V)"
+			: "Click in the window to type into, then come back here (Ctrl+V)");
+	}
+
+	/// <summary>"Inbox - Mail - Firefox" → "Firefox": titles usually end with
+	/// the program's name, which is the part worth showing on a button.</summary>
+	internal static string ShortTitle(string strTitle)
+	{
+		strTitle = strTitle.Trim();
+		foreach(string strSep in new[] { " — ", " – ", " - ", " | " })
+		{
+			int i = strTitle.LastIndexOf(strSep, StringComparison.Ordinal);
+			if(i > 0 && strTitle.Length - i - strSep.Length > 0) return strTitle[(i + strSep.Length)..].Trim();
+		}
+		return strTitle;
+	}
+
+	/// <summary>Types the selected entry into the window used before
+	/// Lockwren, following the entry's auto-type sequence.</summary>
+	private async Task AutoTypeAsync()
+	{
+		if(Selected == null || m_bAutoTyping) return;
+		if(!OperatingSystem.IsWindows()) { ShowStatus("Auto-type works on Windows only so far."); return; }
+		PwEntry pe = Selected.Entry;
+		if(!AutoTypeSequence.IsEnabled(pe)) { ShowStatus("Auto-type is switched off for this entry."); return; }
+		List<AtAction>? l = AutoTypeSequence.Parse(AutoTypeSequence.For(pe), out string? strError);
+		if(l == null) { ShowStatus("Can't auto-type: " + strError); return; }
+
+		IntPtr hTarget = WinAutoType.Target;
+		if(hTarget == IntPtr.Zero)
+		{
+			ShowStatus("Click in the window to type into first, then come back and auto-type.");
+			return;
+		}
+		string strTitle = WinAutoType.GetWindowTitle(hTarget);
+		ShowStatus($"Typing into “{strTitle}”…");
+		m_bAutoTyping = true;
+		try
+		{
+			strError = await WinAutoType.TypeAsync(hTarget, pe, l);
+			ShowStatus(strError ?? $"Typed into “{strTitle}”.");
+		}
+		finally { m_bAutoTyping = false; }
 	}
 
 	private async Task CopyOtpAsync()

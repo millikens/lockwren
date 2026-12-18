@@ -54,7 +54,10 @@ public partial class MainWindow : Window
 			Opened += (_, _) =>
 			{
 				if(OperatingSystem.IsWindows())
+				{
 					WinSession.Watch(this, () => { if(m_settings.LockWithSystem) _ = LockUnattendedAsync(); });
+					WinAutoType.Watch(); // Remembers the window auto-type should type into
+				}
 			};
 	}
 

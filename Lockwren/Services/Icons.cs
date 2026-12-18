@@ -29,6 +29,7 @@ public static class Icons
 	public static readonly Geometry Unlock = Geometry.Parse("M6,9 V5.5 A4,4 0 0 1 14,5.5 M4,9 H16 V17.5 H4 Z M10,12 V14.5");
 	public static readonly Geometry Attachment = Geometry.Parse("M20,11.5 L12,19.5 A4.6,4.6 0 0 1 5.5,13 L13.5,5 A3,3 0 0 1 17.8,9.3 L10,17 A1.4,1.4 0 0 1 8,15 L15.3,7.7");
 	public static readonly Geometry Download = Geometry.Parse("M12,4 V15 M7,10 L12,15 L17,10 M5,20 H19");
+	public static readonly Geometry Keyboard = Geometry.Parse("M4,6 H20 A1,1 0 0 1 21,7 V17 A1,1 0 0 1 20,18 H4 A1,1 0 0 1 3,17 V7 A1,1 0 0 1 4,6 Z M7,10 V10.01 M10.5,10 V10.01 M14,10 V10.01 M17.5,10 V10.01 M8,14.5 H16");
 	public static readonly Geometry Database = Geometry.Parse("M5,2.5 H12 L15.5,6 V17.5 H5 Z M12,2.5 V6 H15.5 M8,10.5 H12.5 M8,13.5 H12.5");
 	public static readonly Geometry Eye = Geometry.Parse("M1.5,10 C4.5,4.5 15.5,4.5 18.5,10 C15.5,15.5 4.5,15.5 1.5,10 Z M10,7.5 A2.5,2.5 0 1 1 9.99,7.5 Z");
 	public static readonly Geometry EyeOff = Geometry.Parse("M1.5,10 C4.5,4.5 15.5,4.5 18.5,10 C15.5,15.5 4.5,15.5 1.5,10 Z M10,7.5 A2.5,2.5 0 1 1 9.99,7.5 Z M3,3 L17,17");

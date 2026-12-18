@@ -80,6 +80,14 @@
               <TextBlock Text="Open website" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
+          <Button x:Name="AutoTypeButton" Classes="command" Click="OnAutoType" IsEnabled="{Binding HasSelection}"
+                  ToolTip.Tip="Type the username and password into the window you used last (Ctrl+V)">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Path Classes="icon" Data="{x:Static svc:Icons.Keyboard}" />
+              <TextBlock x:Name="AutoTypeText" Text="Auto-type" VerticalAlignment="Center"
+                         MaxWidth="260" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+          </Button>
           <Rectangle Width="1" Fill="{DynamicResource KpBorder}" Margin="6,4" />
           <!-- With auto-save this reports the state ("Saved", "Saving…"); the
                chevron holds the switch for it -->
