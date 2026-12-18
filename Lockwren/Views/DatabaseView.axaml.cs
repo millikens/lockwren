@@ -388,6 +388,7 @@ public partial class DatabaseView : UserControl
 				case Key.F: SearchBox.Focus(); SearchBox.SelectAll(); break;
 				case Key.N: OnNewEntry(this, e); break;
 				case Key.B: await CopyUserNameAsync(); break;
+				case Key.T: await CopyOtpAsync(); break;
 				case Key.C when !bInText: await CopyPasswordAsync(); break;
 				case Key.U: await OpenUrlAsync(); break;
 				case Key.S: await SaveAsync(); break;
@@ -441,6 +442,17 @@ public partial class DatabaseView : UserControl
 	{
 		if(Selected == null) return;
 		await CopyAsync(Secrets.ReadPassword(Selected.Entry), "Password");
+	}
+
+	private async Task CopyOtpAsync()
+	{
+		if(Selected == null) return;
+		TotpSettings? s = Totp.FromEntry(Selected.Entry);
+		if(s == null) { ShowStatus("This entry has no one-time code."); return; }
+		string strCode;
+		try { strCode = Totp.Generate(s); }
+		finally { s.Clear(); }
+		await CopyAsync(strCode, "One-time code");
 	}
 
 	private async Task CopyAsync(string strText, string strWhat)

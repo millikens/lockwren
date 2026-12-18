@@ -83,6 +83,7 @@ public partial class EntryPanel : UserControl
 		// Colours come from the theme, which is only known once on screen
 		AttachedToVisualTree += (_, _) => { if(!m_bEditing && m_entry != null) UpdateStrength(Secrets.EstimateBits(m_entry)); };
 		GenerateButton.Flyout!.Closed += (_, _) => GeneratedText.Text = string.Empty;
+		DetachedFromVisualTree += (_, _) => m_otpTimer?.Stop();
 	}
 
 	public void Init(PwDatabase db) => m_db = db;
@@ -100,6 +101,7 @@ public partial class EntryPanel : UserControl
 			foreach(TextBox tb in new[] { TitleBox, UserNameBox, PasswordBox, UrlBox, TagsBox, NotesBox }) tb.Text = string.Empty;
 			ClearFields();
 			LoadAttachments(null);
+			UpdateOtp();
 			return;
 		}
 
@@ -136,6 +138,112 @@ public partial class EntryPanel : UserControl
 
 		LoadCustomFields(pe);
 		LoadAttachments(pe);
+		UpdateOtp();
+	}
+
+	// ---- One-time code -------------------------------------------------
+
+	private enum OtpChange { None, Set, Removed }
+
+	private DispatcherTimer? m_otpTimer;
+	private OtpChange m_otpChange; // While editing: what Save will do
+	private TotpSettings? m_otpNew; // With OtpChange.Set
+
+	/// <summary>What the code row shows: the pending setup while editing,
+	/// otherwise the entry's. Caller clears it.</summary>
+	private TotpSettings? CurrentOtp() => m_bEditing && m_otpChange == OtpChange.Removed ? null :
+		m_bEditing && m_otpChange == OtpChange.Set && m_otpNew != null
+			? new TotpSettings { Secret = (byte[])m_otpNew.Secret.Clone(), Digits = m_otpNew.Digits, Period = m_otpNew.Period,
+				Algorithm = m_otpNew.Algorithm, Steam = m_otpNew.Steam }
+			: Totp.FromEntry(m_entry);
+
+	/// <summary>Shows or hides the code row and refreshes the code. The
+	/// timer runs only while a code is on screen; the secret is read again
+	/// each second rather than kept.</summary>
+	private void UpdateOtp()
+	{
+		TotpSettings? s = IsVisible ? CurrentOtp() : null;
+		bool bHasStored = m_bEditing ? m_otpChange == OtpChange.Set || (m_otpChange == OtpChange.None && Totp.HasTotp(m_entry))
+			: Totp.HasTotp(m_entry);
+		OtpSection.IsVisible = bHasStored;
+		SetUpOtpButton.IsVisible = m_bEditing && !bHasStored;
+		OtpChangeButton.IsVisible = m_bEditing;
+		OtpRemoveButton.IsVisible = m_bEditing;
+		OtpCopyButton.IsVisible = s != null;
+
+		if(s == null)
+		{
+			m_otpTimer?.Stop();
+			OtpCodeText.Text = bHasStored ? "Can't read this code's setup" : string.Empty;
+			OtpCodeText.FontSize = bHasStored ? 13 : 20;
+			OtpSecondsText.Text = string.Empty;
+			OtpBar.Value = 0;
+			return;
+		}
+
+		try
+		{
+			int nLeft = Totp.SecondsLeft(s);
+			OtpCodeText.FontSize = 20;
+			OtpCodeText.Text = Totp.Format(Totp.Generate(s));
+			OtpSecondsText.Text = $"{nLeft} s";
+			OtpBar.Value = (double)nLeft / s.Period;
+			string strKey = nLeft <= 5 ? "KpWarn" : "KpSubtle";
+			if(this.TryFindResource(strKey, ActualThemeVariant, out object? o) && o is IBrush br)
+			{
+				OtpSecondsText.Foreground = br;
+				OtpBar.Foreground = br;
+			}
+		}
+		finally { s.Clear(); }
+
+		if(m_otpTimer == null)
+		{
+			m_otpTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+			m_otpTimer.Tick += (_, _) => UpdateOtp();
+		}
+		if(!m_otpTimer.IsEnabled) m_otpTimer.Start();
+	}
+
+	/// <summary>The current code, for copying; empty if there's none.</summary>
+	internal string CurrentOtpCode()
+	{
+		TotpSettings? s = CurrentOtp();
+		if(s == null) return string.Empty;
+		try { return Totp.Generate(s); }
+		finally { s.Clear(); }
+	}
+
+	private void OnCopyOtp(object? sender, RoutedEventArgs e) => CopyFieldRequested?.Invoke(CurrentOtpCode(), "One-time code");
+
+	private async void OnSetUpOtp(object? sender, RoutedEventArgs e)
+	{
+		if(!m_bEditing || TopLevel.GetTopLevel(this) is not Window w) return;
+		TotpSettings? s = await OtpSetupDialog.ShowAsync(w, TitleBox.Text ?? string.Empty);
+		if(s != null && m_bEditing) SetPendingOtp(s);
+		else s?.Clear();
+	}
+
+	private void OnRemoveOtp(object? sender, RoutedEventArgs e)
+	{
+		if(m_bEditing) SetPendingOtp(null);
+	}
+
+	/// <summary>While editing: Save will write these settings, or remove the
+	/// code if null. Takes ownership of the settings.</summary>
+	internal void SetPendingOtp(TotpSettings? s)
+	{
+		m_otpNew?.Clear();
+		m_otpNew = s;
+		m_otpChange = s != null ? OtpChange.Set : (Totp.HasTotp(m_entry) ? OtpChange.Removed : OtpChange.None);
+		UpdateOtp();
+	}
+
+	private void ResetPendingOtp()
+	{
+		m_otpNew?.Clear();
+		m_otpNew = null;
+		m_otpChange = OtpChange.None;
 	}
 
 	// ---- Attachments ---------------------------------------------------
@@ -341,6 +449,10 @@ public partial class EntryPanel : UserControl
 		public string CurrentName => (NameBox?.Text ?? Name).Trim();
 	}
 
+	/// <summary>Shown as a custom field: not built in, and not one the
+	/// one-time code row stands for.</summary>
+	private static bool IsCustomField(string strKey) => !PwDefs.IsStandardField(strKey) && !Totp.IsTotpField(strKey);
+
 	private void ClearFields()
 	{
 		m_lFields.Clear();
@@ -352,7 +464,7 @@ public partial class EntryPanel : UserControl
 	{
 		ClearFields();
 		if(pe == null) return;
-		foreach(var kv in pe.Strings.Where(kv => !PwDefs.IsStandardField(kv.Key))
+		foreach(var kv in pe.Strings.Where(kv => IsCustomField(kv.Key))
 			.OrderBy(kv => kv.Key, StringComparer.CurrentCultureIgnoreCase))
 		{
 			var r = new FieldRow { OriginalName = kv.Key, Name = kv.Key, IsHidden = kv.Value.IsProtected, Stored = kv.Value };
@@ -492,6 +604,7 @@ public partial class EntryPanel : UserControl
 		{
 			if(f.Name.Length == 0) return "Give each custom field a name, or remove it.";
 			if(PwDefs.IsStandardField(f.Name)) return $"“{f.Name}” is a built-in field. Choose another name.";
+			if(Totp.IsTotpField(f.Name)) return $"“{f.Name}” is used for one-time codes. Choose another name.";
 			if(!hs.Add(f.Name)) return $"There are two fields called “{f.Name}”. Give each a different name.";
 		}
 		return null;
@@ -499,12 +612,12 @@ public partial class EntryPanel : UserControl
 
 	private static bool CustomFieldsChanged(PwEntry pe, List<(string Name, string Value, bool Hidden)> l)
 	{
-		var lOld = pe.Strings.Where(kv => !PwDefs.IsStandardField(kv.Key)).ToList();
+		var lOld = pe.Strings.Where(kv => IsCustomField(kv.Key)).ToList();
 		if(lOld.Count != l.Count) return true;
 		foreach(var f in l)
 		{
 			ProtectedString? ps = pe.Strings.Get(f.Name);
-			if(ps == null || PwDefs.IsStandardField(f.Name)) return true;
+			if(ps == null || !IsCustomField(f.Name)) return true;
 			if(ps.IsProtected != f.Hidden || Secrets.Read(ps) != f.Value) return true;
 		}
 		return false;
@@ -553,6 +666,7 @@ public partial class EntryPanel : UserControl
 		ExpiryPicker.IsEnabled = m_entry.Expires;
 		LoadCustomFields(m_entry);
 		LoadAttachments(m_entry);
+		UpdateOtp();
 		FocusTitle();
 	}
 
@@ -569,6 +683,7 @@ public partial class EntryPanel : UserControl
 		ToolTip.SetTip(HistoryText, "A strong password has been filled in for you");
 		ClearFields();
 		LoadAttachments(null);
+		UpdateOtp();
 		ExpiresSwitch.IsChecked = false;
 		ExpiresStateText.Text = "Off";
 		ExpiryPicker.SelectedDate = null;
@@ -580,6 +695,7 @@ public partial class EntryPanel : UserControl
 	private void StartEditing(PwGroup pgDefault)
 	{
 		m_bEditing = true;
+		ResetPendingOtp();
 		ErrorText.IsVisible = false;
 		LoadGroups(m_entry?.ParentGroup ?? pgDefault);
 		SetEditable(true);
@@ -593,6 +709,7 @@ public partial class EntryPanel : UserControl
 	public void EndEdit()
 	{
 		m_bEditing = false;
+		ResetPendingOtp();
 		m_strNewPassword = string.Empty;
 		SetEditable(false);
 		UpdatePlaceholders();
@@ -739,14 +856,15 @@ public partial class EntryPanel : UserControl
 			var lFields = ReadCustomFields();
 			if(m_entry == null)
 				return new[] { TitleBox, UserNameBox, UrlBox, TagsBox, NotesBox }.Any(tb => !string.IsNullOrEmpty(tb.Text)) ||
-					(PasswordBox.Text ?? string.Empty) != m_strNewPassword || lFields.Count > 0 || m_lFiles.Count > 0;
+					(PasswordBox.Text ?? string.Empty) != m_strNewPassword || lFields.Count > 0 || m_lFiles.Count > 0 ||
+					m_otpChange != OtpChange.None;
 
 			DateTime? odt = ExpiresSwitch.IsChecked == true ? ExpiryPicker.SelectedDate?.Date : null;
 			if(ExpiresSwitch.IsChecked == true && odt == null) return true;
 			return IsChanged(m_entry, TitleBox.Text ?? string.Empty, UserNameBox.Text ?? string.Empty,
 				PasswordBox.Text ?? string.Empty, UrlBox.Text ?? string.Empty, NotesBox.Text ?? string.Empty,
 				ReadTags(), odt, m_lGroups[Math.Max(0, GroupBox.SelectedIndex)]) || CustomFieldsChanged(m_entry, lFields) ||
-				AttachmentsChanged(m_entry);
+				AttachmentsChanged(m_entry) || m_otpChange != OtpChange.None;
 		}
 	}
 
@@ -781,7 +899,7 @@ public partial class EntryPanel : UserControl
 		PwEntry? pe = m_entry;
 
 		if(pe != null && !IsChanged(pe, strTitle, strUser, strPassword, strUrl, strNotes, lTags, odtExpiry, pgTarget) &&
-			!CustomFieldsChanged(pe, lFields) && !AttachmentsChanged(pe))
+			!CustomFieldsChanged(pe, lFields) && !AttachmentsChanged(pe) && m_otpChange == OtpChange.None)
 		{
 			Saved?.Invoke(null);
 			return;
@@ -797,7 +915,7 @@ public partial class EntryPanel : UserControl
 		pe.Strings.Set(PwDefs.PasswordField, Secrets.Protect(mp.ProtectPassword, strPassword));
 		pe.Strings.Set(PwDefs.UrlField, Secrets.Protect(mp.ProtectUrl, strUrl));
 		pe.Strings.Set(PwDefs.NotesField, Secrets.Protect(mp.ProtectNotes, strNotes));
-		foreach(string strOld in pe.Strings.GetKeys().Where(k => !PwDefs.IsStandardField(k)).ToList())
+		foreach(string strOld in pe.Strings.GetKeys().Where(IsCustomField).ToList())
 			if(!lFields.Any(f => f.Name == strOld)) pe.Strings.Remove(strOld); // Removed or renamed
 		foreach(var f in lFields)
 		{
@@ -805,6 +923,8 @@ public partial class EntryPanel : UserControl
 			if(psOld != null && psOld.IsProtected == f.Hidden && Secrets.Read(psOld) == f.Value) continue; // Unchanged
 			pe.Strings.Set(f.Name, Secrets.Protect(f.Hidden, f.Value));
 		}
+		if(m_otpChange == OtpChange.Set && m_otpNew != null) Totp.WriteToEntry(pe, m_otpNew, strTitle, strUser);
+		else if(m_otpChange == OtpChange.Removed) Totp.RemoveFromEntry(pe);
 		if(AttachmentsChanged(bNew ? null : pe))
 		{
 			pe.Binaries.Clear();

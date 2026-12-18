@@ -71,6 +71,8 @@ internal static class Program
 		await Test("Weak key settings are offered an upgrade", WeakKey);
 		await Test("Custom fields can be added, hidden, renamed and removed", CustomFields);
 		await Test("Attachments can be added, saved out and removed", Attachments);
+		await Test("One-time codes match RFC 6238 and read every storage format", TotpFormats);
+		await Test("One-time codes show, copy, and can be set up and removed", TotpPanel);
 		await Test("Accessibility tools aren't told a hidden password", Accessibility);
 		await Test("Input methods can't read a hidden password", InputMethods);
 		await Test("Toolkit: sizes, bus addresses and network paths are checked", Toolkit);
@@ -357,6 +359,134 @@ internal static class Program
 			"made-up recovery codes", "not in file");
 		Check(EntryPanel.FormatSize(1) == "1 byte" && EntryPanel.FormatSize(2048) == "2 KB" &&
 			EntryPanel.FormatSize(5 * 1024 * 1024) == "5 MB", "sizes");
+		await CloseWindow(w);
+	}
+
+	private static Task TotpFormats()
+	{
+		// RFC 6238 appendix B
+		DateTime T(long l) => DateTimeOffset.FromUnixTimeSeconds(l).UtcDateTime;
+		TotpSettings Rfc(string strSecret, TotpAlgorithm a) =>
+			new TotpSettings { Secret = Encoding.ASCII.GetBytes(strSecret), Digits = 8, Algorithm = a };
+		var s1 = Rfc("12345678901234567890", TotpAlgorithm.Sha1);
+		var s256 = Rfc("12345678901234567890123456789012", TotpAlgorithm.Sha256);
+		var s512 = Rfc("1234567890123456789012345678901234567890123456789012345678901234", TotpAlgorithm.Sha512);
+		Check(Totp.Generate(s1, T(59)) == "94287082" && Totp.Generate(s1, T(1111111109)) == "07081804" &&
+			Totp.Generate(s1, T(20000000000)) == "65353130", "SHA-1");
+		Check(Totp.Generate(s256, T(59)) == "46119246" && Totp.Generate(s256, T(1234567890)) == "91819424", "SHA-256");
+		Check(Totp.Generate(s512, T(59)) == "90693936" && Totp.Generate(s512, T(2000000000)) == "38618901", "SHA-512");
+		Check(Totp.SecondsLeft(s1, T(59)) == 1 && Totp.SecondsLeft(s1, T(60)) == 30, "seconds left");
+		Check(Totp.Format("123456") == "123 456" && Totp.Format("12345678") == "1234 5678", "format");
+
+		// Base32 both ways, with spaces and lower case
+		byte[] pb = Encoding.ASCII.GetBytes("12345678901234567890");
+		string str32 = Totp.EncodeBase32(pb);
+		Check(str32 == "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", "encode");
+		Check(Totp.DecodeBase32("gezd gnbv gy3t qojq gezd gnbv gy3t qojq")!.SequenceEqual(pb), "decode");
+		Check(Totp.DecodeBase32("not base32!") == null, "bad base32 accepted");
+
+		// Links and keys
+		TotpSettings? s = Totp.Parse($"otpauth://totp/Example:alice%40example.com?secret={str32}&issuer=Example&digits=8&period=60&algorithm=SHA256", out _);
+		Check(s != null && s.Digits == 8 && s.Period == 60 && s.Algorithm == TotpAlgorithm.Sha256 && s.Secret.SequenceEqual(pb), "link");
+		Check(Totp.Parse("otpauth://hotp/x?secret=" + str32 + "&counter=1", out string? strErr) == null && strErr!.Contains("HOTP"), "HOTP");
+		Check(Totp.Parse("otpauth://totp/x?secret=" + str32 + "&digits=12", out _) == null, "12 digits");
+		Check(Totp.Parse("hello world", out _) == null, "nonsense key");
+		Check(Totp.Parse(str32.ToLowerInvariant(), out _)?.Secret.SequenceEqual(pb) == true, "plain key");
+
+		// Every way an entry can store it gives the same code
+		string strExpected = Totp.Generate(new TotpSettings { Secret = pb });
+		PwEntry E(params (string, string)[] v)
+		{
+			var pe = new PwEntry(true, true);
+			foreach(var (k, val) in v) pe.Strings.Set(k, new ProtectedString(true, val));
+			return pe;
+		}
+		string? Code(PwEntry pe) { TotpSettings? t = Totp.FromEntry(pe); return t == null ? null : Totp.Generate(t); }
+		Check(Code(E(("otp", "otpauth://totp/x?secret=" + str32))) == strExpected, "KeePassXC");
+		Check(Code(E(("TimeOtp-Secret-Base32", str32))) == strExpected, "KeePass Base32");
+		Check(Code(E(("TimeOtp-Secret", "12345678901234567890"))) == strExpected, "KeePass UTF-8");
+		Check(Code(E(("TimeOtp-Secret-Hex", Convert.ToHexString(pb)))) == strExpected, "KeePass hex");
+		Check(Code(E(("TimeOtp-Secret-Base64", Convert.ToBase64String(pb)))) == strExpected, "KeePass Base64");
+		Check(Code(E(("TOTP Seed", str32), ("TOTP Settings", "30;6"))) == strExpected, "KeePassXC legacy");
+		Check(Code(E(("otp", "garbage"), ("TimeOtp-Secret-Base32", str32))) == strExpected, "fallback after a bad link");
+		string? strSteam = Code(E(("TOTP Seed", str32), ("TOTP Settings", "30;S")));
+		Check(strSteam != null && strSteam.Length == 5 && strSteam.All(c => "23456789BCDFGHJKMNPQRTVWXY".Contains(c)), "Steam");
+		Check(Code(E(("Other", "x"))) == null && Code(E(("otp", "garbage"))) == null, "no code");
+
+		// Writing gives fields both families read
+		PwEntry peW = E(("TOTP Seed", "AAAA"));
+		Totp.WriteToEntry(peW, new TotpSettings { Secret = pb, Digits = 8, Algorithm = TotpAlgorithm.Sha512 }, "Example", "alice");
+		Check(peW.Strings.Get("TOTP Seed") == null, "old fields kept");
+		Check(peW.Strings.Get("otp")!.IsProtected && peW.Strings.Get("TimeOtp-Secret-Base32")!.IsProtected, "not protected");
+		Check(peW.Strings.ReadSafe("TimeOtp-Length") == "8" && peW.Strings.ReadSafe("TimeOtp-Algorithm") == "HMAC-SHA-512" &&
+			peW.Strings.Get("TimeOtp-Period") == null, "KeePass fields");
+		string strUri = peW.Strings.ReadSafe("otp");
+		Check(strUri.StartsWith("otpauth://totp/Example%3Aalice?secret=" + str32) && strUri.Contains("algorithm=SHA512") &&
+			strUri.Contains("issuer=Example"), "link written: " + strUri);
+		peW.Strings.Remove("otp");
+		string strFromKeePass = Code(peW)!;
+		peW.Strings.Set("otp", new ProtectedString(true, strUri));
+		foreach(string k in peW.Strings.GetKeys().Where(k => k.StartsWith("TimeOtp-")).ToList()) peW.Strings.Remove(k);
+		Check(Code(peW) == strFromKeePass && strFromKeePass.Length == 8, "the two disagree");
+		return Task.CompletedTask;
+	}
+
+	private static async Task TotpPanel()
+	{
+		string strPath = Create("totp");
+		const string strKey = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
+		{
+			PwDatabase pd = Open(strPath);
+			PwEntry pe0 = pd.RootGroup.Entries.GetAt(0);
+			pe0.Strings.Set("TimeOtp-Secret-Base32", new ProtectedString(true, strKey));
+			pe0.Strings.Set("Note", new ProtectedString(false, "kept"));
+			pd.Save(null);
+			pd.Close();
+		}
+		(MainWindow w, DatabaseViewModel vm, EntryPanel p) = await OpenWindow(strPath);
+		PwEntry pe = vm.SelectedEntry!.Entry;
+		var lFields = (System.Collections.IList)Field(p, "m_lFields")!;
+		string strNow() => Totp.Generate(Totp.Parse(strKey, out _)!);
+
+		Check(Find<StackPanel>(p, "OtpSection").IsVisible, "code not shown");
+		Check(Find<TextBlock>(p, "OtpCodeText").Text!.Replace(" ", string.Empty) == strNow(), "wrong code");
+		Check(p.CurrentOtpCode() == strNow(), "copy");
+		Check(lFields.Count == 1, "storage fields listed as custom fields");
+
+		// An unrelated edit keeps the code; "otp" can't be a custom field
+		BeginEdit(w);
+		Check(!Find<Button>(p, "SetUpOtpButton").IsVisible && Find<Button>(p, "OtpRemoveButton").IsVisible, "edit buttons");
+		Call(p, "OnAddField", null, new Avalonia.Interactivity.RoutedEventArgs());
+		((TextBox)Field(lFields[1]!, "NameBox")!).Text = "otp";
+		((TextBox)Field(lFields[1]!, "ValueBox")!).Text = "x";
+		p.Save();
+		Check(p.IsEditing && Find<TextBlock>(p, "ErrorText").IsVisible, "\"otp\" accepted as a custom field");
+		((TextBox)Field(lFields[1]!, "NameBox")!).Text = "PIN";
+		p.Save();
+		Check(!p.IsEditing && pe.Strings.ReadSafe("TimeOtp-Secret-Base32") == strKey && pe.Strings.ReadSafe("Note") == "kept", "code lost");
+
+		// Remove, then cancel: nothing changes
+		BeginEdit(w);
+		p.SetPendingOtp(null);
+		Check(!Find<StackPanel>(p, "OtpSection").IsVisible && Find<Button>(p, "SetUpOtpButton").IsVisible && p.HasUnsavedEdit, "pending remove");
+		p.Cancel();
+		Check(Totp.HasTotp(pe) && Find<StackPanel>(p, "OtpSection").IsVisible, "cancel removed it");
+
+		// Remove and save
+		BeginEdit(w);
+		p.SetPendingOtp(null);
+		p.Save();
+		Check(!Totp.HasTotp(pe) && !Find<StackPanel>(p, "OtpSection").IsVisible && pe.Strings.ReadSafe("Note") == "kept", "remove");
+
+		// Set up a new one
+		BeginEdit(w);
+		p.SetPendingOtp(Totp.Parse("otpauth://totp/x?secret=" + strKey + "&digits=8", out _));
+		Check(Find<TextBlock>(p, "OtpCodeText").Text!.Replace(" ", string.Empty).Length == 8, "preview while editing");
+		p.Save();
+		Check(pe.Strings.Get("otp") != null && pe.Strings.ReadSafe("TimeOtp-Length") == "8", "set up");
+		await vm.SaveAsync();
+		Check(Totp.FromEntry(Open(vm.FilePath).RootGroup.Entries.GetAt(0))?.Digits == 8, "not in file");
+		Check(IsEncrypted(pe), "password");
 		await CloseWindow(w);
 	}
 

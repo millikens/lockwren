@@ -181,6 +181,40 @@
           <ProgressBar x:Name="StrengthBar" Minimum="0" Maximum="1" Height="3" MinHeight="3" Margin="11,6,1,0" />
         </StackPanel>
 
+        <!-- One-time code: the live code, a countdown, and copy; change or remove while editing -->
+        <StackPanel x:Name="OtpSection" IsVisible="False">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="One-time code" Classes="fieldLabel" />
+            <TextBlock x:Name="OtpSecondsText" Grid.Column="1" FontSize="12" FontWeight="SemiBold" />
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto" MinHeight="34">
+            <TextBlock x:Name="OtpCodeText" FontFamily="{StaticResource KpMono}" FontSize="20" FontWeight="SemiBold"
+                       VerticalAlignment="Center" Margin="11,0,0,0" AutomationProperties.Name="One-time code" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal">
+              <Button x:Name="OtpCopyButton" Classes="iconButton" Click="OnCopyOtp" ToolTip.Tip="Copy code (Ctrl+T)"
+                      AutomationProperties.Name="Copy one-time code">
+                <Path Classes="icon" Data="{x:Static svc:Icons.Copy}" />
+              </Button>
+              <Button x:Name="OtpChangeButton" Classes="iconButton" Click="OnSetUpOtp" ToolTip.Tip="Change one-time code setup"
+                      AutomationProperties.Name="Change one-time code">
+                <Path Classes="icon" Data="{x:Static svc:Icons.Edit}" />
+              </Button>
+              <Button x:Name="OtpRemoveButton" Classes="iconButton" Click="OnRemoveOtp" ToolTip.Tip="Remove one-time code"
+                      AutomationProperties.Name="Remove one-time code">
+                <Path Classes="icon" Data="{x:Static svc:Icons.Trash}" />
+              </Button>
+            </StackPanel>
+          </Grid>
+          <ProgressBar x:Name="OtpBar" Minimum="0" Maximum="1" Height="3" MinHeight="3" Margin="11,6,1,0" />
+        </StackPanel>
+        <Button x:Name="SetUpOtpButton" Click="OnSetUpOtp" HorizontalAlignment="Left" Margin="11,0,0,0" IsVisible="False"
+                ToolTip.Tip="Add the two-factor code a site gives you, so Lockwren shows it here">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Path Classes="icon" Data="{x:Static svc:Icons.Clock}" />
+            <TextBlock Text="Set up one-time code" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+
         <StackPanel>
           <TextBlock Text="Website" Classes="fieldLabel" />
           <TextBox x:Name="UrlBox" Classes="field" AutomationProperties.Name="Website">
