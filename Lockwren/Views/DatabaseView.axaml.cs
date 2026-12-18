@@ -428,6 +428,10 @@ public partial class DatabaseView : UserControl
 	private void OnSave(object? sender, RoutedEventArgs e) => _ = SaveAsync();
 	private void OnLock(object? sender, RoutedEventArgs e) => LockRequested?.Invoke();
 
+	/// <summary>Raised from the Database menu; the window does the work.</summary>
+	public event Func<Task>? ChangeMasterKeyRequested;
+	private void OnChangeMasterKey(object? sender, RoutedEventArgs e) => ChangeMasterKeyRequested?.Invoke();
+
 	private async void OnCopyUrl(object? sender, RoutedEventArgs e)
 	{
 		if(Selected != null) await CopyAsync(Selected.Url, "Website");

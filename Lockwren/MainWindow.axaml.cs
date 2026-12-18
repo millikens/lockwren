@@ -103,6 +103,7 @@ public partial class MainWindow : Window
 
 		m_view = new DatabaseView(vm) { ResolveConflict = ResolveConflictAsync };
 		m_view.LockRequested += LockAsync;
+		m_view.ChangeMasterKeyRequested += ChangeMasterKeyAsync;
 		Host.Content = m_view;
 		m_dtLastInput = DateTime.UtcNow;
 
@@ -133,6 +134,72 @@ public partial class MainWindow : Window
 			m_settings.WarnWeakKeySettings = false;
 			m_settings.Save();
 		}
+	}
+
+	// ---- Master key ----------------------------------------------------
+
+	/// <summary>Saves what's pending with the old key, asks for the new one,
+	/// then saves with it straight away.</summary>
+	private async Task ChangeMasterKeyAsync()
+	{
+		DatabaseViewModel? vm = m_vm;
+		if(vm == null || vm.IsEditing || m_cover != null || m_nBusy > 0) return;
+
+		// Settle the file first: a merge after the change would need the old key
+		if(!await SaveBeforeKeyChangeAsync(vm)) return;
+
+		MasterKeyChoice? c = await MasterKeyDialog.ShowAsync(this, vm.Database.MasterKey, Path.GetFileNameWithoutExtension(vm.FileName));
+		if(c == null || m_vm != vm || m_cover != null) return; // Cancelled, or locked meanwhile
+
+		string? strError = await ApplyMasterKeyAsync(vm, c.Key);
+		if(strError != null)
+		{
+			await Dialogs.ShowErrorAsync(this, "The master key wasn't changed",
+				strError + " The database still opens with the old key.");
+			return;
+		}
+		m_settings.LastKeyFilePath = c.KeyFilePath; // The unlock screen offers it next time
+		m_settings.Save();
+		vm.StatusMessage = "Master key changed and saved.";
+	}
+
+	private async Task<bool> SaveBeforeKeyChangeAsync(DatabaseViewModel vm)
+	{
+		if(!vm.CanSave) return true;
+		try { await vm.SaveAsync(); return true; }
+		catch(DatabaseChangedException) { return await ResolveConflictAsync(); }
+		catch(Exception ex)
+		{
+			await Dialogs.ShowErrorAsync(this, "Save your changes first",
+				"Lockwren saves your changes before changing the master key, and that didn't work: " + ex.Message);
+			return false;
+		}
+	}
+
+	/// <summary>Uses the new key and saves. If the save fails, the old key is
+	/// put back, so the file and the open database still agree. Returns what
+	/// went wrong, or null.</summary>
+	internal async Task<string?> ApplyMasterKeyAsync(DatabaseViewModel vm, CompositeKey key)
+	{
+		PwDatabase pd = vm.Database;
+		CompositeKey keyOld = pd.MasterKey;
+		DateTime dtOld = pd.MasterKeyChanged;
+		SetBusy(true);
+		try
+		{
+			pd.MasterKey = key;
+			pd.MasterKeyChanged = DateTime.UtcNow;
+			vm.IsModified = true;
+			await vm.SaveAsync();
+			return null;
+		}
+		catch(Exception ex)
+		{
+			pd.MasterKey = keyOld;
+			pd.MasterKeyChanged = dtOld;
+			return ex is DatabaseChangedException ? "The file was changed somewhere else just now. Try again." : ex.Message;
+		}
+		finally { SetBusy(false); }
 	}
 
 	// ---- Locking and closing -------------------------------------------

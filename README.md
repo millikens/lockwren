@@ -117,7 +117,7 @@ Lockwren is new, so set your expectations accordingly:
 - **It hasn't had an independent security audit.** The database engine is
   KeePass's, but the app around it is new code.
 - **Not there yet:** auto-type, browser integration, import and export,
-  changing the master key, plugins, translations, and installers.
+  plugins, translations, and installers.
 
 Keep a backup of your database, and keep classic KeePass at hand while
 Lockwren matures.

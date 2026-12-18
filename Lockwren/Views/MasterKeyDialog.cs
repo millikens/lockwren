@@ -1,0 +1,178 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Platform.Storage;
+using KeePassLib.Keys;
+using Lockwren.Services;
+
+namespace Lockwren.Views;
+
+/// <summary>What the user chose: the new key and the key file it uses.</summary>
+public sealed record MasterKeyChoice(CompositeKey Key, string? KeyFilePath);
+
+/// <summary>Asks for the current master password, then a new password, a
+/// key file, or both. Nothing is changed here; the caller applies the key.</summary>
+public static class MasterKeyDialog
+{
+	public static Task<MasterKeyChoice?> ShowAsync(Window owner, CompositeKey keyCurrent, string strDbName)
+	{
+		var w = new Window
+		{
+			Title = "Change master key",
+			SizeToContent = SizeToContent.Height,
+			Width = 480,
+			CanResize = false,
+			ShowInTaskbar = false,
+			WindowStartupLocation = WindowStartupLocation.CenterOwner
+		};
+
+		TextBox Secret(string strName)
+		{
+			var tb = new TextBox { PasswordChar = '•', IsUndoEnabled = false };
+			Avalonia.Automation.AutomationProperties.SetName(tb, strName);
+			return tb;
+		}
+		bool bHasPassword = MasterKeyChange.HasPassword(keyCurrent);
+		TextBox current = Secret("Current master password");
+		TextBox newPw = Secret("New master password");
+		TextBox confirm = Secret("Confirm new master password");
+		var show = new CheckBox { Content = "Show new password" };
+		show.IsCheckedChanged += (_, _) =>
+		{
+			char ch = show.IsChecked == true ? '\0' : '•';
+			newPw.PasswordChar = ch;
+			confirm.PasswordChar = ch;
+			confirm.IsEnabled = show.IsChecked != true; // Visible, so it needn't be typed twice
+		};
+		var strength = new TextBlock { Classes = { "caption" } };
+		newPw.TextChanged += (_, _) =>
+		{
+			uint u = PasswordStrength.EstimateBits(newPw.Text);
+			strength.Text = u > 0 ? PasswordStrength.Describe(u) : "Leave empty to use only a key file.";
+		};
+		strength.Text = "Leave empty to use only a key file.";
+
+		// Key file: starts as the one in use, if any
+		string? strKeyFile = MasterKeyChange.KeyFilePath(keyCurrent);
+		var keyFileText = new TextBlock { VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+		var choose = new Button { Content = "Choose…" };
+		var create = new Button { Content = "Create new…" };
+		var remove = new Button { Content = "Remove" };
+		var keyFileNote = new TextBlock { Classes = { "caption" }, TextWrapping = TextWrapping.Wrap };
+		void UpdateKeyFile()
+		{
+			keyFileText.Text = strKeyFile != null ? Path.GetFileName(strKeyFile) : "None";
+			ToolTip.SetTip(keyFileText, strKeyFile);
+			remove.IsVisible = strKeyFile != null;
+			keyFileNote.IsVisible = strKeyFile != null;
+			keyFileNote.Text = "Keep a copy of the key file somewhere safe, apart from the database. Without it the database can't be opened.";
+		}
+		UpdateKeyFile();
+
+		choose.Click += async (_, _) =>
+		{
+			IReadOnlyList<IStorageFile> l = await w.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+			{
+				Title = "Choose key file",
+				AllowMultiple = false
+			});
+			string? strPath = l.Count > 0 ? l[0].TryGetLocalPath() : null;
+			if(strPath != null) { strKeyFile = strPath; UpdateKeyFile(); }
+		};
+		create.Click += async (_, _) =>
+		{
+			IStorageFile? f = await w.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+			{
+				Title = "Create key file",
+				SuggestedFileName = (strDbName.Length > 0 ? strDbName : "Database") + ".keyx",
+				DefaultExtension = "keyx",
+				ShowOverwritePrompt = true
+			});
+			string? strPath = f?.TryGetLocalPath();
+			if(strPath == null) return;
+			try
+			{
+				MasterKeyChange.CreateKeyFile(strPath);
+				strKeyFile = strPath;
+				UpdateKeyFile();
+			}
+			catch(Exception ex) { await Dialogs.ShowErrorAsync(w, "Couldn't create the key file", ex.Message); }
+		};
+		remove.Click += (_, _) => { strKeyFile = null; UpdateKeyFile(); };
+
+		var error = new TextBlock { TextWrapping = TextWrapping.Wrap, IsVisible = false };
+		if(owner.TryFindResource("KpBad", owner.ActualThemeVariant, out object? oBad) && oBad is IBrush brBad)
+			error.Foreground = brBad;
+
+		var ok = new Button { Content = "Change master key", HorizontalContentAlignment = HorizontalAlignment.Center, IsDefault = true };
+		ok.Classes.Add("accent");
+		var cancel = new Button { Content = "Cancel", MinWidth = 96, HorizontalContentAlignment = HorizontalAlignment.Center };
+
+		bool bAsking = false;
+		ok.Click += async (_, _) =>
+		{
+			if(bAsking) return;
+			string strNew = newPw.Text ?? string.Empty;
+			string strConfirm = show.IsChecked == true ? strNew : confirm.Text ?? string.Empty;
+			string? strError = MasterKeyChange.Build(keyCurrent, current.Text ?? string.Empty, strNew, strConfirm,
+				strKeyFile, out CompositeKey? key);
+			error.Text = strError ?? string.Empty;
+			error.IsVisible = strError != null;
+			if(key == null) return;
+
+			uint uBits = PasswordStrength.EstimateBits(strNew);
+			if(strKeyFile == null && uBits < PasswordStrength.WeakBelowBits)
+			{
+				bAsking = true;
+				string? strChoice = await Dialogs.AskAsync(w, "Use a weak master password?",
+					"This password could be guessed quickly by someone who gets a copy of the database file. " +
+					"A longer one, such as four or five random words, is much safer.",
+					"Choose another", "Use it anyway");
+				bAsking = false;
+				if(strChoice != "Use it anyway") { newPw.Focus(); newPw.SelectAll(); return; }
+			}
+			w.Close(new MasterKeyChoice(key, strKeyFile));
+		};
+		cancel.Click += (_, _) => w.Close(null);
+		w.KeyDown += (s, e) => { if(e.Key == Key.Escape && !bAsking) w.Close(null); };
+		w.Opened += (_, _) => (bHasPassword ? current : newPw).Focus();
+		w.Closed += (_, _) => { foreach(TextBox tb in new[] { current, newPw, confirm }) tb.Text = string.Empty; };
+
+		TextBlock Label(string s) => new TextBlock { Text = s, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 6, 0, 0) };
+		var panel = new StackPanel { Margin = new Thickness(24), Spacing = 6 };
+		panel.Children.Add(new TextBlock { Text = "Change master key", FontSize = 18, FontWeight = FontWeight.SemiBold });
+		panel.Children.Add(new TextBlock
+		{
+			Text = "The new key is used from the next save, which happens straight away. Copies of the file made before now, " +
+				"such as backups or synced copies, still open with the old key.",
+			TextWrapping = TextWrapping.Wrap
+		});
+		if(bHasPassword) { panel.Children.Add(Label("Current master password")); panel.Children.Add(current); }
+		panel.Children.Add(Label("New master password"));
+		panel.Children.Add(newPw);
+		panel.Children.Add(strength);
+		panel.Children.Add(Label("Confirm new master password"));
+		panel.Children.Add(confirm);
+		panel.Children.Add(show);
+		panel.Children.Add(Label("Key file (optional)"));
+		var keyRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+		var keyButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { choose, create, remove } };
+		Grid.SetColumn(keyButtons, 1);
+		keyRow.Children.Add(keyFileText);
+		keyRow.Children.Add(keyButtons);
+		panel.Children.Add(keyRow);
+		panel.Children.Add(keyFileNote);
+		panel.Children.Add(error);
+		panel.Children.Add(new StackPanel
+		{
+			Orientation = Orientation.Horizontal, Spacing = 8,
+			HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0),
+			Children = { cancel, ok }
+		});
+		w.Content = panel;
+
+		return w.ShowDialog<MasterKeyChoice?>(owner);
+	}
+}

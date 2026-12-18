@@ -110,6 +110,22 @@
               </Flyout>
             </Button.Flyout>
           </Button>
+          <Button x:Name="DatabaseMenuButton" Classes="command" ToolTip.Tip="Database settings">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Path Classes="icon" Data="{x:Static svc:Icons.Database}" />
+              <TextBlock Text="Database" VerticalAlignment="Center" />
+              <Path Classes="icon" Width="10" Height="10" Data="{x:Static svc:Icons.ChevronDown}" />
+            </StackPanel>
+            <Button.Flyout>
+              <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                <MenuItem Header="Change master key…" Click="OnChangeMasterKey">
+                  <MenuItem.Icon>
+                    <Path Classes="icon" Data="{x:Static svc:Icons.Key}" />
+                  </MenuItem.Icon>
+                </MenuItem>
+              </MenuFlyout>
+            </Button.Flyout>
+          </Button>
           <Button Classes="command" Click="OnLock" ToolTip.Tip="Ctrl+L">
             <StackPanel Orientation="Horizontal" Spacing="8">
               <Path Classes="icon" Data="{x:Static svc:Icons.Lock}" />

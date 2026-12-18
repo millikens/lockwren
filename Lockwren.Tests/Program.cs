@@ -73,6 +73,9 @@ internal static class Program
 		await Test("Attachments can be added, saved out and removed", Attachments);
 		await Test("One-time codes match RFC 6238 and read every storage format", TotpFormats);
 		await Test("One-time codes show, copy, and can be set up and removed", TotpPanel);
+		await Test("A new master key is checked before it's used", MasterKeyChecks);
+		await Test("Changing the master key saves with it, and locking asks for it", MasterKeyApply);
+		await Test("A master key change that can't be saved is undone", MasterKeyFailedSave);
 		await Test("Accessibility tools aren't told a hidden password", Accessibility);
 		await Test("Input methods can't read a hidden password", InputMethods);
 		await Test("Toolkit: sizes, bus addresses and network paths are checked", Toolkit);
@@ -487,6 +490,83 @@ internal static class Program
 		await vm.SaveAsync();
 		Check(Totp.FromEntry(Open(vm.FilePath).RootGroup.Entries.GetAt(0))?.Digits == 8, "not in file");
 		Check(IsEncrypted(pe), "password");
+		await CloseWindow(w);
+	}
+
+	private static Task MasterKeyChecks()
+	{
+		CompositeKey kOld = Key(Master);
+		string? Build(string strCur, string strNew, string strConfirm, string? strKeyFile, out CompositeKey? k) =>
+			MasterKeyChange.Build(kOld, strCur, strNew, strConfirm, strKeyFile, out k);
+
+		Check(Build("", "New-Made-Up-Pass-1", "New-Made-Up-Pass-1", null, out var k) != null && k == null, "no current password");
+		Check(Build("wrong", "New-Made-Up-Pass-1", "New-Made-Up-Pass-1", null, out k)!.Contains("wrong"), "wrong current password");
+		Check(Build(Master, "", "", null, out k) != null, "empty key");
+		Check(Build(Master, "New-Made-Up-Pass-1", "typo", null, out k)!.Contains("match"), "mismatch");
+		Check(Build(Master, Master, Master, null, out k)!.Contains("have now"), "same key");
+		Check(Build(Master, "New-Made-Up-Pass-1", "New-Made-Up-Pass-1", null, out k) == null && k != null &&
+			k.EqualsValue(Key("New-Made-Up-Pass-1")), "password");
+
+		string strKeyFile = Path.Combine(g_strDir, "checks.keyx");
+		MasterKeyChange.CreateKeyFile(strKeyFile);
+		Check(Build(Master, "", "", strKeyFile, out k) == null && k!.UserKeys.Count() == 1 &&
+			MasterKeyChange.KeyFilePath(k) == strKeyFile && !MasterKeyChange.HasPassword(k), "key file only");
+		Check(Build(Master, Master, Master, strKeyFile, out k) == null && k!.UserKeys.Count() == 2, "password and key file");
+		Check(Build(Master, "x", "x", Path.Combine(g_strDir, "missing.keyx"), out k)!.Contains("key file"), "missing key file");
+
+		// A key with only a key file has no password to check
+		CompositeKey kFileOnly = new CompositeKey();
+		kFileOnly.AddUserKey(new KcpKeyFile(strKeyFile));
+		Check(MasterKeyChange.Build(kFileOnly, "", "New-Made-Up-Pass-1", "New-Made-Up-Pass-1", null, out k) == null, "key-file-only current key");
+		return Task.CompletedTask;
+	}
+
+	private static async Task MasterKeyApply()
+	{
+		const string strNew = "New-Made-Up-Pass-1";
+		(MainWindow w, DatabaseViewModel vm, EntryPanel p) = await OpenWindow(Create("rekey"));
+		vm.SelectedEntry!.Entry.Strings.Set(PwDefs.NotesField, new ProtectedString(false, "pending change"));
+		vm.IsModified = true; // A change not yet saved goes out with the new key
+
+		DateTime dtBefore = vm.Database.MasterKeyChanged;
+		string? strError = await (Task<string?>)Call(w, "ApplyMasterKeyAsync", vm, Key(strNew))!;
+		Check(strError == null && !vm.IsModified, "not saved: " + strError);
+		Check(vm.Database.MasterKeyChanged > dtBefore, "change time");
+		await Throws<InvalidCompositeKeyException>(() => { Open(vm.FilePath); return Task.CompletedTask; });
+		var pd = new PwDatabase();
+		pd.Open(IOConnectionInfo.FromPath(vm.FilePath), Key(strNew), null);
+		Check(pd.RootGroup.Entries.GetAt(0).Strings.ReadSafe(PwDefs.NotesField) == "pending change", "change lost");
+		pd.Close();
+
+		// Locking now wants the new password
+		BeginEdit(w);
+		Find<TextBox>(p, "NotesBox").Text = "half-typed";
+		await LockUnattended(w);
+		var v = (UnlockView)Host(w)!;
+		Unlock(v, Master);
+		Check(Host(w) == v, "old password accepted");
+		Unlock(v, strNew);
+		Check(Host(w) is DatabaseView, "new password refused");
+		p.Cancel();
+		await CloseWindow(w);
+	}
+
+	private static async Task MasterKeyFailedSave()
+	{
+		(MainWindow w, DatabaseViewModel vm, _) = await OpenWindow(Create("rekey-fail"));
+		// Something else saves the file meanwhile, so the next save is refused
+		PwDatabase pdOther = Open(vm.FilePath);
+		pdOther.RootGroup.AddEntry(NewEntry("From elsewhere"), true);
+		pdOther.Save(null);
+		pdOther.Close();
+
+		CompositeKey kOld = vm.Database.MasterKey;
+		string? strError = await (Task<string?>)Call(w, "ApplyMasterKeyAsync", vm, Key("New-Made-Up-Pass-1"))!;
+		Check(strError != null && strError.Contains("changed somewhere else"), "no error: " + strError);
+		Check(ReferenceEquals(vm.Database.MasterKey, kOld), "old key not put back");
+		Check(Titles(vm.FilePath).Contains("From elsewhere"), "file overwritten"); // Still opens with the old key
+		await vm.IgnoreDiskChangesAsync(); // Lets the window close without asking
+		vm.IsModified = false;
 		await CloseWindow(w);
 	}
 
