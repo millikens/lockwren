@@ -55,6 +55,7 @@ public partial class DatabaseView : UserControl
 		DetailsPanel.CopyPasswordRequested += () => _ = CopyPasswordAsync();
 		DetailsPanel.CopyUrlRequested += () => OnCopyUrl(this, new RoutedEventArgs());
 		DetailsPanel.OpenUrlRequested += () => _ = OpenUrlAsync();
+		DetailsPanel.CopyFieldRequested += (strValue, strName) => _ = CopyAsync(strValue, strName);
 		DetailsPanel.Saved += EndEdit;
 		DetailsPanel.Cancelled += () => EndEdit(null);
 

@@ -69,6 +69,7 @@ internal static class Program
 		await Test("Locking twice at once is harmless", LockTwice);
 		await Test("The conflict question appears, and Merge saves both", ConflictDialog);
 		await Test("Weak key settings are offered an upgrade", WeakKey);
+		await Test("Custom fields can be added, hidden, renamed and removed", CustomFields);
 		await Test("Accessibility tools aren't told a hidden password", Accessibility);
 		await Test("Input methods can't read a hidden password", InputMethods);
 		await Test("Toolkit: sizes, bus addresses and network paths are checked", Toolkit);
@@ -239,6 +240,81 @@ internal static class Program
 		Check(Open(vm.FilePath).RootGroup.Entries.GetAt(0).Strings.ReadSafe(PwDefs.PasswordField) == "Another-Made-Up-1!", "not saved");
 		Check(IsEncrypted(pe), "after saving");
 		await CloseWindow(w);
+	}
+
+	private static async Task CustomFields()
+	{
+		(MainWindow w, DatabaseViewModel vm, EntryPanel p) = await OpenWindow(Create("fields"));
+		PwEntry pe = vm.SelectedEntry!.Entry;
+		var l = (System.Collections.IList)Field(p, "m_lFields")!;
+		object Row(int i) => l[i]!;
+		void Set(int i, string strName, string strValue)
+		{
+			((TextBox)Field(Row(i), "NameBox")!).Text = strName;
+			((TextBox)Field(Row(i), "ValueBox")!).Text = strValue;
+		}
+		void Hide(int i) => ((Avalonia.Controls.Primitives.ToggleButton)Field(Row(i), "HideToggle")!).IsChecked = true;
+		void Add() => Call(p, "OnAddField", null, new Avalonia.Interactivity.RoutedEventArgs());
+		bool Error() => Find<TextBlock>(p, "ErrorText").IsVisible;
+
+		// Add two, one hidden
+		BeginEdit(w);
+		Add(); Set(0, "PIN", "4321"); Hide(0);
+		Add(); Set(1, "Account", "12-345");
+		Check(p.HasUnsavedEdit, "not counted as an edit");
+		p.Save();
+		Check(!p.IsEditing, "not saved");
+		ProtectedString? psPin = pe.Strings.Get("PIN");
+		Check(psPin != null && psPin.IsProtected && Field(psPin, "m_strPlainText") == null, "hidden field not encrypted");
+		Check(pe.Strings.ReadSafe("Account") == "12-345" && !pe.Strings.Get("Account")!.IsProtected, "plain field");
+		Check(pe.History.UCount == 1, "no history");
+
+		// Viewing masks the hidden one until revealed
+		Check(l.Count == 2, "rows");
+		object rPin = l.Cast<object>().First(r => (string)Field(r, "Name")! == "PIN");
+		TextBox tbPin = (TextBox)Field(rPin, "ValueBox")!;
+		Check(tbPin.Text != "4321" && tbPin.PasswordChar != default, "hidden value shown");
+		((Avalonia.Controls.Primitives.ToggleButton)Field(rPin, "Reveal")!).IsChecked = true;
+		Check(tbPin.Text == "4321", "not revealed");
+
+		// Bad names are refused
+		BeginEdit(w);
+		Add(); Set(2, "Account", "x");
+		p.Save();
+		Check(p.IsEditing && Error(), "duplicate accepted");
+		Set(2, "Title", "x");
+		p.Save();
+		Check(p.IsEditing && Error(), "built-in name accepted");
+		Set(2, string.Empty, "x");
+		p.Save();
+		Check(p.IsEditing && Error(), "nameless field accepted");
+		Set(2, string.Empty, string.Empty); // Blank rows are ignored
+		p.Save();
+		Check(!p.IsEditing && pe.History.UCount == 1, "blank row saved a version");
+
+		// Rename one, remove the other
+		BeginEdit(w);
+		int iAcc = l.Cast<object>().ToList().FindIndex(r => (string)Field(r, "Name")! == "Account");
+		((TextBox)Field(Row(iAcc), "NameBox")!).Text = "Account number";
+		CustomFieldsRemove(p, l, "PIN");
+		p.Save();
+		Check(pe.Strings.Get("PIN") == null && pe.Strings.Get("Account") == null &&
+			pe.Strings.ReadSafe("Account number") == "12-345", "rename or remove");
+
+		await vm.SaveAsync();
+		PwEntry peFile = Open(vm.FilePath).RootGroup.Entries.GetAt(0);
+		Check(peFile.Strings.ReadSafe("Account number") == "12-345" && peFile.Strings.Get("PIN") == null, "not in file");
+		Check(peFile.History.UCount == 2 && peFile.History.GetAt(1).Strings.Get("PIN")?.IsProtected == true, "history lost the hidden field");
+		Check(IsEncrypted(pe), "password");
+		await CloseWindow(w);
+	}
+
+	private static void CustomFieldsRemove(EntryPanel p, System.Collections.IList l, string strName)
+	{
+		object r = l.Cast<object>().First(o => (string)Field(o, "Name")! == strName);
+		var tb = (TextBox)Field(r, "ValueBox")!;
+		var sp = (StackPanel)tb.InnerRightContent!;
+		sp.Children.OfType<Button>().Last().RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
 	}
 
 	private static bool IsEncrypted(PwEntry pe)

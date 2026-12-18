@@ -1,6 +1,9 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Automation;
 using Avalonia.Input;
+using Avalonia.Layout;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -9,6 +12,8 @@ using Lockwren.ViewModels;
 using KeePassLib;
 using KeePassLib.Cryptography.PasswordGenerator;
 using KeePassLib.Security;
+
+using Path = Avalonia.Controls.Shapes.Path;
 
 namespace Lockwren.Views;
 
@@ -40,6 +45,10 @@ public partial class EntryPanel : UserControl
 	public event Action? CopyPasswordRequested;
 	public event Action? CopyUrlRequested;
 	public event Action? OpenUrlRequested;
+	/// <summary>Copy a custom field: its value and a name for the status message.</summary>
+	public event Action<string, string>? CopyFieldRequested;
+
+	private readonly List<FieldRow> m_lFields = new List<FieldRow>();
 
 	public bool IsEditing => m_bEditing;
 	public bool IsNew => m_bEditing && m_bNewEntry;
@@ -85,6 +94,7 @@ public partial class EntryPanel : UserControl
 		if(pe == null)
 		{
 			foreach(TextBox tb in new[] { TitleBox, UserNameBox, PasswordBox, UrlBox, TagsBox, NotesBox }) tb.Text = string.Empty;
+			ClearFields();
 			return;
 		}
 
@@ -119,12 +129,201 @@ public partial class EntryPanel : UserControl
 		ToolTip.SetTip(HistoryText, "Created " + pe.CreationTime.ToLocalTime().ToString("d MMM yyyy") +
 			", modified " + pe.LastModificationTime.ToLocalTime().ToString("d MMM yyyy HH:mm") + strVersions);
 
-		var lOther = new List<string>();
-		int nCustom = pe.Strings.Count(kv => !PwDefs.IsStandardField(kv.Key));
-		if(nCustom > 0) lOther.Add(nCustom == 1 ? "1 custom field" : $"{nCustom} custom fields");
-		if(pe.Binaries.UCount > 0) lOther.Add(pe.Binaries.UCount == 1 ? "1 attachment" : $"{pe.Binaries.UCount} attachments");
-		OtherDataText.Text = lOther.Count > 0 ? $"This entry also has {string.Join(" and ", lOther)}, which are kept as they are." : string.Empty;
-		OtherDataText.IsVisible = lOther.Count > 0;
+		uint uBin = pe.Binaries.UCount;
+		OtherDataText.Text = uBin == 0 ? string.Empty :
+			(uBin == 1 ? "This entry also has 1 attachment, which is kept as it is." : $"This entry also has {uBin} attachments, which are kept as they are.");
+		OtherDataText.IsVisible = uBin > 0;
+
+		LoadCustomFields(pe);
+	}
+
+	// ---- Custom fields -------------------------------------------------
+
+	/// <summary>One custom field on screen. Rows are rebuilt when the mode
+	/// changes; while editing, the name is a text box too.</summary>
+	private sealed class FieldRow
+	{
+		public string? OriginalName; // Null for a field added in this edit
+		public string Name = string.Empty;
+		public TextBox? NameBox; // Editing only
+		public TextBox ValueBox = null!;
+		public ToggleButton? Reveal;
+		public ToggleButton? HideToggle; // Editing only
+		public bool IsHidden;
+		public string Value = string.Empty; // Viewing: only read when revealed or copied
+		public ProtectedString? Stored;
+		public Control Root = null!;
+
+		public string CurrentName => (NameBox?.Text ?? Name).Trim();
+	}
+
+	private void ClearFields()
+	{
+		m_lFields.Clear();
+		CustomFieldsPanel.Children.Clear();
+	}
+
+	/// <summary>Shows the entry's custom fields, sorted by name, in the current mode.</summary>
+	private void LoadCustomFields(PwEntry? pe)
+	{
+		ClearFields();
+		if(pe == null) return;
+		foreach(var kv in pe.Strings.Where(kv => !PwDefs.IsStandardField(kv.Key))
+			.OrderBy(kv => kv.Key, StringComparer.CurrentCultureIgnoreCase))
+		{
+			var r = new FieldRow { OriginalName = kv.Key, Name = kv.Key, IsHidden = kv.Value.IsProtected, Stored = kv.Value };
+			if(m_bEditing) r.Value = Secrets.Read(kv.Value); // The editor needs the text, as for the password
+			AddRow(r);
+		}
+	}
+
+	private void AddRow(FieldRow r)
+	{
+		r.ValueBox = new TextBox
+		{
+			IsReadOnly = !m_bEditing,
+			IsUndoEnabled = !r.IsHidden,
+			PasswordChar = r.IsHidden ? '•' : '\0' // Masked before any text goes in
+		};
+		r.ValueBox.Classes.Add("field");
+		AutomationProperties.SetName(r.ValueBox, r.Name.Length > 0 ? r.Name : "Field value");
+
+		var buttons = new StackPanel { Orientation = Orientation.Horizontal };
+		r.Reveal = new ToggleButton { IsVisible = r.IsHidden };
+		r.Reveal.Classes.Add("iconButton");
+		r.Reveal.Content = new Path { Classes = { "icon" }, Data = Icons.Eye };
+		r.Reveal.IsCheckedChanged += (_, _) => ApplyFieldReveal(r);
+		buttons.Children.Add(r.Reveal);
+
+		if(m_bEditing)
+		{
+			r.HideToggle = new ToggleButton { IsChecked = r.IsHidden };
+			r.HideToggle.Classes.Add("iconButton");
+			r.HideToggle.Content = new Path { Classes = { "icon" }, Data = Icons.Lock };
+			r.HideToggle.IsCheckedChanged += (_, _) =>
+			{
+				r.IsHidden = r.HideToggle.IsChecked == true;
+				r.ValueBox.IsUndoEnabled = !r.IsHidden;
+				r.Reveal.IsVisible = r.IsHidden;
+				r.Reveal.IsChecked = false;
+				ApplyFieldReveal(r);
+			};
+			buttons.Children.Add(r.HideToggle);
+
+			var remove = new Button { Content = new Path { Classes = { "icon" }, Data = Icons.Trash } };
+			remove.Classes.Add("iconButton");
+			ToolTip.SetTip(remove, "Remove field");
+			AutomationProperties.SetName(remove, "Remove field");
+			remove.Click += (_, _) =>
+			{
+				m_lFields.Remove(r);
+				CustomFieldsPanel.Children.Remove(r.Root);
+			};
+			buttons.Children.Add(remove);
+
+			r.ValueBox.Text = r.Value;
+			r.Value = string.Empty;
+		}
+		else
+		{
+			var copy = new Button { Content = new Path { Classes = { "icon" }, Data = Icons.Copy } };
+			copy.Classes.Add("iconButton");
+			ToolTip.SetTip(copy, "Copy " + r.Name);
+			AutomationProperties.SetName(copy, "Copy " + r.Name);
+			copy.Click += (_, _) => CopyFieldRequested?.Invoke(r.Stored != null ? Secrets.Read(r.Stored) : string.Empty, r.Name);
+			buttons.Children.Add(copy);
+		}
+		r.ValueBox.InnerRightContent = buttons;
+
+		var sp = new StackPanel();
+		if(m_bEditing)
+		{
+			r.NameBox = new TextBox { Text = r.Name, PlaceholderText = "Field name", Margin = new Thickness(0, 0, 0, 6) };
+			r.NameBox.Classes.Add("field");
+			AutomationProperties.SetName(r.NameBox, "Field name");
+			sp.Children.Add(r.NameBox);
+		}
+		else sp.Children.Add(new TextBlock { Text = r.Name, Classes = { "fieldLabel" } });
+		sp.Children.Add(r.ValueBox);
+		r.Root = sp;
+
+		m_lFields.Add(r);
+		CustomFieldsPanel.Children.Add(sp);
+		ApplyFieldReveal(r);
+	}
+
+	/// <summary>As for the password: a hidden value is only put in the box
+	/// while viewing once revealed, and the text changes before the masking.</summary>
+	private void ApplyFieldReveal(FieldRow r)
+	{
+		bool bShow = r.Reveal?.IsChecked == true;
+		if(r.Reveal != null)
+		{
+			((Path)r.Reveal.Content!).Data = bShow ? Icons.EyeOff : Icons.Eye;
+			ToolTip.SetTip(r.Reveal, bShow ? "Hide value" : "Show value");
+			AutomationProperties.SetName(r.Reveal, bShow ? "Hide value" : "Show value");
+		}
+		if(r.HideToggle != null)
+		{
+			// The icon shows the field's state: locked while hidden, unlocked while plain
+			((Path)r.HideToggle.Content!).Data = r.IsHidden ? Icons.Lock : Icons.Unlock;
+			string strTip = r.IsHidden ? "Hidden and encrypted in memory. Click to make it a plain field"
+				: "Hide this value, like a password";
+			ToolTip.SetTip(r.HideToggle, strTip);
+			AutomationProperties.SetName(r.HideToggle, "Hide value");
+		}
+
+		if(!m_bEditing)
+		{
+			bool bEmpty = r.Stored == null || r.Stored.IsEmpty;
+			r.ValueBox.PlaceholderText = "None";
+			if(!r.IsHidden) r.ValueBox.Text = bEmpty ? string.Empty : Secrets.Read(r.Stored!);
+			else r.ValueBox.Text = bEmpty ? string.Empty : (bShow ? Secrets.Read(r.Stored!) : PasswordMask);
+			if(r.Reveal != null) r.Reveal.IsVisible = r.IsHidden && !bEmpty;
+		}
+		bool bMask = r.IsHidden && !bShow && (m_bEditing || !string.IsNullOrEmpty(r.ValueBox.Text));
+		r.ValueBox.PasswordChar = bMask ? '•' : '\0'; // The toolkit then keeps it from input methods and accessibility tools
+	}
+
+	private void OnAddField(object? sender, RoutedEventArgs e)
+	{
+		if(!m_bEditing) return;
+		var r = new FieldRow();
+		AddRow(r);
+		Dispatcher.UIThread.Post(() => r.NameBox?.Focus());
+	}
+
+	/// <summary>The custom fields as typed, leaving out rows with neither a
+	/// name nor a value.</summary>
+	private List<(string Name, string Value, bool Hidden)> ReadCustomFields() => m_lFields
+		.Select(r => (Name: r.CurrentName, Value: r.ValueBox.Text ?? string.Empty, Hidden: r.IsHidden))
+		.Where(f => f.Name.Length > 0 || f.Value.Length > 0)
+		.ToList();
+
+	/// <summary>Null if the fields can be saved, otherwise what's wrong.</summary>
+	private static string? CheckCustomFields(List<(string Name, string Value, bool Hidden)> l)
+	{
+		var hs = new HashSet<string>(StringComparer.Ordinal);
+		foreach(var f in l)
+		{
+			if(f.Name.Length == 0) return "Give each custom field a name, or remove it.";
+			if(PwDefs.IsStandardField(f.Name)) return $"“{f.Name}” is a built-in field. Choose another name.";
+			if(!hs.Add(f.Name)) return $"There are two fields called “{f.Name}”. Give each a different name.";
+		}
+		return null;
+	}
+
+	private static bool CustomFieldsChanged(PwEntry pe, List<(string Name, string Value, bool Hidden)> l)
+	{
+		var lOld = pe.Strings.Where(kv => !PwDefs.IsStandardField(kv.Key)).ToList();
+		if(lOld.Count != l.Count) return true;
+		foreach(var f in l)
+		{
+			ProtectedString? ps = pe.Strings.Get(f.Name);
+			if(ps == null || PwDefs.IsStandardField(f.Name)) return true;
+			if(ps.IsProtected != f.Hidden || Secrets.Read(ps) != f.Value) return true;
+		}
+		return false;
 	}
 
 	/// <summary>Empty fields say so while viewing, and hint at what goes
@@ -168,6 +367,7 @@ public partial class EntryPanel : UserControl
 		ExpiresStateText.Text = m_entry.Expires ? "On" : "Off";
 		ExpiryPicker.SelectedDate = m_entry.Expires ? m_entry.ExpiryTime.ToLocalTime().Date : null;
 		ExpiryPicker.IsEnabled = m_entry.Expires;
+		LoadCustomFields(m_entry);
 		FocusTitle();
 	}
 
@@ -183,6 +383,7 @@ public partial class EntryPanel : UserControl
 		HistoryText.Text = "New entry";
 		ToolTip.SetTip(HistoryText, "A strong password has been filled in for you");
 		OtherDataText.IsVisible = false;
+		ClearFields();
 		ExpiresSwitch.IsChecked = false;
 		ExpiresStateText.Text = "Off";
 		ExpiryPicker.SelectedDate = null;
@@ -215,6 +416,7 @@ public partial class EntryPanel : UserControl
 	private void SetEditable(bool bEdit)
 	{
 		Root.Classes.Set("view", !bEdit);
+		AddFieldButton.IsVisible = bEdit;
 		foreach(TextBox tb in new[] { TitleBox, UserNameBox, PasswordBox, UrlBox, TagsBox, NotesBox })
 			tb.IsReadOnly = !bEdit;
 	}
@@ -338,6 +540,7 @@ public partial class EntryPanel : UserControl
 	{
 		GenerateButton.Flyout!.Hide();
 		RevealToggle.IsChecked = false;
+		foreach(FieldRow r in m_lFields) if(r.Reveal != null) r.Reveal.IsChecked = false;
 	}
 
 	/// <summary>True if leaving the editor now would lose something. The
@@ -347,15 +550,16 @@ public partial class EntryPanel : UserControl
 		get
 		{
 			if(!m_bEditing) return false;
+			var lFields = ReadCustomFields();
 			if(m_entry == null)
 				return new[] { TitleBox, UserNameBox, UrlBox, TagsBox, NotesBox }.Any(tb => !string.IsNullOrEmpty(tb.Text)) ||
-					(PasswordBox.Text ?? string.Empty) != m_strNewPassword;
+					(PasswordBox.Text ?? string.Empty) != m_strNewPassword || lFields.Count > 0;
 
 			DateTime? odt = ExpiresSwitch.IsChecked == true ? ExpiryPicker.SelectedDate?.Date : null;
 			if(ExpiresSwitch.IsChecked == true && odt == null) return true;
 			return IsChanged(m_entry, TitleBox.Text ?? string.Empty, UserNameBox.Text ?? string.Empty,
 				PasswordBox.Text ?? string.Empty, UrlBox.Text ?? string.Empty, NotesBox.Text ?? string.Empty,
-				ReadTags(), odt, m_lGroups[Math.Max(0, GroupBox.SelectedIndex)]);
+				ReadTags(), odt, m_lGroups[Math.Max(0, GroupBox.SelectedIndex)]) || CustomFieldsChanged(m_entry, lFields);
 		}
 	}
 
@@ -383,10 +587,14 @@ public partial class EntryPanel : UserControl
 			odtExpiry = new DateTime(d.Year, d.Month, d.Day, 23, 59, 59, DateTimeKind.Local).ToUniversalTime();
 		}
 
+		var lFields = ReadCustomFields();
+		if(CheckCustomFields(lFields) is string strFieldError) { ShowError(strFieldError); return; }
+
 		PwGroup pgTarget = m_lGroups[Math.Max(0, GroupBox.SelectedIndex)];
 		PwEntry? pe = m_entry;
 
-		if(pe != null && !IsChanged(pe, strTitle, strUser, strPassword, strUrl, strNotes, lTags, odtExpiry, pgTarget))
+		if(pe != null && !IsChanged(pe, strTitle, strUser, strPassword, strUrl, strNotes, lTags, odtExpiry, pgTarget) &&
+			!CustomFieldsChanged(pe, lFields))
 		{
 			Saved?.Invoke(null);
 			return;
@@ -402,6 +610,14 @@ public partial class EntryPanel : UserControl
 		pe.Strings.Set(PwDefs.PasswordField, Secrets.Protect(mp.ProtectPassword, strPassword));
 		pe.Strings.Set(PwDefs.UrlField, Secrets.Protect(mp.ProtectUrl, strUrl));
 		pe.Strings.Set(PwDefs.NotesField, Secrets.Protect(mp.ProtectNotes, strNotes));
+		foreach(string strOld in pe.Strings.GetKeys().Where(k => !PwDefs.IsStandardField(k)).ToList())
+			if(!lFields.Any(f => f.Name == strOld)) pe.Strings.Remove(strOld); // Removed or renamed
+		foreach(var f in lFields)
+		{
+			ProtectedString? psOld = pe.Strings.Get(f.Name);
+			if(psOld != null && psOld.IsProtected == f.Hidden && Secrets.Read(psOld) == f.Value) continue; // Unchanged
+			pe.Strings.Set(f.Name, Secrets.Protect(f.Hidden, f.Value));
+		}
 		pe.Tags = lTags;
 		pe.Expires = odtExpiry.HasValue;
 		if(odtExpiry.HasValue) pe.ExpiryTime = odtExpiry.Value;

@@ -256,6 +256,16 @@
                    VerticalContentAlignment="Top" AutomationProperties.Name="Notes" />
         </StackPanel>
 
+        <!-- Custom fields: one row each, built in code; Add field while editing -->
+        <StackPanel x:Name="CustomFieldsPanel" Spacing="14" />
+        <Button x:Name="AddFieldButton" Click="OnAddField" HorizontalAlignment="Left" Margin="11,0,0,0" IsVisible="False"
+                ToolTip.Tip="Add a field of your own, such as a PIN or account number">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Path Classes="icon" Data="{x:Static svc:Icons.Plus}" />
+            <TextBlock Text="Add field" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+
         <TextBlock x:Name="OtherDataText" Classes="caption" TextWrapping="Wrap" IsVisible="False" />
         <TextBlock x:Name="ErrorText" Foreground="{DynamicResource KpBad}" IsVisible="False" TextWrapping="Wrap" />
       </StackPanel>

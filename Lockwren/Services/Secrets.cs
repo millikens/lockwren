@@ -25,6 +25,14 @@ internal static class Secrets
 		finally { Array.Clear(v); }
 	}
 
+	/// <summary>Reads any field without dropping its encrypted copy.</summary>
+	public static string Read(ProtectedString ps)
+	{
+		char[] v = ps.ReadChars();
+		try { return new string(v); }
+		finally { Array.Clear(v); }
+	}
+
 	public static uint EstimateBits(PwEntry? pe)
 	{
 		if(pe == null) return 0;
