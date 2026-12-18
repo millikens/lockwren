@@ -86,6 +86,7 @@ internal static partial class Program
 		await Test("Browsers connect, are asked about, and fill and save logins", BrowserProtocolFlow);
 		await Test("Browser logins match the site, not look-alikes", BrowserUrlMatching);
 		await Test("Browsers reach Lockwren through the proxy", BrowserThroughProxy);
+		await Test("Passkeys register and sign in as websites check them", BrowserPasskeys);
 		await Test("Accessibility tools aren't told a hidden password", Accessibility);
 		await Test("Input methods can't read a hidden password", InputMethods);
 		await Test("Toolkit: sizes, bus addresses and network paths are checked", Toolkit);
@@ -462,7 +463,10 @@ internal static partial class Program
 		string strNow() => Totp.Generate(Totp.Parse(strKey, out _)!);
 
 		Check(Find<StackPanel>(p, "OtpSection").IsVisible, "code not shown");
-		Check(Find<TextBlock>(p, "OtpCodeText").Text!.Replace(" ", string.Empty) == strNow(), "wrong code");
+		// The code may have moved on to the next 30 seconds since it was shown
+		string strShown = Find<TextBlock>(p, "OtpCodeText").Text!.Replace(" ", string.Empty);
+		string strBefore = Totp.Generate(Totp.Parse(strKey, out _)!, DateTime.UtcNow.AddSeconds(-5));
+		Check(strShown == strNow() || strShown == strBefore, "wrong code");
 		Check(p.CurrentOtpCode() == strNow(), "copy");
 		Check(lFields.Count == 1, "storage fields listed as custom fields");
 

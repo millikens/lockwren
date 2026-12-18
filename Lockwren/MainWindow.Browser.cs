@@ -120,6 +120,33 @@ public partial class MainWindow : IBrowserHost
 			$"The browser wants to delete “{pe.Strings.ReadSafe(PwDefs.TitleField)}”. It goes to the recycle bin.",
 			"Delete", "Cancel") == "Delete", false);
 
+	Task<(bool Ok, PwEntry? Update)> IBrowserHost.ConfirmPasskeyAsync(string strRpId, string strUserName, IReadOnlyList<Passkey> existing) =>
+		AskForBrowserAsync(async () =>
+		{
+			string strWho = strUserName.Length > 0 ? $"“{strUserName}”" : "you";
+			Passkey? same = existing.FirstOrDefault(k => k.UserName == strUserName);
+			if(same == null)
+			{
+				string? s = await Dialogs.AskAsync(this, "Save a passkey?",
+					$"{strRpId} wants to create a passkey for {strWho}. Lockwren keeps it in this database, so it signs you in wherever the database is.",
+					"Save passkey", "Cancel");
+				return (s == "Save passkey", (PwEntry?)null);
+			}
+			string? strChoice = await Dialogs.AskAsync(this, "Replace the passkey?",
+				$"There's already a passkey for {strWho} on {strRpId}, in “{same.Entry.Strings.ReadSafe(PwDefs.TitleField)}”. " +
+				"Replace it with the new one, or keep both? A replaced passkey stops working on the site.",
+				"Replace", "Keep both", "Cancel");
+			return strChoice switch
+			{
+				"Replace" => (true, same.Entry),
+				"Keep both" => (true, null),
+				_ => (false, null)
+			};
+		}, (false, null));
+
+	Task<Passkey?> IBrowserHost.ChoosePasskeyAsync(string strRpId, IReadOnlyList<Passkey> l) =>
+		AskForBrowserAsync(() => BrowserDialogs.PickPasskeyAsync(this, strRpId, l), null);
+
 	void IBrowserHost.Changed()
 	{
 		if(m_vm == null) return;

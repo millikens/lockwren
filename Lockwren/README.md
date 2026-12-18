@@ -61,9 +61,17 @@ The protocol is KeePassXC's: a NaCl box (X25519, XSalsa20-Poly1305) per
 session, connected browsers kept in the database's custom data
 (`KPXC_BROWSER_<name>`), and each entry's allowed and refused sites in its
 `KeePassXC-Browser Settings` custom data. So a database moves between
-KeePassXC and Lockwren without connecting again. Passkeys aren't supported
-yet; Lockwren reports itself to the extension as KeePassXC 2.7.6, which keeps
-the extension from offering them.
+KeePassXC and Lockwren without connecting again. Lockwren reports itself to
+the extension as KeePassXC 2.7.10, the version whose features it has.
+
+Passkeys go the same way: the extension stands in for the browser's own
+passkey support and Lockwren is the authenticator (`Services/Passkeys.cs`).
+Keys are ES256 or RS256, attestation is "none", the signature counter stays
+0, and the user's yes in Lockwren counts as user presence and verification.
+A passkey lives in an entry's `KPEX_PASSKEY_*` fields, as KeePassXC keeps it
+(the private key as protected PKCS#8 PEM), so passkeys made in either app
+work in the other. A page may use a passkey only over https and only for its
+own host or a parent domain of it.
 
 ## Version
 

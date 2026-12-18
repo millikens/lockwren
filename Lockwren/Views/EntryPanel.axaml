@@ -215,6 +215,15 @@
           </StackPanel>
         </Button>
 
+        <!-- Passkey: which site and account; the key itself is never shown -->
+        <StackPanel x:Name="PasskeySection" IsVisible="False">
+          <TextBlock Text="Passkey" Classes="fieldLabel" />
+          <StackPanel Orientation="Horizontal" Spacing="8" Margin="11,4,0,0">
+            <Path Classes="icon" Data="{x:Static svc:Icons.Key}" />
+            <TextBlock x:Name="PasskeyText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+        </StackPanel>
+
         <StackPanel>
           <TextBlock Text="Website" Classes="fieldLabel" />
           <TextBox x:Name="UrlBox" Classes="field" AutomationProperties.Name="Website">

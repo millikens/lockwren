@@ -25,6 +25,12 @@ internal interface IBrowserHost
 	Task<bool> ConfirmUpdateAsync(PwEntry pe, string strHost);
 	Task<bool> ConfirmCreateGroupAsync(string strPath);
 	Task<bool> ConfirmDeleteAsync(PwEntry pe);
+	/// <summary>Whether to save a new passkey for the site, and in which entry:
+	/// Ok false to refuse; Update an existing passkey's entry, or null for a
+	/// new entry.</summary>
+	Task<(bool Ok, PwEntry? Update)> ConfirmPasskeyAsync(string strRpId, string strUserName, IReadOnlyList<Passkey> existing);
+	/// <summary>Which passkey to sign in with, or null to refuse.</summary>
+	Task<Passkey?> ChoosePasskeyAsync(string strRpId, IReadOnlyList<Passkey> l);
 	/// <summary>The database was changed: mark it modified and refresh.</summary>
 	void Changed();
 	void Lock();
@@ -40,8 +46,10 @@ internal interface IBrowserHost
 /// </summary>
 internal sealed class BrowserProtocol
 {
-	// The extension turns features on by version; passkeys come with 2.7.7
-	public const string Version = "2.7.6";
+	// The extension turns features on by version: passkeys with 2.7.7, a
+	// passkey group of the user's choosing with 2.7.10
+	public const string Version = "2.7.10";
+	public const string PasskeyGroup = "KeePassXC-Browser Passkeys";
 
 	public const string KeyPrefix = "KPXC_BROWSER_";
 	public const string CreatedPrefix = "_CREATED_";
@@ -117,6 +125,8 @@ internal sealed class BrowserProtocol
 			"get-database-entries" => Err(ErrAllDenied),
 			"delete-entry" => s.Associated ? await DeleteEntryAsync(m) : Err(ErrAssociation),
 			"request-autotype" => RequestAutoType(m),
+			"passkeys-register" => s.Associated ? await PasskeyRegisterAsync(m) : Err(ErrAssociation),
+			"passkeys-get" => s.Associated ? await PasskeyGetAsync(m) : Err(ErrAssociation),
 			_ => Err(ErrIncorrectAction)
 		};
 		if(r == null) return null;
@@ -406,6 +416,151 @@ internal sealed class BrowserProtocol
 		if(strSearch.Length > 256) return Err(ErrNoUrl);
 		m_host.AutoType(strSearch);
 		return Reply();
+	}
+
+	// ---- Passkeys --------------------------------------------------------
+
+	/// <summary>A WebAuthn error goes back inside "response", as a number.</summary>
+	private static JsonObject PasskeyError(int nCode) => Reply(("response", new JsonObject { ["errorCode"] = nCode }));
+
+	/// <summary>Passkeys for the relying party, outside the recycle bin.</summary>
+	private List<Passkey> PasskeysFor(string strRpId)
+	{
+		PwDatabase pd = m_host.Database!;
+		PwGroup? pgBin = pd.RecycleBinEnabled ? pd.RootGroup.FindGroup(pd.RecycleBinUuid, true) : null;
+		return pd.RootGroup.GetEntries(true)
+			.Where(pe => pgBin == null || (pe.ParentGroup != pgBin && pe.ParentGroup?.IsContainedIn(pgBin) != true))
+			.Select(Passkey.FromEntry).OfType<Passkey>()
+			.Where(k => string.Equals(k.RelyingParty, strRpId, StringComparison.OrdinalIgnoreCase)).ToList();
+	}
+
+	private static string NormId(string s) => WebAuthn.FromB64Url(s) is byte[] pb ? WebAuthn.B64Url(pb) : s;
+
+	private async Task<JsonObject?> PasskeyRegisterAsync(JsonObject m)
+	{
+		if(m["publicKey"] is not JsonObject o || o.Count == 0) return PasskeyError(WebAuthn.ErrEmptyKey);
+		string strOrigin = Str(m, "origin");
+		string strChallenge = Str(o, "challenge");
+		if((WebAuthn.FromB64Url(strChallenge)?.Length ?? 0) < 16) return PasskeyError(WebAuthn.ErrChallenge);
+		if(o["user"] is not JsonObject user) return PasskeyError(WebAuthn.ErrUserId);
+		string strUserHandle = Str(user, "id");
+		int nIdLen = WebAuthn.FromB64Url(strUserHandle)?.Length ?? 0;
+		if(nIdLen is 0 or > 64) return PasskeyError(WebAuthn.ErrUserId);
+		string strUser = Str(user, "name");
+		JsonObject rp = o["rp"] as JsonObject ?? new JsonObject();
+		string? strRpId = WebAuthn.CheckOrigin(strOrigin, Str(rp, "id"), out int nError);
+		if(strRpId == null) return PasskeyError(nError);
+
+		string strAttach = "platform";
+		if(o["authenticatorSelection"] is JsonObject sel && Str(sel, "authenticatorAttachment") is { Length: > 0 } a)
+		{
+			if(a is not ("platform" or "cross-platform")) return PasskeyError(WebAuthn.ErrAttachment);
+			strAttach = a;
+		}
+
+		List<Passkey> lExisting = PasskeysFor(strRpId);
+		if(o["excludeCredentials"] is JsonArray aEx)
+		{
+			var setEx = aEx.OfType<JsonObject>().Select(c => NormId(Str(c, "id"))).ToHashSet();
+			if(lExisting.Any(k => setEx.Contains(NormId(k.CredentialId)))) return PasskeyError(WebAuthn.ErrExcluded);
+		}
+		var key = WebAuthn.NewKey(o["pubKeyCredParams"] as JsonArray);
+		if(key == null) return PasskeyError(WebAuthn.ErrNoAlgorithm);
+
+		PwDatabase pd = m_host.Database!;
+		var (bOk, peUpdate) = await m_host.ConfirmPasskeyAsync(strRpId, strUser, lExisting);
+		if(!bOk) return PasskeyError(WebAuthn.ErrCancelled);
+		if(m_host.Database != pd) return Err(ErrNotOpen);
+
+		byte[] pbCredId = RandomNumberGenerator.GetBytes(32);
+		string strCredId = WebAuthn.B64Url(pbCredId);
+		PwEntry pe;
+		if(peUpdate != null)
+		{
+			pe = peUpdate;
+			pe.CreateBackup(pd);
+			pe.Touch(true);
+		}
+		else
+		{
+			string strRpName = Str(rp, "name");
+			PwGroup pg = FindPath(pd, Str(m, "groupName") is { Length: > 0 } g ? g : PasskeyGroup, true)!;
+			pe = new PwEntry(true, true);
+			pe.Strings.Set(PwDefs.TitleField, new ProtectedString(pd.MemoryProtection.ProtectTitle, $"{(strRpName.Length > 0 ? strRpName : strRpId)} (Passkey)"));
+			pe.Strings.Set(PwDefs.UserNameField, new ProtectedString(pd.MemoryProtection.ProtectUserName, strUser));
+			pe.Strings.Set(PwDefs.UrlField, new ProtectedString(pd.MemoryProtection.ProtectUrl, strOrigin));
+			pg.AddEntry(pe, true, true);
+		}
+		Passkey.Store(pe, strRpId, strUser, strCredId, strUserHandle, key.Value.Pem);
+		if(peUpdate != null) pe.MaintainBackups(pd);
+		m_host.Changed();
+
+		byte[] pbAuth = WebAuthn.AuthenticatorData(strRpId,
+			WebAuthn.FlagUp | WebAuthn.FlagUv | WebAuthn.FlagBe | WebAuthn.FlagBs | WebAuthn.FlagAt, pbCredId, key.Value.Cose);
+		byte[] pbClient = Encoding.UTF8.GetBytes(WebAuthn.ClientDataJson("webauthn.create", strChallenge, strOrigin));
+		var ext = new JsonObject();
+		if(o["extensions"] is JsonObject oExt && oExt.ContainsKey("credProps")) ext["credProps"] = new JsonObject { ["rk"] = true };
+		return Reply(("response", new JsonObject
+		{
+			["authenticatorAttachment"] = strAttach,
+			["id"] = strCredId,
+			["response"] = new JsonObject
+			{
+				["attestationObject"] = WebAuthn.B64Url(WebAuthn.AttestationObject(pbAuth)),
+				["clientDataJSON"] = WebAuthn.B64Url(pbClient),
+				["clientExtensionResults"] = ext,
+				["authenticatorData"] = WebAuthn.B64Url(pbAuth),
+				["publicKey"] = WebAuthn.B64Url(key.Value.Spki),
+				["publicKeyAlgorithm"] = key.Value.Alg
+			},
+			["type"] = "public-key"
+		}));
+	}
+
+	private async Task<JsonObject?> PasskeyGetAsync(JsonObject m)
+	{
+		if(m["publicKey"] is not JsonObject o || o.Count == 0) return PasskeyError(WebAuthn.ErrEmptyKey);
+		string strOrigin = Str(m, "origin");
+		string? strRpId = WebAuthn.CheckOrigin(strOrigin, Str(o, "rpId"), out int nError);
+		if(strRpId == null) return PasskeyError(nError);
+		string strChallenge = Str(o, "challenge");
+		if((WebAuthn.FromB64Url(strChallenge)?.Length ?? 0) < 16) return PasskeyError(WebAuthn.ErrChallenge);
+
+		List<Passkey> l = PasskeysFor(strRpId);
+		if(o["allowCredentials"] is JsonArray aAllow && aAllow.Count > 0)
+		{
+			var setAllow = aAllow.OfType<JsonObject>().Select(c => NormId(Str(c, "id"))).ToHashSet();
+			l = l.Where(k => setAllow.Contains(NormId(k.CredentialId))).ToList();
+		}
+		else l = l.Where(k => k.UserHandle.Length > 0).ToList(); // Discoverable ones only
+		if(l.Count == 0) return PasskeyError(WebAuthn.ErrNoLogins);
+
+		PwDatabase pd = m_host.Database!;
+		Passkey? k = await m_host.ChoosePasskeyAsync(strRpId, l);
+		if(k == null) return PasskeyError(WebAuthn.ErrCancelled);
+		if(m_host.Database != pd) return Err(ErrNotOpen);
+
+		byte bFlags = (byte)(WebAuthn.FlagUp | WebAuthn.FlagUv | (k.BackupEligible ? WebAuthn.FlagBe : 0) | (k.BackedUp ? WebAuthn.FlagBs : 0));
+		byte[] pbAuth = WebAuthn.AuthenticatorData(strRpId, bFlags);
+		byte[] pbClient = Encoding.UTF8.GetBytes(WebAuthn.ClientDataJson("webauthn.get", strChallenge, strOrigin));
+		byte[] pbSig;
+		string strPem = Secrets.Read(k.Entry.Strings.GetSafe(Passkey.PrivateKeyField));
+		try { pbSig = WebAuthn.Sign(strPem, pbAuth, pbClient); }
+		catch(Exception ex) when(ex is CryptographicException or ArgumentException) { return PasskeyError(WebAuthn.ErrUnknown); }
+		return Reply(("response", new JsonObject
+		{
+			["authenticatorAttachment"] = "platform",
+			["id"] = k.CredentialId,
+			["response"] = new JsonObject
+			{
+				["authenticatorData"] = WebAuthn.B64Url(pbAuth),
+				["clientDataJSON"] = WebAuthn.B64Url(pbClient),
+				["clientExtensionResults"] = new JsonObject(),
+				["signature"] = WebAuthn.B64Url(pbSig),
+				["userHandle"] = k.UserHandle
+			},
+			["type"] = "public-key"
+		}));
 	}
 
 	// ---- Helpers ---------------------------------------------------------

@@ -53,6 +53,39 @@ public static class BrowserDialogs
 		return (bAllow ? Chosen() : Array.Empty<PwEntry>(), remember.IsChecked == true);
 	}
 
+	/// <summary>Which passkey to sign in with; null if cancelled.</summary>
+	internal static Task<Passkey?> PickPasskeyAsync(Window owner, string strRpId, IReadOnlyList<Passkey> l)
+	{
+		var w = NewWindow("Sign in with a passkey", 460);
+		var list = new ListBox { MaxHeight = 280 };
+		foreach(Passkey k in l)
+		{
+			var item = new StackPanel { Spacing = 2, Margin = new Thickness(2, 4), Tag = k };
+			item.Children.Add(new TextBlock { Text = k.UserName.Length > 0 ? k.UserName : "(no username)", FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+			item.Children.Add(new TextBlock { Text = k.Entry.Strings.ReadSafe(PwDefs.TitleField), Opacity = 0.7, TextTrimming = TextTrimming.CharacterEllipsis });
+			list.Items.Add(item);
+		}
+		list.SelectedIndex = 0;
+		var ok = Button("Sign in", true);
+		var cancel = Button("Cancel", false);
+		void Choose() { if(list.SelectedItem is StackPanel { Tag: Passkey k }) w.Close(k); }
+		ok.Click += (_, _) => Choose();
+		list.DoubleTapped += (_, _) => Choose();
+		cancel.Click += (_, _) => w.Close(null);
+		w.KeyDown += (_, e) =>
+		{
+			if(e.Key == Key.Escape) { w.Close(null); e.Handled = true; }
+			else if(e.Key == Key.Enter) { Choose(); e.Handled = true; }
+		};
+		w.Opened += (_, _) => { list.Focus(); (list.ContainerFromIndex(0) as Control)?.Focus(); };
+		w.Content = Panel(
+			Heading("Sign in with a passkey?"),
+			Text(l.Count == 1 ? $"{strRpId} wants to sign you in with your passkey." : $"{strRpId} wants to sign you in. Choose the passkey to use:"),
+			list,
+			Buttons(cancel, ok));
+		return w.ShowDialog<Passkey?>(owner);
+	}
+
 	/// <summary>Switching browser integration on and off, and the browsers
 	/// this database knows.</summary>
 	internal static Task ShowSettingsAsync(Window owner, AppSettings s, PwDatabase? pd, Func<bool, string?> setEnabled, Action changed)

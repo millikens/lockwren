@@ -111,6 +111,9 @@ Lockwren 26.1.0 is built on **KeePass 2.62** by Dominik Reichl.
   Brave, Vivaldi, Firefox), switched on under Database › Browser
   integration. Lockwren answers the extension in KeePassXC's place and asks
   before a site gets a login.
+- Passkeys, through the same extension: sites can create them in Lockwren
+  and sign you in with them, and they're kept in the database the way
+  KeePassXC keeps them.
 
 ## Status
 
@@ -120,8 +123,8 @@ Lockwren is new, so set your expectations accordingly:
   haven't been tested.
 - **It hasn't had an independent security audit.** The database engine is
   KeePass's, but the app around it is new code.
-- **Not there yet:** auto-type outside Windows, passkeys, plugins,
-  translations, and installers.
+- **Not there yet:** auto-type outside Windows, plugins, translations, and
+  installers.
 
 Keep a backup of your database, and keep classic KeePass at hand while
 Lockwren matures.

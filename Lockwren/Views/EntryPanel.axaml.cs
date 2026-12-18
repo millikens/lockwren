@@ -139,6 +139,9 @@ public partial class EntryPanel : UserControl
 		LoadCustomFields(pe);
 		LoadAttachments(pe);
 		UpdateOtp();
+		Passkey? k = Passkey.FromEntry(pe);
+		PasskeySection.IsVisible = k != null;
+		PasskeyText.Text = k == null ? string.Empty : k.UserName.Length > 0 ? $"{k.UserName} on {k.RelyingParty}" : k.RelyingParty;
 	}
 
 	// ---- One-time code -------------------------------------------------
@@ -451,7 +454,8 @@ public partial class EntryPanel : UserControl
 
 	/// <summary>Shown as a custom field: not built in, and not one the
 	/// one-time code row stands for.</summary>
-	private static bool IsCustomField(string strKey) => !PwDefs.IsStandardField(strKey) && !Totp.IsTotpField(strKey);
+	// A passkey's fields (its private key among them) are shown as the passkey, not one by one
+	private static bool IsCustomField(string strKey) => !PwDefs.IsStandardField(strKey) && !Totp.IsTotpField(strKey) && !Passkey.IsPasskeyField(strKey);
 
 	private void ClearFields()
 	{
