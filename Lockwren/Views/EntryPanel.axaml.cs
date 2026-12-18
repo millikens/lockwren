@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -6,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Lockwren.Services;
 using Lockwren.ViewModels;
@@ -47,6 +49,8 @@ public partial class EntryPanel : UserControl
 	public event Action? OpenUrlRequested;
 	/// <summary>Copy a custom field: its value and a name for the status message.</summary>
 	public event Action<string, string>? CopyFieldRequested;
+	/// <summary>A message for the status area, such as a saved attachment.</summary>
+	public event Action<string>? StatusRequested;
 
 	private readonly List<FieldRow> m_lFields = new List<FieldRow>();
 
@@ -95,6 +99,7 @@ public partial class EntryPanel : UserControl
 		{
 			foreach(TextBox tb in new[] { TitleBox, UserNameBox, PasswordBox, UrlBox, TagsBox, NotesBox }) tb.Text = string.Empty;
 			ClearFields();
+			LoadAttachments(null);
 			return;
 		}
 
@@ -129,12 +134,191 @@ public partial class EntryPanel : UserControl
 		ToolTip.SetTip(HistoryText, "Created " + pe.CreationTime.ToLocalTime().ToString("d MMM yyyy") +
 			", modified " + pe.LastModificationTime.ToLocalTime().ToString("d MMM yyyy HH:mm") + strVersions);
 
-		uint uBin = pe.Binaries.UCount;
-		OtherDataText.Text = uBin == 0 ? string.Empty :
-			(uBin == 1 ? "This entry also has 1 attachment, which is kept as it is." : $"This entry also has {uBin} attachments, which are kept as they are.");
-		OtherDataText.IsVisible = uBin > 0;
-
 		LoadCustomFields(pe);
+		LoadAttachments(pe);
+	}
+
+	// ---- Attachments ---------------------------------------------------
+
+	/// <summary>Bigger files are refused: the whole database is held in memory
+	/// and rewritten on every save.</summary>
+	internal const long MaxAttachmentBytes = 64L * 1024 * 1024;
+
+	/// <summary>One attachment on screen. While editing, the list is what Save
+	/// will write; existing attachments keep their data object, so an
+	/// unchanged list is recognised by reference.</summary>
+	private sealed class AttachmentRow
+	{
+		public string Name = string.Empty;
+		public ProtectedBinary Data = null!;
+		public Control Root = null!;
+	}
+
+	private readonly List<AttachmentRow> m_lFiles = new List<AttachmentRow>();
+
+	private void LoadAttachments(PwEntry? pe)
+	{
+		m_lFiles.Clear();
+		AttachmentsPanel.Children.Clear();
+		if(pe != null)
+			foreach(var kv in pe.Binaries.OrderBy(kv => kv.Key, StringComparer.CurrentCultureIgnoreCase))
+				AddFileRow(kv.Key, kv.Value);
+		UpdateAttachmentsSection();
+	}
+
+	private void UpdateAttachmentsSection()
+	{
+		AttachmentsSection.IsVisible = m_bEditing || m_lFiles.Count > 0;
+		AddFileButton.IsVisible = m_bEditing;
+	}
+
+	private void AddFileRow(string strName, ProtectedBinary pb)
+	{
+		var r = new AttachmentRow { Name = strName, Data = pb };
+
+		var name = new TextBlock { Text = strName, TextTrimming = TextTrimming.CharacterEllipsis };
+		ToolTip.SetTip(name, strName);
+		var size = new TextBlock { Text = FormatSize(pb.Length) };
+		size.Classes.Add("caption");
+
+		Button action;
+		if(m_bEditing)
+		{
+			action = new Button { Content = new Path { Classes = { "icon" }, Data = Icons.Trash } };
+			ToolTip.SetTip(action, "Remove attachment");
+			AutomationProperties.SetName(action, "Remove " + strName);
+			action.Click += (_, _) =>
+			{
+				m_lFiles.Remove(r);
+				AttachmentsPanel.Children.Remove(r.Root);
+			};
+		}
+		else
+		{
+			action = new Button { Content = new Path { Classes = { "icon" }, Data = Icons.Download } };
+			ToolTip.SetTip(action, "Save a copy to disk. The copy isn't encrypted");
+			AutomationProperties.SetName(action, "Save " + strName);
+			action.Click += (_, _) => _ = SaveAttachmentAsync(r);
+		}
+		action.Classes.Add("iconButton");
+
+		var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Margin = new Thickness(11, 2, 0, 2) };
+		var icon = new Path { Classes = { "icon" }, Data = Icons.Attachment, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
+		var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { name, size } };
+		Grid.SetColumn(text, 1);
+		Grid.SetColumn(action, 2);
+		g.Children.Add(icon);
+		g.Children.Add(text);
+		g.Children.Add(action);
+		r.Root = g;
+
+		m_lFiles.Add(r);
+		AttachmentsPanel.Children.Add(g);
+	}
+
+	internal static string FormatSize(uint cb)
+	{
+		if(cb < 1024) return cb == 1 ? "1 byte" : $"{cb} bytes";
+		if(cb < 1024 * 1024) return $"{cb / 1024.0:0.#} KB";
+		return $"{cb / (1024.0 * 1024.0):0.#} MB";
+	}
+
+	private async void OnAddFiles(object? sender, RoutedEventArgs e)
+	{
+		if(!m_bEditing) return;
+		IStorageProvider? sp = TopLevel.GetTopLevel(this)?.StorageProvider;
+		if(sp == null) return;
+
+		IReadOnlyList<IStorageFile> l = await sp.OpenFilePickerAsync(new FilePickerOpenOptions
+		{
+			Title = "Attach files",
+			AllowMultiple = true
+		});
+		ErrorText.IsVisible = false;
+		foreach(IStorageFile f in l)
+		{
+			if(!m_bEditing) return; // Saved or cancelled meanwhile
+			await AttachAsync(f);
+		}
+	}
+
+	private async Task AttachAsync(IStorageFile f)
+	{
+		string strName = f.Name;
+		try
+		{
+			ulong? ocb = (await f.GetBasicPropertiesAsync()).Size;
+			if(ocb > MaxAttachmentBytes) { ShowError(TooBig(strName)); return; }
+
+			using var ms = new MemoryStream();
+			await using(Stream s = await f.OpenReadAsync())
+				await s.CopyToAsync(ms);
+			try
+			{
+				if(ms.Length > MaxAttachmentBytes) { ShowError(TooBig(strName)); return; }
+				if(m_bEditing) AddAttachment(strName, ms.GetBuffer().AsSpan(0, (int)ms.Length).ToArray());
+			}
+			finally { CryptographicOperations.ZeroMemory(ms.GetBuffer()); }
+		}
+		catch(Exception ex) { ShowError($"“{strName}” couldn't be attached: {ex.Message}"); }
+	}
+
+	private static string TooBig(string strName) =>
+		$"“{strName}” is larger than {MaxAttachmentBytes / (1024 * 1024)} MB, too big to keep in a password database.";
+
+	/// <summary>Adds a file's contents (copied, then wiped from pbData) under a
+	/// name not yet used in this entry.</summary>
+	internal void AddAttachment(string strName, byte[] pbData)
+	{
+		try
+		{
+			AddFileRow(UniqueAttachmentName(strName), new ProtectedBinary(true, pbData));
+			UpdateAttachmentsSection();
+		}
+		finally { CryptographicOperations.ZeroMemory(pbData); }
+	}
+
+	private string UniqueAttachmentName(string strName)
+	{
+		if(strName.Length == 0) strName = "Attachment";
+		bool Used(string s) => m_lFiles.Any(r => r.Name == s);
+		if(!Used(strName)) return strName;
+		string strBase = System.IO.Path.GetFileNameWithoutExtension(strName), strExt = System.IO.Path.GetExtension(strName);
+		for(int i = 2; ; ++i)
+		{
+			string s = $"{strBase} ({i}){strExt}";
+			if(!Used(s)) return s;
+		}
+	}
+
+	private async Task SaveAttachmentAsync(AttachmentRow r)
+	{
+		IStorageProvider? sp = TopLevel.GetTopLevel(this)?.StorageProvider;
+		if(sp == null) return;
+		IStorageFile? f = await sp.SaveFilePickerAsync(new FilePickerSaveOptions
+		{
+			Title = "Save attachment",
+			SuggestedFileName = r.Name,
+			ShowOverwritePrompt = true
+		});
+		if(f == null) return;
+
+		byte[] pb = r.Data.ReadData();
+		try
+		{
+			await using(Stream s = await f.OpenWriteAsync())
+				await s.WriteAsync(pb);
+			StatusRequested?.Invoke($"Saved “{r.Name}” to {f.Name}.");
+		}
+		catch(Exception ex) { StatusRequested?.Invoke($"“{r.Name}” wasn't saved: {ex.Message}"); }
+		finally { CryptographicOperations.ZeroMemory(pb); }
+	}
+
+	private bool AttachmentsChanged(PwEntry? pe)
+	{
+		if(pe == null) return m_lFiles.Count > 0;
+		if(pe.Binaries.UCount != (uint)m_lFiles.Count) return true;
+		return m_lFiles.Any(r => !ReferenceEquals(pe.Binaries.Get(r.Name), r.Data));
 	}
 
 	// ---- Custom fields -------------------------------------------------
@@ -368,6 +552,7 @@ public partial class EntryPanel : UserControl
 		ExpiryPicker.SelectedDate = m_entry.Expires ? m_entry.ExpiryTime.ToLocalTime().Date : null;
 		ExpiryPicker.IsEnabled = m_entry.Expires;
 		LoadCustomFields(m_entry);
+		LoadAttachments(m_entry);
 		FocusTitle();
 	}
 
@@ -382,8 +567,8 @@ public partial class EntryPanel : UserControl
 		SubtitleText.Text = pgDefault.GetFullPath(" · ", false);
 		HistoryText.Text = "New entry";
 		ToolTip.SetTip(HistoryText, "A strong password has been filled in for you");
-		OtherDataText.IsVisible = false;
 		ClearFields();
+		LoadAttachments(null);
 		ExpiresSwitch.IsChecked = false;
 		ExpiresStateText.Text = "Off";
 		ExpiryPicker.SelectedDate = null;
@@ -417,6 +602,7 @@ public partial class EntryPanel : UserControl
 	{
 		Root.Classes.Set("view", !bEdit);
 		AddFieldButton.IsVisible = bEdit;
+		UpdateAttachmentsSection();
 		foreach(TextBox tb in new[] { TitleBox, UserNameBox, PasswordBox, UrlBox, TagsBox, NotesBox })
 			tb.IsReadOnly = !bEdit;
 	}
@@ -553,13 +739,14 @@ public partial class EntryPanel : UserControl
 			var lFields = ReadCustomFields();
 			if(m_entry == null)
 				return new[] { TitleBox, UserNameBox, UrlBox, TagsBox, NotesBox }.Any(tb => !string.IsNullOrEmpty(tb.Text)) ||
-					(PasswordBox.Text ?? string.Empty) != m_strNewPassword || lFields.Count > 0;
+					(PasswordBox.Text ?? string.Empty) != m_strNewPassword || lFields.Count > 0 || m_lFiles.Count > 0;
 
 			DateTime? odt = ExpiresSwitch.IsChecked == true ? ExpiryPicker.SelectedDate?.Date : null;
 			if(ExpiresSwitch.IsChecked == true && odt == null) return true;
 			return IsChanged(m_entry, TitleBox.Text ?? string.Empty, UserNameBox.Text ?? string.Empty,
 				PasswordBox.Text ?? string.Empty, UrlBox.Text ?? string.Empty, NotesBox.Text ?? string.Empty,
-				ReadTags(), odt, m_lGroups[Math.Max(0, GroupBox.SelectedIndex)]) || CustomFieldsChanged(m_entry, lFields);
+				ReadTags(), odt, m_lGroups[Math.Max(0, GroupBox.SelectedIndex)]) || CustomFieldsChanged(m_entry, lFields) ||
+				AttachmentsChanged(m_entry);
 		}
 	}
 
@@ -594,7 +781,7 @@ public partial class EntryPanel : UserControl
 		PwEntry? pe = m_entry;
 
 		if(pe != null && !IsChanged(pe, strTitle, strUser, strPassword, strUrl, strNotes, lTags, odtExpiry, pgTarget) &&
-			!CustomFieldsChanged(pe, lFields))
+			!CustomFieldsChanged(pe, lFields) && !AttachmentsChanged(pe))
 		{
 			Saved?.Invoke(null);
 			return;
@@ -617,6 +804,11 @@ public partial class EntryPanel : UserControl
 			ProtectedString? psOld = pe.Strings.Get(f.Name);
 			if(psOld != null && psOld.IsProtected == f.Hidden && Secrets.Read(psOld) == f.Value) continue; // Unchanged
 			pe.Strings.Set(f.Name, Secrets.Protect(f.Hidden, f.Value));
+		}
+		if(AttachmentsChanged(bNew ? null : pe))
+		{
+			pe.Binaries.Clear();
+			foreach(AttachmentRow r in m_lFiles) pe.Binaries.Set(r.Name, r.Data);
 		}
 		pe.Tags = lTags;
 		pe.Expires = odtExpiry.HasValue;

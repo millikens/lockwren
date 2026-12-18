@@ -266,7 +266,19 @@
           </StackPanel>
         </Button>
 
-        <TextBlock x:Name="OtherDataText" Classes="caption" TextWrapping="Wrap" IsVisible="False" />
+        <!-- Attachments: one row each, built in code; Add files while editing -->
+        <StackPanel x:Name="AttachmentsSection" IsVisible="False">
+          <TextBlock Text="Attachments" Classes="fieldLabel" />
+          <StackPanel x:Name="AttachmentsPanel" Spacing="2" />
+          <Button x:Name="AddFileButton" Click="OnAddFiles" HorizontalAlignment="Left" Margin="11,6,0,0"
+                  ToolTip.Tip="Attach files to this entry. They're stored encrypted in the database">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Path Classes="icon" Data="{x:Static svc:Icons.Attachment}" />
+              <TextBlock Text="Attach files" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+
         <TextBlock x:Name="ErrorText" Foreground="{DynamicResource KpBad}" IsVisible="False" TextWrapping="Wrap" />
       </StackPanel>
     </ScrollViewer>

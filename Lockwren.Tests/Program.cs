@@ -70,6 +70,7 @@ internal static class Program
 		await Test("The conflict question appears, and Merge saves both", ConflictDialog);
 		await Test("Weak key settings are offered an upgrade", WeakKey);
 		await Test("Custom fields can be added, hidden, renamed and removed", CustomFields);
+		await Test("Attachments can be added, saved out and removed", Attachments);
 		await Test("Accessibility tools aren't told a hidden password", Accessibility);
 		await Test("Input methods can't read a hidden password", InputMethods);
 		await Test("Toolkit: sizes, bus addresses and network paths are checked", Toolkit);
@@ -306,6 +307,56 @@ internal static class Program
 		Check(peFile.Strings.ReadSafe("Account number") == "12-345" && peFile.Strings.Get("PIN") == null, "not in file");
 		Check(peFile.History.UCount == 2 && peFile.History.GetAt(1).Strings.Get("PIN")?.IsProtected == true, "history lost the hidden field");
 		Check(IsEncrypted(pe), "password");
+		await CloseWindow(w);
+	}
+
+	private static async Task Attachments()
+	{
+		(MainWindow w, DatabaseViewModel vm, EntryPanel p) = await OpenWindow(Create("files"));
+		PwEntry pe = vm.SelectedEntry!.Entry;
+		var l = (System.Collections.IList)Field(p, "m_lFiles")!;
+		string Name(int i) => (string)Field(l[i]!, "Name")!;
+		Check(!Find<StackPanel>(p, "AttachmentsSection").IsVisible, "empty section shown");
+
+		// Two with the same name; the second gets a new one. The caller's copy is wiped
+		BeginEdit(w);
+		Check(Find<StackPanel>(p, "AttachmentsSection").IsVisible, "section hidden while editing");
+		byte[] pbA = Encoding.UTF8.GetBytes("made-up recovery codes");
+		p.AddAttachment("codes.txt", pbA);
+		Check(pbA.All(b => b == 0), "caller's copy kept");
+		p.AddAttachment("codes.txt", Encoding.UTF8.GetBytes("second"));
+		Check(l.Count == 2 && Name(1) == "codes (2).txt", "name clash");
+		Check(p.HasUnsavedEdit, "not counted as an edit");
+		p.Save();
+		Check(!p.IsEditing && pe.Binaries.UCount == 2, "not saved");
+		Check(pe.Binaries.Get("codes.txt")!.IsProtected, "not encrypted in memory");
+		Check(pe.History.UCount == 1 && pe.History.GetAt(0).Binaries.UCount == 0, "history");
+
+		// Saving out writes the plain contents
+		string strOut = Path.Combine(g_strDir, "out.txt");
+		File.WriteAllText(strOut, "longer old content that must be replaced");
+		var f = await w.StorageProvider.TryGetFileFromPathAsync(new Uri(strOut));
+		await using(Stream s = await f!.OpenWriteAsync())
+			await s.WriteAsync(pe.Binaries.Get("codes.txt")!.ReadData());
+		Check(File.ReadAllText(strOut) == "made-up recovery codes", "saved copy");
+
+		// Editing without changes adds no version; removing one does
+		BeginEdit(w);
+		p.Save();
+		Check(pe.History.UCount == 1, "unchanged edit saved a version");
+		BeginEdit(w);
+		object rSecond = l.Cast<object>().Single(r => (string)Field(r, "Name")! == "codes (2).txt");
+		var tbRemove = ((Grid)Field(rSecond, "Root")!).Children.OfType<Button>().Single();
+		tbRemove.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+		p.Save();
+		Check(pe.Binaries.UCount == 1 && pe.Binaries.Get("codes (2).txt") == null && pe.History.UCount == 2, "remove");
+
+		await vm.SaveAsync();
+		PwEntry peFile = Open(vm.FilePath).RootGroup.Entries.GetAt(0);
+		Check(peFile.Binaries.UCount == 1 && Encoding.UTF8.GetString(peFile.Binaries.Get("codes.txt")!.ReadData()) ==
+			"made-up recovery codes", "not in file");
+		Check(EntryPanel.FormatSize(1) == "1 byte" && EntryPanel.FormatSize(2048) == "2 KB" &&
+			EntryPanel.FormatSize(5 * 1024 * 1024) == "5 MB", "sizes");
 		await CloseWindow(w);
 	}
 
