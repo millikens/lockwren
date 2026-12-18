@@ -107,6 +107,10 @@ Lockwren 26.1.0 is built on **KeePass 2.62** by Dominik Reichl.
 - Locks after 5 minutes without input and, on Windows, when Windows locks or
   the computer sleeps. Unsaved changes wait behind the lock screen.
 - Offers stronger key settings when a database has weak ones.
+- Browser integration through the KeePassXC-Browser extension (Chrome, Edge,
+  Brave, Vivaldi, Firefox), switched on under Database › Browser
+  integration. Lockwren answers the extension in KeePassXC's place and asks
+  before a site gets a login.
 
 ## Status
 
@@ -116,8 +120,8 @@ Lockwren is new, so set your expectations accordingly:
   haven't been tested.
 - **It hasn't had an independent security audit.** The database engine is
   KeePass's, but the app around it is new code.
-- **Not there yet:** auto-type outside Windows, browser integration,
-  plugins, translations, and installers.
+- **Not there yet:** auto-type outside Windows, passkeys, plugins,
+  translations, and installers.
 
 Keep a backup of your database, and keep classic KeePass at hand while
 Lockwren matures.

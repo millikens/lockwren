@@ -18,7 +18,7 @@ using KeePassLib.Security;
 using KeePassLib.Serialization;
 
 // All data here is made up.
-internal static class Program
+internal static partial class Program
 {
 	private const string Master = "made-up master";
 	private const string Secret = "Made-Up-Secret-42!";
@@ -82,6 +82,10 @@ internal static class Program
 		await Test("Another database is copied in; a copy of this one is merged", ImportDatabase);
 		await Test("Auto-type sequences are read as KeePass reads them", AutoTypeSequences);
 		await Test("The auto-type shortcut finds the entries that fit a window", AutoTypeMatching);
+		await Test("Browser encryption matches NaCl's published test vectors", NaClVectors);
+		await Test("Browsers connect, are asked about, and fill and save logins", BrowserProtocolFlow);
+		await Test("Browser logins match the site, not look-alikes", BrowserUrlMatching);
+		await Test("Browsers reach Lockwren through the proxy", BrowserThroughProxy);
 		await Test("Accessibility tools aren't told a hidden password", Accessibility);
 		await Test("Input methods can't read a hidden password", InputMethods);
 		await Test("Toolkit: sizes, bus addresses and network paths are checked", Toolkit);
@@ -761,6 +765,47 @@ internal static class Program
 		Check(AutoTypeSequence.ReadField(pe, "Missing").Length == 0 && AutoTypeSequence.ReadField(pe, "{TOTP}").Length == 0, "missing fields");
 		Totp.WriteToEntry(pe, Totp.Parse("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", out _)!, "Site", "x");
 		Check(AutoTypeSequence.ReadField(pe, "{TOTP}").Length == 6, "one-time code");
+		return Task.CompletedTask;
+	}
+
+	private static Task NaClVectors()
+	{
+		static byte[] H(string s) => Convert.FromHexString(s.Replace(" ", ""));
+
+		// Poly1305: RFC 8439 section 2.5.2
+		var tag = new byte[16];
+		NaClBox.Poly1305(H("85d6be7857556d337f4452fe42d506a80103808afb0db2fd4abff6af4149f51b"),
+			System.Text.Encoding.ASCII.GetBytes("Cryptographic Forum Research Group"), tag);
+		Check(tag.SequenceEqual(H("a8061dc1305136c6c22b8baf0c0127a9")), "Poly1305 RFC 8439 vector");
+
+		// X25519 (RFC 7748 section 6.1) and NaCl's box test ("Cryptography in NaCl")
+		using var alice = System.Security.Cryptography.X25519DiffieHellman.ImportPrivateKey(H("77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a"));
+		using var bob = System.Security.Cryptography.X25519DiffieHellman.ImportPrivateKey(H("5dab087e624a8a4b79e17f8b83800ee66f3bb1292618b6fd1c2f8b27ff88e0eb"));
+		Check(alice.ExportPublicKey().SequenceEqual(H("8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a")), "Alice's public key");
+		byte[] k = NaClBox.SharedKey(alice, bob.ExportPublicKey());
+		Check(k.SequenceEqual(H("1b27556473e985d462cd51197a9a46c76009549eac6474f206c4ee0844f68389")), "crypto_box_beforenm");
+		Check(NaClBox.SharedKey(bob, alice.ExportPublicKey()).SequenceEqual(k), "both sides get the same key");
+
+		byte[] nonce = H("69696ee955b62b73cd62bda875fc73d68219e0036b7a0b37");
+		byte[] m = H("be075fc53c81f2d5cf141316ebeb0c7b5228c52a4c62cbd44b66849b64244ffc e5ecbaaf33bd751a1ac728d45e6c61296cdc3c01233561f41db66cce314adb31 0e3be8250c46f06dceea3a7fa1348057e2f6556ad6b1318a024a838f21af1fde 048977eb48f59ffd4924ca1c60902e52f0a089bc76897040e082f93776384864 5e0705");
+		Check(m.Length == 131, "message length");
+		byte[] c = NaClBox.Seal(m, nonce, k);
+		Check(c.AsSpan(0, 16).SequenceEqual(H("f3ffc7703f9400e52a7dfb4b3d3305d9")), "box tag");
+		Check(c.AsSpan(16, 16).SequenceEqual(H("8e993b9f48681273c29650ba32fc76ce")), "box ciphertext start");
+		Check(c.AsSpan(c.Length - 16).SequenceEqual(H("3d14a6599b1f654cb45a74e355a5")) == false &&
+			c.AsSpan(c.Length - 14).SequenceEqual(H("3d14a6599b1f654cb45a74e355a5")), "box ciphertext end");
+		Check(NaClBox.Open(c, nonce, k)?.SequenceEqual(m) == true, "box opens");
+		c[40] ^= 1;
+		Check(NaClBox.Open(c, nonce, k) == null, "a changed box is refused");
+
+		// Short and empty messages, and a block boundary
+		foreach(int n in new[] { 0, 1, 31, 32, 33, 64, 200 })
+		{
+			byte[] p = System.Security.Cryptography.RandomNumberGenerator.GetBytes(n);
+			Check(NaClBox.Open(NaClBox.Seal(p, nonce, k), nonce, k)?.SequenceEqual(p) == true, $"round trip of {n} bytes");
+		}
+
+		Check(NaClBox.Increment(H("ff01")).SequenceEqual(H("0002")), "nonce increments from the low byte");
 		return Task.CompletedTask;
 	}
 

@@ -42,6 +42,28 @@ Settings you can only change in the file:
   the window in front, from any program (default `Ctrl+Alt+A`, as in classic
   KeePass, so only one of the two can have it). It needs Ctrl or Alt plus a
   letter, digit or F-key. Leave it empty to switch it off.
+- `BrowserIntegration`: answer the KeePassXC-Browser extension (default off;
+  switched in Database > Browser integration). `BrowserReplaced` remembers
+  what was registered for each browser before (KeePassXC), to put back when
+  it is switched off.
+
+## Browser integration
+
+The KeePassXC-Browser extension talks to a native messaging host named
+`org.keepassxc.keepassxc_browser`. When browser integration is on, Lockwren
+registers `lockwren-proxy` (built next to `Lockwren.exe`) under that name:
+on Windows through `HKCU\Software\<browser>\NativeMessagingHosts`, with the
+manifests in `%LOCALAPPDATA%\Lockwren\browser`; elsewhere as manifest files
+in each browser's folder. The browser starts the proxy, which passes each
+message to Lockwren over a pipe only the current user can open.
+
+The protocol is KeePassXC's: a NaCl box (X25519, XSalsa20-Poly1305) per
+session, connected browsers kept in the database's custom data
+(`KPXC_BROWSER_<name>`), and each entry's allowed and refused sites in its
+`KeePassXC-Browser Settings` custom data. So a database moves between
+KeePassXC and Lockwren without connecting again. Passkeys aren't supported
+yet; Lockwren reports itself to the extension as KeePassXC 2.7.6, which keeps
+the extension from offering them.
 
 ## Version
 

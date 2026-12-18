@@ -49,6 +49,7 @@ public partial class MainWindow : Window
 				await LockUnattendedAsync();
 		};
 		m_autoLockTimer.Start();
+		Opened += (_, _) => StartBrowserIntegration();
 
 		if(OperatingSystem.IsWindows())
 			Opened += (_, _) =>
@@ -113,12 +114,14 @@ public partial class MainWindow : Window
 			"import-csv" => ImportCsvAsync(),
 			"import-kdbx" => ImportDatabaseAsync(),
 			"export-csv" => ExportCsvAsync(),
+			"browser" => ShowBrowserSettingsAsync(),
 			_ => Task.CompletedTask
 		};
 		Host.Content = m_view;
 		m_dtLastInput = DateTime.UtcNow;
 		ReportHotkeyProblem(vm);
 		ContinuePendingAutoType();
+		UpdateBrowsers();
 
 		_ = CheckKeySettingsAsync(vm);
 	}
@@ -242,6 +245,7 @@ public partial class MainWindow : Window
 		m_cover = null;
 		m_bAskAboutConflict = false;
 		vm?.Close();
+		UpdateBrowsers();
 
 		// Plain text that was on screen is now garbage; don't leave it lying
 		// around until memory happens to run short
@@ -277,10 +281,12 @@ public partial class MainWindow : Window
 			m_dtLastInput = DateTime.UtcNow;
 			AskAboutConflict();
 			ContinuePendingAutoType();
+			UpdateBrowsers();
 		};
 		m_cover = cover;
 		Host.Content = cover;
 		Title = "Lockwren";
+		UpdateBrowsers();
 
 		await SecureClipboard.Instance.ClearNowAsync();
 		await FinishCoverAsync();

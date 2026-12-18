@@ -36,5 +36,6 @@ public static class Icons
 	public static readonly Geometry Key = Geometry.Parse("M6.5,6.5 A3.5,3.5 0 1 1 6.49,6.5 Z M9.5,11.5 L17,11.5 M14.5,11.5 V14.5 M17,11.5 V14");
 	public static readonly Geometry Check = Geometry.Parse("M3.5,10.5 L8,15 L16.5,5.5");
 	public static readonly Geometry ChevronDown = Geometry.Parse("M5,8 L10,13 L15,8");
+	public static readonly Geometry Globe = Geometry.Parse("M12,3 A9,9 0 1 1 11.99,3 Z M3,12 H21 M12,3 C9,6 9,18 12,21 M12,3 C15,6 15,18 12,21");
 	public static readonly Geometry Dice = Geometry.Parse("M3.5,3.5 H16.5 V16.5 H3.5 Z M7,7 V7.1 M13,7 V7.1 M10,10 V10.1 M7,13 V13.1 M13,13 V13.1");
 }

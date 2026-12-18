@@ -71,11 +71,13 @@ public partial class MainWindow
 		}, DispatcherPriority.Background);
 	}
 
+	/// <summary>Types the entry that fits the window; lFound gives the
+	/// candidates when they were found another way (a browser's site).</summary>
 	[SupportedOSPlatform("windows")]
-	private async Task AutoTypeMatchingAsync(DatabaseViewModel vm, DatabaseView view, IntPtr hTarget)
+	private async Task AutoTypeMatchingAsync(DatabaseViewModel vm, DatabaseView view, IntPtr hTarget, List<AutoTypeCandidate>? lFound = null)
 	{
 		string strTitle = WinAutoType.GetWindowTitle(hTarget);
-		List<AutoTypeCandidate> l = AutoTypeMatch.Find(vm.Database, strTitle);
+		List<AutoTypeCandidate> l = lFound ?? AutoTypeMatch.Find(vm.Database, strTitle);
 		if(l.Count == 0)
 		{
 			BringToFront();

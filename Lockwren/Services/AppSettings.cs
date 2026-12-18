@@ -22,6 +22,14 @@ public sealed class AppSettings
 	/// front, from any program (Windows). Empty switches it off.</summary>
 	public string AutoTypeHotkey { get; set; } = "Ctrl+Alt+A";
 
+	/// <summary>Answer the KeePassXC-Browser extension, so browsers can fill
+	/// in logins. Off until switched on (Database › Browser integration).</summary>
+	public bool BrowserIntegration { get; set; }
+
+	/// <summary>What was registered for each browser before Lockwren
+	/// (KeePassXC), to put back when browser integration is switched off.</summary>
+	public Dictionary<string, string> BrowserReplaced { get; set; } = new();
+
 	/// <summary>Write the file a moment after each change.</summary>
 	public bool AutoSave { get; set; } = true;
 

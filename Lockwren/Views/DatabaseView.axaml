@@ -147,6 +147,12 @@
                     <Path Classes="icon" Data="{x:Static svc:Icons.External}" />
                   </MenuItem.Icon>
                 </MenuItem>
+                <Separator />
+                <MenuItem Header="Browser integration…" Tag="browser" Click="OnTransfer">
+                  <MenuItem.Icon>
+                    <Path Classes="icon" Data="{x:Static svc:Icons.Globe}" />
+                  </MenuItem.Icon>
+                </MenuItem>
               </MenuFlyout>
             </Button.Flyout>
           </Button>

@@ -22,6 +22,9 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Lockwren.Tests" />
     <ProjectReference Include="..\KeePassLib\Lockwren.KeePassLib.csproj" />
+    <!-- The browser proxy, built next to Lockwren.exe; its framing code is shared -->
+    <ProjectReference Include="..\Lockwren.BrowserProxy\Lockwren.BrowserProxy.csproj" />
+    <Compile Include="..\Lockwren.BrowserProxy\BrowserPipe.cs" Link="Services\BrowserPipe.cs" />
     <AvaloniaResource Include="Assets\**" />
   </ItemGroup>
   <Import Project="..\ThirdParty\Avalonia.App.targets" />

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- What a browser starts to talk to Lockwren (native messaging): it
+       passes each message between the browser's stdin/stdout and Lockwren's
+       named pipe. A console program, as browsers need; no dependencies, so
+       it starts quickly. Built next to Lockwren.exe. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>lockwren-proxy</AssemblyName>
+    <RootNamespace>Lockwren.BrowserProxy</RootNamespace>
+    <NuGetAudit>false</NuGetAudit>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+</Project>
