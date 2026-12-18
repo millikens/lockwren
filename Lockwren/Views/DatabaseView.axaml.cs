@@ -466,8 +466,6 @@ public partial class DatabaseView : UserControl
 
 	private void OnAutoType(object? sender, RoutedEventArgs e) => _ = AutoTypeAsync();
 
-	private bool m_bAutoTyping;
-
 	private void OnWindowActivated(object? sender, EventArgs e) => UpdateAutoTypeTarget(); // Its title may have changed meanwhile
 
 	/// <summary>Names the window auto-type will type into on its button, so
@@ -498,12 +496,11 @@ public partial class DatabaseView : UserControl
 	/// Lockwren, following the entry's auto-type sequence.</summary>
 	private async Task AutoTypeAsync()
 	{
-		if(Selected == null || m_bAutoTyping) return;
+		if(Selected == null) return;
 		if(!OperatingSystem.IsWindows()) { ShowStatus("Auto-type works on Windows only so far."); return; }
+		if(WinAutoType.IsTyping) return;
 		PwEntry pe = Selected.Entry;
 		if(!AutoTypeSequence.IsEnabled(pe)) { ShowStatus("Auto-type is switched off for this entry."); return; }
-		List<AtAction>? l = AutoTypeSequence.Parse(AutoTypeSequence.For(pe), out string? strError);
-		if(l == null) { ShowStatus("Can't auto-type: " + strError); return; }
 
 		IntPtr hTarget = WinAutoType.Target;
 		if(hTarget == IntPtr.Zero)
@@ -511,15 +508,20 @@ public partial class DatabaseView : UserControl
 			ShowStatus("Click in the window to type into first, then come back and auto-type.");
 			return;
 		}
+		await TypeIntoAsync(hTarget, pe, AutoTypeSequence.For(pe));
+	}
+
+	/// <summary>Types the entry into the window with the sequence, and says
+	/// how it went in the status line.</summary>
+	[System.Runtime.Versioning.SupportedOSPlatform("windows")]
+	internal async Task TypeIntoAsync(IntPtr hTarget, PwEntry pe, string strSequence)
+	{
+		List<AtAction>? l = AutoTypeSequence.Parse(strSequence, out string? strError);
+		if(l == null) { ShowStatus("Can't auto-type: " + strError); return; }
 		string strTitle = WinAutoType.GetWindowTitle(hTarget);
 		ShowStatus($"Typing into “{strTitle}”…");
-		m_bAutoTyping = true;
-		try
-		{
-			strError = await WinAutoType.TypeAsync(hTarget, pe, l);
-			ShowStatus(strError ?? $"Typed into “{strTitle}”.");
-		}
-		finally { m_bAutoTyping = false; }
+		strError = await WinAutoType.TypeAsync(hTarget, pe, l);
+		ShowStatus(strError ?? $"Typed {pe.Strings.ReadSafe(PwDefs.TitleField)} into “{strTitle}”.");
 	}
 
 	private async Task CopyOtpAsync()

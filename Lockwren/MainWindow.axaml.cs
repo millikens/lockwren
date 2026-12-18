@@ -57,6 +57,7 @@ public partial class MainWindow : Window
 				{
 					WinSession.Watch(this, () => { if(m_settings.LockWithSystem) _ = LockUnattendedAsync(); });
 					WinAutoType.Watch(); // Remembers the window auto-type should type into
+					RegisterAutoTypeHotkey();
 				}
 			};
 	}
@@ -116,6 +117,8 @@ public partial class MainWindow : Window
 		};
 		Host.Content = m_view;
 		m_dtLastInput = DateTime.UtcNow;
+		ReportHotkeyProblem(vm);
+		ContinuePendingAutoType();
 
 		_ = CheckKeySettingsAsync(vm);
 	}
@@ -273,6 +276,7 @@ public partial class MainWindow : Window
 			Title = vm.WindowTitle;
 			m_dtLastInput = DateTime.UtcNow;
 			AskAboutConflict();
+			ContinuePendingAutoType();
 		};
 		m_cover = cover;
 		Host.Content = cover;

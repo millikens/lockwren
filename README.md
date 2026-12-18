@@ -116,9 +116,8 @@ Lockwren is new, so set your expectations accordingly:
   haven't been tested.
 - **It hasn't had an independent security audit.** The database engine is
   KeePass's, but the app around it is new code.
-- **Not there yet:** a global auto-type hotkey (auto-type works from the
-  app on Windows), browser integration, plugins, translations, and
-  installers.
+- **Not there yet:** auto-type outside Windows, browser integration,
+  plugins, translations, and installers.
 
 Keep a backup of your database, and keep classic KeePass at hand while
 Lockwren matures.

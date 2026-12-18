@@ -74,6 +74,58 @@ internal static class WinAutoType
 	/// on a worker thread. Returns null when done, or what went wrong.</summary>
 	public static async Task<string?> TypeAsync(IntPtr hTarget, PwEntry pe, List<AtAction> l)
 	{
+		if(IsTyping) return "Lockwren is already typing.";
+		IsTyping = true;
+		try { return await TypeCoreAsync(hTarget, pe, l); }
+		finally { IsTyping = false; }
+	}
+
+	/// <summary>True while keys are being sent (on the UI thread's say-so).</summary>
+	public static bool IsTyping { get; private set; }
+
+	/// <summary>Whether the window still exists.</summary>
+	public static bool Exists(IntPtr hWnd) => hWnd != IntPtr.Zero && IsWindow(hWnd);
+
+	/// <summary>
+	/// Call as soon as a shortcut with Alt fires, while Alt is still held.
+	/// The shortcut's letter never reaches the program in front, so when Alt
+	/// is let go it looks like Alt pressed on its own, which opens the menu
+	/// bar: typed letters then pick menu items (O for Open in Notepad). An
+	/// unassigned key in between stops that, as AutoHotkey does.
+	/// </summary>
+	public static void MaskAltRelease()
+	{
+		// The Windows key let go on its own opens Start the same way
+		if(!new[] { VK_MENU, VK_LWIN, VK_RWIN }.Any(vk => (GetAsyncKeyState(vk) & 0x8000) != 0)) return;
+		SendMaskKey();
+	}
+
+	/// <summary>Presses and lets go of a key that does nothing (0xE8).</summary>
+	public static void SendMaskKey()
+	{
+		INPUT[] v = { Key(VK_UNASSIGNED, false, false), Key(VK_UNASSIGNED, true, false) };
+		SendInput((uint)v.Length, v, Marshal.SizeOf<INPUT>());
+	}
+
+	/// <summary>If the window's menu is open anyway, closes it so the typing
+	/// goes into the window rather than choosing menu items.</summary>
+	private static void CloseMenu(IntPtr hTarget)
+	{
+		uint uThread = GetWindowThreadProcessId(hTarget, out _);
+		var gti = new GUITHREADINFO { cbSize = Marshal.SizeOf<GUITHREADINFO>() };
+		if(!GetGUIThreadInfo(uThread, ref gti) || (gti.flags & GUI_INMENUMODE) == 0) return;
+		for(int i = 0; i < 3 && GetGUIThreadInfo(uThread, ref gti) && (gti.flags & GUI_INMENUMODE) != 0; ++i)
+		{
+			SendKey(0x1B, AtMods.None, false); // Escape, one menu level each
+			Thread.Sleep(30);
+		}
+	}
+
+	/// <summary>True if the window belongs to Lockwren itself.</summary>
+	public static bool IsLockwren(IntPtr hWnd) => hWnd != IntPtr.Zero && IsOwn(hWnd);
+
+	private static async Task<string?> TypeCoreAsync(IntPtr hTarget, PwEntry pe, List<AtAction> l)
+	{
 		if(!IsWindow(hTarget)) return "The window to type into has closed.";
 		if(IsIconic(hTarget)) ShowWindow(hTarget, SW_RESTORE);
 		SetForegroundWindow(hTarget);
@@ -90,6 +142,13 @@ internal static class WinAutoType
 				Thread.Sleep(20);
 			}
 			Thread.Sleep(50);
+			// Newer apps (Windows 11 Notepad) show key tips when Alt is let go
+			// whatever was pressed with it, and the first letters typed would
+			// choose menu items. A key that does nothing, sent now, puts them
+			// away; anywhere else it's ignored.
+			SendMaskKey();
+			Thread.Sleep(30);
+			CloseMenu(hTarget);
 
 			int nDelay = DefaultKeyDelayMs;
 			foreach(AtAction a in l)
@@ -201,6 +260,19 @@ internal static class WinAutoType
 	private const uint INPUT_KEYBOARD = 1;
 	private const uint KEYEVENTF_EXTENDEDKEY = 0x1, KEYEVENTF_KEYUP = 0x2, KEYEVENTF_UNICODE = 0x4;
 	private const ushort VK_TAB = 0x09, VK_RETURN = 0x0D, VK_SHIFT = 0x10, VK_CONTROL = 0x11, VK_MENU = 0x12, VK_LWIN = 0x5B, VK_RWIN = 0x5C;
+
+	private const ushort VK_UNASSIGNED = 0xE8;
+	private const uint GUI_INMENUMODE = 0x4;
+
+	[StructLayout(LayoutKind.Sequential)]
+	private struct RECT { public int left, top, right, bottom; }
+	[StructLayout(LayoutKind.Sequential)]
+	private struct GUITHREADINFO
+	{
+		public int cbSize; public uint flags; public IntPtr hwndActive, hwndFocus, hwndCapture, hwndMenuOwner, hwndMoveSize, hwndCaret;
+		public RECT rcCaret;
+	}
+	[DllImport("user32.dll")] private static extern bool GetGUIThreadInfo(uint idThread, ref GUITHREADINFO gti);
 
 	private delegate void WinEventProc(IntPtr hHook, uint uEvent, IntPtr hWnd, int idObject, int idChild, uint uThread, uint uTime);
 

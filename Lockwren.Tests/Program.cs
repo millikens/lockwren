@@ -81,6 +81,7 @@ internal static class Program
 		await Test("CSV export imports back the same, without the recycle bin", CsvRoundTrip);
 		await Test("Another database is copied in; a copy of this one is merged", ImportDatabase);
 		await Test("Auto-type sequences are read as KeePass reads them", AutoTypeSequences);
+		await Test("The auto-type shortcut finds the entries that fit a window", AutoTypeMatching);
 		await Test("Accessibility tools aren't told a hidden password", Accessibility);
 		await Test("Input methods can't read a hidden password", InputMethods);
 		await Test("Toolkit: sizes, bus addresses and network paths are checked", Toolkit);
@@ -760,6 +761,62 @@ internal static class Program
 		Check(AutoTypeSequence.ReadField(pe, "Missing").Length == 0 && AutoTypeSequence.ReadField(pe, "{TOTP}").Length == 0, "missing fields");
 		Totp.WriteToEntry(pe, Totp.Parse("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", out _)!, "Site", "x");
 		Check(AutoTypeSequence.ReadField(pe, "{TOTP}").Length == 6, "one-time code");
+		return Task.CompletedTask;
+	}
+
+	private static Task AutoTypeMatching()
+	{
+		var pd = new PwDatabase();
+		pd.New(IOConnectionInfo.FromPath(Path.Combine(g_strDir, "match.kdbx")), Key(Master));
+		PwEntry Add(string strTitle, string strUrl = "")
+		{
+			PwEntry pe = NewEntry(strTitle);
+			pe.Strings.Set(PwDefs.UrlField, new ProtectedString(false, strUrl));
+			pd.RootGroup.AddEntry(pe, true);
+			return pe;
+		}
+		string[] Found(string strWindow) => AutoTypeMatch.Find(pd, strWindow).Select(c => c.Entry.Strings.ReadSafe(PwDefs.TitleField)).OrderBy(s => s).ToArray();
+
+		Add("GitHub");
+		Add("Bank", "https://www.mybank.example/login");
+		PwEntry peRule = Add("Notepad entry");
+		peRule.AutoType.Add(new KeePassLib.Collections.AutoTypeAssociation("Untitled - Notepad", "{PASSWORD}{ENTER}"));
+		PwEntry peWild = Add("Wild");
+		peWild.AutoType.Add(new KeePassLib.Collections.AutoTypeAssociation("*Sign in*", ""));
+		PwEntry peRegex = Add("Regex");
+		peRegex.AutoType.Add(new KeePassLib.Collections.AutoTypeAssociation("//^Remote Desktop \\d+$//", ""));
+		PwEntry peBad = Add("Bad regex");
+		peBad.AutoType.Add(new KeePassLib.Collections.AutoTypeAssociation("//([//", ""));
+		Add("Expired").Expires = true;
+		pd.RootGroup.GetEntries(false).First(e => e.Strings.ReadSafe(PwDefs.TitleField) == "Expired").ExpiryTime = DateTime.UtcNow.AddDays(-1);
+		PwEntry peOff = Add("GitHub (switched off)");
+		peOff.AutoType.Enabled = false;
+
+		Check(Found("Sign in to GitHub · GitHub - Mozilla Firefox").SequenceEqual(new[] { "GitHub", "Wild" }), "title and wildcard: " + string.Join(",", Found("Sign in to GitHub · GitHub - Mozilla Firefox")));
+		Check(Found("mybank.example - Log in").SequenceEqual(new[] { "Bank" }), "website host");
+		Check(Found("untitled - notepad").SequenceEqual(new[] { "Notepad entry" }), "window rule");
+		Check(AutoTypeMatch.Find(pd, "Untitled - Notepad")[0].Sequence == "{PASSWORD}{ENTER}", "rule's own sequence");
+		Check(AutoTypeMatch.Find(pd, "Remote Desktop 42 Sign in").All(c => c.Entry != peRegex) &&
+			Found("Remote Desktop 42").SequenceEqual(new[] { "Regex" }), "regular expression");
+		Check(AutoTypeMatch.Find(pd, "Expired session").Count == 0, "expired entry matched");
+		Check(Found("Notepad").Length == 0 && Found("").Length == 0, "partial window rule matched");
+
+		var pgBin = new PwGroup(true, true, "Recycle Bin", PwIcon.TrashBin);
+		pd.RootGroup.AddGroup(pgBin, true);
+		pd.RecycleBinEnabled = true;
+		pd.RecycleBinUuid = pgBin.Uuid;
+		PwEntry peGh = pd.RootGroup.GetEntries(false).First(e => e.Strings.ReadSafe(PwDefs.TitleField) == "GitHub");
+		pd.RootGroup.Entries.Remove(peGh);
+		pgBin.AddEntry(peGh, true);
+		Check(Found("GitHub").Length == 0, "recycle bin matched");
+		pd.Close();
+
+		if(OperatingSystem.IsWindows())
+		{
+			Check(WinHotkey.Parse("Ctrl+Alt+A") == (0x3u, (uint)'A') && WinHotkey.Parse("ctrl + shift + f9") == (0x6u, 0x78u), "shortcuts read");
+			foreach(string s in new[] { "A", "Shift+A", "Ctrl+Alt", "Ctrl+A+B", "Ctrl+Space", "" })
+				Check(WinHotkey.Parse(s) == null, s + " accepted");
+		}
 		return Task.CompletedTask;
 	}
 

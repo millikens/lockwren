@@ -18,6 +18,10 @@ public sealed class AppSettings
 	/// <summary>Offer to strengthen databases with weak key settings.</summary>
 	public bool WarnWeakKeySettings { get; set; } = true;
 
+	/// <summary>Shortcut that auto-types the entry matching the window in
+	/// front, from any program (Windows). Empty switches it off.</summary>
+	public string AutoTypeHotkey { get; set; } = "Ctrl+Alt+A";
+
 	/// <summary>Write the file a moment after each change.</summary>
 	public bool AutoSave { get; set; } = true;
 

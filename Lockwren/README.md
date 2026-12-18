@@ -38,6 +38,10 @@ Settings you can only change in the file:
 - `WarnWeakKeySettings`: offer stronger key settings when a database has weak
   ones.
 - `Theme`: `System`, `Light` or `Dark`.
+- `AutoTypeHotkey`: on Windows, the shortcut that types the entry matching
+  the window in front, from any program (default `Ctrl+Alt+A`, as in classic
+  KeePass, so only one of the two can have it). It needs Ctrl or Alt plus a
+  letter, digit or F-key. Leave it empty to switch it off.
 
 ## Version
 
