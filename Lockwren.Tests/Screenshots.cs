@@ -1,0 +1,477 @@
+using System.Security.Cryptography;
+using System.Text;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Styling;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using KeePassLib;
+using KeePassLib.Security;
+using Lockwren;
+using Lockwren.Services;
+using Lockwren.ViewModels;
+using Lockwren.Views;
+
+// Screenshots for the user guide: `Lockwren.Tests --screenshots=<folder>`.
+// Everything shown is a made-up sample database; nothing of the user's is read.
+internal static partial class Program
+{
+	private const string SampleMaster = "sample only";
+	private const string SampleFolder = @"C:\Users\Alex\Documents";
+	private static string g_strShots = string.Empty;
+	private static readonly IBrush g_brMark = new SolidColorBrush(Color.Parse("#E5484D"));
+	private static ContextMenu? g_lastMenu;
+
+	/// <summary>A numbered mark: a box around a control, or for a whole pane
+	/// (Region) just the number in its corner.</summary>
+	private sealed record Mark(Control Target, int Number, bool Region = false, double Pad = 4);
+
+	private static async Task TakeScreenshots(string strDir)
+	{
+		g_strShots = Directory.CreateDirectory(strDir).FullName;
+		Application.Current!.RequestedThemeVariant = ThemeVariant.Light;
+		MenuBase.OpenedEvent.AddClassHandler<ContextMenu>((m, _) => g_lastMenu = m);
+		var lFailed = new List<string>();
+		foreach((string strName, Func<Task> f) in Shots())
+		{
+			try { await f(); Console.WriteLine("ok    " + strName); }
+			catch(Exception ex) { lFailed.Add(strName); Console.WriteLine($"FAIL  {strName}: {ex}"); }
+			foreach(Window w in OpenWindows().Reverse()) w.Close();
+			Application.Current!.RequestedThemeVariant = ThemeVariant.Light;
+			await Task.Delay(150);
+		}
+		g_nFailed = lFailed.Count;
+	}
+
+	private static IEnumerable<Window> OpenWindows() =>
+		((Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime?)Application.Current!.ApplicationLifetime)?.Windows.ToList()
+		?? (IEnumerable<Window>)Array.Empty<Window>();
+
+	private static IEnumerable<(string, Func<Task>)> Shots()
+	{
+		yield return ("unlock", ShotUnlock);
+		yield return ("create", ShotCreate);
+		yield return ("main window", ShotMain);
+		yield return ("main window, dark", ShotMainDark);
+		yield return ("entry details", ShotDetails);
+		yield return ("entry editor", ShotEditor);
+		yield return ("entry editor, more", ShotEditorMore);
+		yield return ("password generator", ShotGenerator);
+		yield return ("weak passwords", ShotWeak);
+		yield return ("database menu", ShotDatabaseMenu);
+		yield return ("group menu", ShotGroupMenu);
+		yield return ("one-time code setup", ShotOtpSetup);
+		yield return ("auto-type question", ShotAutoType);
+		yield return ("settings", ShotSettings);
+		yield return ("browser integration", ShotBrowserSettings);
+		yield return ("browser connect", ShotBrowserConnect);
+		yield return ("browser access", ShotBrowserAccess);
+		yield return ("passkey save", ShotPasskeySave);
+		yield return ("passkey sign-in", ShotPasskeySignIn);
+		yield return ("master key", ShotMasterKey);
+		yield return ("lock screen", ShotLockScreen);
+		yield return ("save conflict", ShotConflict);
+	}
+
+	// ---- Shots ----------------------------------------------------------
+
+	private static async Task ShotUnlock()
+	{
+		string strPath = SampleDatabase();
+		var s = new AppSettings { WarnWeakKeySettings = false, RecentDatabases = { strPath } };
+		MainWindow w = await ShowMain(s, strPath);
+		var v = (Control)Host(w)!;
+		HideFolder(v);
+		Find<TextBox>(v, "PasswordBox").Text = SampleMaster;
+		await Render(w, "unlock", new[] { M(v, "DatabaseButton", 1), M(v, "PasswordBox", 2), M(v, "AddKeyFileButton", 3),
+			M(v, "PrimaryButton", 4), M(v, "SwitchModeButton", 5) });
+	}
+
+	private static async Task ShotCreate()
+	{
+		MainWindow w = await ShowMain(new AppSettings { WarnWeakKeySettings = false }, null);
+		var v = (Control)Host(w)!;
+		Call(v, "OnSwitchMode", v, new RoutedEventArgs());
+		await Settle();
+		Find<TextBox>(v, "PasswordBox").Text = "plum river candle forty two";
+		Find<TextBox>(v, "ConfirmBox").Text = "plum river candle forty two";
+		await Render(w, "create", new[] { M(v, "DatabaseButton", 1), M(v, "PasswordBox", 2), M(v, "ConfirmPanel", 3),
+			M(v, "AddKeyFileButton", 4), M(v, "PrimaryButton", 5) });
+	}
+
+	private static async Task ShotMain()
+	{
+		(MainWindow w, DatabaseViewModel vm) = await OpenSample();
+		Select(vm, "Mail");
+		var v = (Control)Host(w)!;
+		await Render(w, "main-window", new[]
+		{
+			new Mark(Text(v, "New entry"), 1), new Mark(Text(v, "Database"), 2), new Mark(Text(v, "Lock"), 3), M(v, "SearchBox", 4)
+		});
+	}
+
+	private static async Task ShotMainDark()
+	{
+		Application.Current!.RequestedThemeVariant = ThemeVariant.Dark;
+		(MainWindow w, DatabaseViewModel vm) = await OpenSample();
+		Select(vm, "Mail");
+		await Render(w, "main-window-dark", Array.Empty<Mark>());
+	}
+
+	private static async Task ShotDetails()
+	{
+		(MainWindow w, DatabaseViewModel vm) = await OpenSample(1100);
+		Select(vm, "Mail");
+		var v = (Control)Host(w)!;
+		var p = Find<EntryPanel>(v, "DetailsPanel");
+		await Render(w, "entry-details", new[]
+		{
+			M(p, "EditButton", 1), M(p, "RevealToggle", 2), M(p, "OtpSection", 3), M(p, "OtpRevealToggle", 4), M(p, "OtpCopyButton", 5)
+		}, crop: p);
+	}
+
+	private static async Task ShotEditor()
+	{
+		(MainWindow w, DatabaseViewModel vm) = await OpenSample(1100);
+		Select(vm, "First Example Bank");
+		BeginEdit(w);
+		var p = Find<EntryPanel>((Control)Host(w)!, "DetailsPanel");
+		await Render(w, "entry-editor", new[]
+		{
+			M(p, "GenerateButton", 1), M(p, "SetUpOtpButton", 2), M(p, "AutoTypeBox", 3), M(p, "GroupBox", 4),
+			M(p, "ExpiresSwitch", 5), M(p, "SaveButton", 6)
+		}, crop: p);
+	}
+
+	private static async Task ShotEditorMore()
+	{
+		(MainWindow w, DatabaseViewModel vm) = await OpenSample(1100);
+		Select(vm, "Work laptop");
+		BeginEdit(w);
+		var p = Find<EntryPanel>((Control)Host(w)!, "DetailsPanel");
+		Find<Control>(p, "AddFileButton").BringIntoView();
+		await Settle();
+		await Render(w, "entry-editor-fields", new[] { M(p, "AddFieldButton", 1), M(p, "AttachmentsPanel", 2), M(p, "AddFileButton", 3) }, crop: p);
+	}
+
+	private static async Task ShotGenerator()
+	{
+		(MainWindow w, DatabaseViewModel vm) = await OpenSample(1100);
+		Select(vm, "First Example Bank");
+		BeginEdit(w);
+		var p = Find<EntryPanel>((Control)Host(w)!, "DetailsPanel");
+		Button gen = Find<Button>(p, "GenerateButton");
+		gen.Flyout!.ShowAt(gen);
+		await Settle();
+		await Render(w, "password-generator", new[] { new Mark(gen, 1) }, new[] { PopupOf(gen.Flyout) });
+	}
+
+	private static async Task ShotWeak()
+	{
+		(MainWindow w, DatabaseViewModel vm) = await OpenSample();
+		vm.SelectedNav = vm.Nav.First(n => n.Label == "Weak passwords");
+		await Settle();
+		var v = (Control)Host(w)!;
+		var nav = Find<ListBox>(v, "NavList");
+		var item = (Control)nav.ContainerFromIndex(vm.Nav.ToList().FindIndex(n => n.Label == "Weak passwords"))!;
+		await Render(w, "weak-passwords", new[] { new Mark(item, 1, Pad: 2) });
+	}
+
+	private static async Task ShotDatabaseMenu()
+	{
+		(MainWindow w, DatabaseViewModel vm) = await OpenSample();
+		var b = Find<Button>((Control)Host(w)!, "DatabaseMenuButton");
+		b.Flyout!.ShowAt(b);
+		await Settle();
+		await Render(w, "database-menu", new[] { new Mark(b, 1) }, new[] { PopupOf(b.Flyout) });
+	}
+
+	private static async Task ShotGroupMenu()
+	{
+		(MainWindow w, DatabaseViewModel vm) = await OpenSample();
+		var v = (DatabaseView)Host(w)!;
+		var nav = Find<ListBox>(v, "NavList");
+		int i = vm.Nav.ToList().FindIndex(n => n.Label == "Banking");
+		var item = (Control)nav.ContainerFromIndex(i)!;
+		g_lastMenu = null;
+		Call(v, "OnNavContextRequested", nav, new ContextRequestedEventArgs { Source = item });
+		await Settle();
+		await Render(w, "group-menu", new[] { new Mark(item, 1) }, new[] { PopupOf(g_lastMenu!) },
+			popupAt: Where(item, w) + new Point(150, item.Bounds.Height - 6));
+	}
+
+	private static async Task ShotOtpSetup()
+	{
+		(MainWindow w, _) = await OpenSample();
+		_ = OtpSetupDialog.ShowAsync(w, "Mail");
+		Window d = await Dialog(w);
+		d.GetVisualDescendants().OfType<TextBox>().First().Text = "JBSWY3DPEHPK3PXP";
+		await Render(d, "otp-setup");
+	}
+
+	private static async Task ShotAutoType()
+	{
+		(MainWindow w, DatabaseViewModel vm) = await OpenSample();
+		PwEntry pe = Entry(vm, "Mail");
+		_ = AutoTypePickDialog.ShowAsync(w, "Sign in - Mail - Example Browser", "browser.exe",
+			new[] { new AutoTypeCandidate(pe, "{USERNAME}{TAB}{TAB}{PASSWORD}{ENTER}", AutoTypeMatchKind.Title) },
+			(AutoTypeTrust)Field(w, "m_autoTypeTrust")!);
+		Window d = await Dialog(w);
+		await Render(d, "auto-type-question");
+	}
+
+	private static async Task ShotSettings()
+	{
+		(MainWindow w, _) = await OpenSample();
+		_ = SettingsDialog.ShowAsync(w, new AppSettings());
+		Window d = await Dialog(w);
+		await Render(d, "settings");
+	}
+
+	private static async Task ShotBrowserSettings()
+	{
+		(MainWindow w, DatabaseViewModel vm) = await OpenSample();
+		vm.Database.CustomData.Set(BrowserProtocol.KeyPrefix + "Edge on Alex's laptop", "sample");
+		vm.Database.CustomData.Set(BrowserProtocol.CreatedPrefix + "Edge on Alex's laptop", "12/1/2026 9:30 AM");
+		_ = BrowserDialogs.ShowSettingsAsync(w, new AppSettings { BrowserIntegration = true }, vm.Database, _ => null, () => { }, null, () => { });
+		Window d = await Dialog(w);
+		await Render(d, "browser-integration");
+	}
+
+	private static async Task ShotBrowserConnect()
+	{
+		(MainWindow w, _) = await OpenSample();
+		_ = ((IBrowserHost)w).AskConnectionNameAsync();
+		Window d = await Dialog(w);
+		d.GetVisualDescendants().OfType<TextBox>().First().Text = "Edge on Alex's laptop";
+		await Render(d, "browser-connect");
+	}
+
+	private static async Task ShotBrowserAccess()
+	{
+		(MainWindow w, DatabaseViewModel vm) = await OpenSample();
+		_ = ((IBrowserHost)w).AskAccessAsync("shop.example.com", null, new[] { Entry(vm, "Example Store") });
+		Window d = await Dialog(w);
+		await Render(d, "browser-access");
+	}
+
+	private static async Task ShotPasskeySave()
+	{
+		(MainWindow w, _) = await OpenSample();
+		_ = ((IBrowserHost)w).ConfirmPasskeyAsync("photos.example.com", "photos.example.com", "alex@example.com", Array.Empty<Passkey>());
+		Window d = await Dialog(w);
+		await Render(d, "passkey-save");
+	}
+
+	private static async Task ShotPasskeySignIn()
+	{
+		(MainWindow w, DatabaseViewModel vm) = await OpenSample();
+		_ = ((IBrowserHost)w).ChoosePasskeyAsync("photos.example.com", "photos.example.com", new[] { Passkey.FromEntry(Entry(vm, "Photo Prints"))! });
+		Window d = await Dialog(w);
+		await Render(d, "passkey-sign-in");
+	}
+
+	private static async Task ShotMasterKey()
+	{
+		(MainWindow w, DatabaseViewModel vm) = await OpenSample();
+		_ = MasterKeyDialog.ShowAsync(w, vm.Database.MasterKey, "Family Passwords");
+		Window d = await Dialog(w);
+		await Render(d, "master-key");
+	}
+
+	private static async Task ShotLockScreen()
+	{
+		(MainWindow w, _) = await OpenSample();
+		await Invoke(w, "LockUnattendedAsync");
+		await Settle();
+		var v = (UnlockView)Host(w)!;
+		HideFolder(v);
+		Unlock(v, "not the password");
+		await Task.Delay(1500);
+		await Render(w, "lock-screen", new[] { M(v, "PasswordBox", 1), M(v, "ErrorText", 2) });
+	}
+
+	private static async Task ShotConflict()
+	{
+		(MainWindow w, DatabaseViewModel vm) = await OpenSample();
+		_ = Invoke(w, "ResolveConflictAsync");
+		Window d = await Dialog(w);
+		await Render(d, "save-conflict");
+	}
+
+	// ---- Helpers --------------------------------------------------------
+
+	private static Mark M(Control root, string strName, int n) => new(Find<Control>(root, strName), n);
+
+	/// <summary>The button or label showing exactly this text.</summary>
+	private static Control Text(Control root, string str) =>
+		root.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.IsEffectivelyVisible &&
+			(b.Content as string == str || b.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == str)))
+		?? (Control?)root.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(t => t.IsEffectivelyVisible && t.Text == str)
+		?? throw new TestException("no \"" + str + "\"");
+
+	private static PwEntry Entry(DatabaseViewModel vm, string strTitle) =>
+		vm.Database.RootGroup.GetEntries(true).First(e => e.Strings.ReadSafe(PwDefs.TitleField) == strTitle);
+
+	/// <summary>Shows a neutral folder instead of the temporary one.</summary>
+	private static void HideFolder(Control v) => Find<TextBlock>(v, "FilePathText").Text = SampleFolder;
+
+	private static TopLevel PopupOf(object o) =>
+		TopLevel.GetTopLevel(o is PopupFlyoutBase f ? f.Popup.Child : (Visual)o) as PopupRoot ?? throw new TestException("popup not open as a window");
+
+	private static async Task<MainWindow> ShowMain(AppSettings s, string? strPath, double dHeight = 760)
+	{
+		var w = new MainWindow(s, strPath)
+		{
+			ShowActivated = false, ShowInTaskbar = false, Width = 1180, Height = dHeight,
+			WindowStartupLocation = WindowStartupLocation.Manual, Position = new PixelPoint(-4000, -4000)
+		};
+		w.Show();
+		await Settle();
+		return w;
+	}
+
+	private static async Task<(MainWindow, DatabaseViewModel)> OpenSample(double dHeight = 760)
+	{
+		string strPath = SampleDatabase();
+		MainWindow w = await ShowMain(new AppSettings { WarnWeakKeySettings = false }, strPath, dHeight);
+		var pd = new PwDatabase();
+		pd.Open(KeePassLib.Serialization.IOConnectionInfo.FromPath(strPath), Key(SampleMaster), null);
+		w.OpenDatabase(pd, strPath);
+		await Settle();
+		return (w, (DatabaseViewModel)Field(w, "m_vm")!);
+	}
+
+	private static void Select(DatabaseViewModel vm, string strTitle) =>
+		vm.SelectedEntry = vm.Entries.First(e => e.Entry.Strings.ReadSafe(PwDefs.TitleField) == strTitle);
+
+	private static async Task Settle()
+	{
+		await Task.Delay(350);
+		await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+	}
+
+	/// <summary>Where a control is in the window, in window units.</summary>
+	private static Point Where(Visual v, TopLevel tl)
+	{
+		PixelPoint a = v.PointToScreen(new Point()), b = tl.PointToScreen(new Point());
+		return new Point((a.X - b.X) / tl.RenderScaling, (a.Y - b.Y) / tl.RenderScaling);
+	}
+
+	/// <summary>Saves the window at twice its size, with any open popups drawn
+	/// where they are, numbered marks, and cut down to one control if asked.</summary>
+	private static async Task Render(TopLevel tl, string strName, Mark[]? vMarks = null, TopLevel[]? vPopups = null, Control? crop = null,
+		Point? popupAt = null)
+	{
+		await Settle();
+		foreach(Control t in tl.GetVisualDescendants().OfType<Control>().Where(c => c.Name == "Toast")) t.IsVisible = false; // Status notices
+		await Settle();
+		const double Scale = 2;
+		var dpi = new Vector(96 * Scale, 96 * Scale);
+		Size size = tl.ClientSize;
+		RenderTargetBitmap Snap(TopLevel t)
+		{
+			var b = new RenderTargetBitmap(new PixelSize((int)(t.ClientSize.Width * Scale), (int)(t.ClientSize.Height * Scale)), dpi);
+			b.Render(t);
+			return b;
+		}
+		var px = new PixelSize((int)(size.Width * Scale), (int)(size.Height * Scale));
+		using RenderTargetBitmap shot = Snap(tl);
+		using var full = new RenderTargetBitmap(px, dpi);
+		using(DrawingContext dc = full.CreateDrawingContext())
+		{
+			// Source rectangles are in the bitmap's pixels, the rest in window units
+			dc.DrawImage(shot, new Rect(0, 0, px.Width, px.Height), new Rect(size));
+			foreach(TopLevel pop in vPopups ?? Array.Empty<TopLevel>())
+			{
+				using RenderTargetBitmap b = Snap(pop);
+				dc.DrawImage(b, new Rect(0, 0, b.PixelSize.Width, b.PixelSize.Height), new Rect(popupAt ?? Where(pop, tl), pop.ClientSize)); // popupAt: where a menu opened at the pointer would be
+			}
+			foreach(Mark m in vMarks ?? Array.Empty<Mark>())
+			{
+				Rect r = new Rect(Where(m.Target, tl), m.Target.Bounds.Size).Intersect(new Rect(size));
+				Point c;
+				if(m.Region) c = new Point(r.X + r.Width / 2, r.Y + 6); // A whole pane: the number on its top edge, no box over it
+				else
+				{
+					r = r.Inflate(m.Pad);
+					dc.DrawRectangle(null, new Pen(g_brMark, 2.5), r, 6, 6);
+					c = new Point(Math.Max(13, r.X), Math.Max(13, r.Y));
+				}
+				dc.DrawEllipse(g_brMark, new Pen(Brushes.White, 2), c, 12, 12);
+				var t = new FormattedText(m.Number.ToString(), System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+					new Typeface("Segoe UI", FontStyle.Normal, FontWeight.Bold), 14, Brushes.White);
+				dc.DrawText(t, new Point(c.X - t.Width / 2, c.Y - t.Height / 2));
+			}
+		}
+		string strFile = Path.Combine(g_strShots, strName + ".png");
+		if(crop == null) { full.Save(strFile); return; }
+
+		Rect rc = new Rect(Where(crop, tl), crop.Bounds.Size).Inflate(new Thickness(14, 14, 14, 14)).Intersect(new Rect(size));
+		var pxCrop = new PixelSize((int)(rc.Width * Scale), (int)(rc.Height * Scale));
+		using var cut = new RenderTargetBitmap(pxCrop, dpi);
+		using(DrawingContext dc = cut.CreateDrawingContext())
+			dc.DrawImage(full, new Rect(rc.X * Scale, rc.Y * Scale, rc.Width * Scale, rc.Height * Scale), new Rect(rc.Size));
+		cut.Save(strFile);
+	}
+
+	// ---- The sample database ---------------------------------------------
+
+	private static string SampleDatabase()
+	{
+		string strPath = Path.Combine(g_strDir, "Family Passwords.kdbx");
+		var pd = new PwDatabase();
+		pd.New(KeePassLib.Serialization.IOConnectionInfo.FromPath(strPath), Key(SampleMaster));
+		pd.RootGroup.Name = "Family Passwords";
+		PwGroup G(string s, PwIcon i) { var pg = new PwGroup(true, true, s, i); pd.RootGroup.AddGroup(pg, true); return pg; }
+		PwGroup pgEmail = G("Email", PwIcon.EMail), pgBank = G("Banking", PwIcon.Money), pgShop = G("Shopping", PwIcon.Package),
+			pgWork = G("Work", PwIcon.Folder), pgHome = G("Home", PwIcon.Home);
+
+		PwEntry E(PwGroup pg, string strTitle, string strUser, string strPassword, string strUrl, string strNotes = "")
+		{
+			var pe = new PwEntry(true, true);
+			pe.Strings.Set(PwDefs.TitleField, new ProtectedString(false, strTitle));
+			pe.Strings.Set(PwDefs.UserNameField, new ProtectedString(false, strUser));
+			pe.Strings.Set(PwDefs.PasswordField, new ProtectedString(true, strPassword));
+			pe.Strings.Set(PwDefs.UrlField, new ProtectedString(false, strUrl));
+			pe.Strings.Set(PwDefs.NotesField, new ProtectedString(false, strNotes));
+			pg.AddEntry(pe, true);
+			return pe;
+		}
+
+		PwEntry peMail = E(pgEmail, "Mail", "alex@example.com", "tR7#vQ2!mZ9$kL4p", "https://mail.example.com");
+		Totp.WriteToEntry(peMail, Totp.Parse("JBSWY3DPEHPK3PXP", out _)!, "Mail", "alex@example.com");
+		E(pgEmail, "Old school account", "alex.rivera", "Wq8&nB3@xF6^", "https://webmail.example.org");
+
+		PwEntry peBank = E(pgBank, "First Example Bank", "alex.rivera", "Kp4!Ve9#Tm2$Rx7&", "https://bank.example.com",
+			"Branch: Main Street. Call 555-0100 if the card is lost.");
+		peBank.Strings.Set("PIN", new ProtectedString(true, "4821"));
+		peBank.Expires = true;
+		peBank.ExpiryTime = DateTime.UtcNow.AddDays(9);
+		peBank.Tags = new List<string> { "money", "important" };
+		E(pgBank, "Credit card", "alex.rivera", "Hm3$Lq8!Zs5#", "https://card.example.com");
+
+		E(pgShop, "Example Store", "alex@example.com", "summer2024", "https://shop.example.com");
+		E(pgShop, "Book Corner", "alex@example.com", "summer2024", "https://books.example.net");
+		PwEntry pePhotos = E(pgShop, "Photo Prints", "alex@example.com", string.Empty, "https://photos.example.com");
+		using(var k = ECDsa.Create(ECCurve.NamedCurves.nistP256))
+			Passkey.Store(pePhotos, "photos.example.com", "alex@example.com", WebAuthn.B64Url(RandomNumberGenerator.GetBytes(16)),
+				WebAuthn.B64Url(RandomNumberGenerator.GetBytes(16)), k.ExportPkcs8PrivateKeyPem());
+
+		PwEntry peLaptop = E(pgWork, "Work laptop", "arivera", "Nb6@Yc1%Gd8*Jf3", string.Empty, "Recovery codes are attached.");
+		peLaptop.Binaries.Set("recovery-codes.txt", new ProtectedBinary(true, Encoding.UTF8.GetBytes("1111-2222\n3333-4444\n")));
+		E(pgWork, "Team chat", "arivera@work.example", "Ux5^Ps2&Wk9!", "https://chat.work.example");
+
+		PwEntry peWifi = E(pgHome, "Home Wi-Fi", "Rivera-Home", "plum-river-candle-42", string.Empty);
+		peWifi.Strings.Set("Router admin page", new ProtectedString(false, "http://192.168.1.1"));
+		E(pgHome, "Streaming", "alex@example.com", "abc123", "https://tv.example.com");
+
+		pd.Save(null);
+		return strPath;
+	}
+}

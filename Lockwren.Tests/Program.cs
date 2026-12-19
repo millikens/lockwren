@@ -28,7 +28,7 @@ internal static partial class Program
 	[STAThread]
 	private static int Main(string[] args)
 	{
-		if(!args.Contains("--child") && RunPrivately() is int nExit) return nExit;
+		if(!args.Contains("--child") && RunPrivately(args) is int nExit) return nExit;
 
 		SystemLibraries.Protect();
 		bool bPrivate = args.Contains("--child");
@@ -40,7 +40,9 @@ internal static partial class Program
 		var cts = new CancellationTokenSource();
 		Dispatcher.UIThread.Post(async () =>
 		{
-			await RunAll(bPrivate);
+			string? strShots = args.FirstOrDefault(a => a.StartsWith("--screenshots=", StringComparison.Ordinal))?[14..];
+			if(strShots != null) await TakeScreenshots(strShots);
+			else await RunAll(bPrivate);
 			cts.Cancel();
 		});
 		Dispatcher.UIThread.MainLoop(cts.Token);
@@ -111,7 +113,7 @@ internal static partial class Program
 	/// <summary>Runs the tests in a child process with a window station of its
 	/// own. Each has its own clipboard, so the user's isn't touched, and no
 	/// window is ever seen. Null if that isn't possible.</summary>
-	private static unsafe int? RunPrivately()
+	private static unsafe int? RunPrivately(string[] args)
 	{
 		const uint GENERIC_ALL = 0x10000000;
 		nint hOld = GetProcessWindowStation();
@@ -125,7 +127,7 @@ internal static partial class Program
 
 		char* pName = stackalloc char[256];
 		GetUserObjectInformationW(hSta, 2, pName, 512, out _);
-		string strCommand = $"\"{Environment.ProcessPath}\" \"{typeof(Program).Assembly.Location}\" --child\0";
+		string strCommand = $"\"{Environment.ProcessPath}\" \"{typeof(Program).Assembly.Location}\" --child {string.Join(" ", args.Select(a => "\"" + a + "\""))}\0";
 		fixed(char* pDesktop = new string(pName) + "\\Tests\0", pCommand = strCommand.ToCharArray())
 		{
 			var si = new STARTUPINFO { cb = sizeof(STARTUPINFO), lpDesktop = pDesktop };

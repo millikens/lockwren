@@ -1,0 +1,67 @@
+# Settings
+
+[← Back to the guide](README.md)
+
+To open Settings, click **Database › Settings…**. Your settings are kept on
+this computer and work for every database you open.
+
+<p align="center">
+  <img src="images/settings.png" width="500" alt="The Settings window">
+</p>
+
+## Locking
+
+**Lock after no use for**: how long Lockwren waits, with no typing or clicking,
+before it locks. You can pick 1, 2, 5, 10, 15 or 30 minutes, 1 hour, or
+Never. The usual setting is 5 minutes.
+
+**Lock when the computer is locked, goes to sleep or its screen turns off**:
+locks Lockwren whenever you step away from Windows. This is on at first. We
+suggest you leave it on.
+
+## Privacy
+
+**Hide Lockwren from screenshots, screen recording and screen sharing**: when
+this is on, other people on a video call can't see your passwords, and screen
+recording apps record a blank window. This is on at first. Turn it off if you
+need to take a screenshot of Lockwren yourself.
+
+## Auto-type
+
+**The shortcut box**: the key you press in any program to
+[auto-type](auto-type.md) a login. It's **Ctrl+Alt+A** at first. To change
+it, type a new one, such as `Ctrl+Alt+K`. It must use Ctrl or Alt. Leave the
+box empty to turn the shortcut off. A new shortcut starts working the next
+time you start Lockwren.
+
+**Unusual sequences typed without asking**: this line counts the auto-type
+sequences you've approved on this computer. Click **Forget** to make Lockwren
+ask about all of them again. The change takes effect when you click **OK**.
+
+## Database safety
+
+**Offer to strengthen databases whose key settings are weak**: when you open a
+database with older, weaker settings, Lockwren offers to fix them. See
+[Getting started](getting-started.md#strengthen-an-older-database). We suggest
+you leave this on.
+
+## Settings found in other places
+
+- **Save changes automatically** is in the small menu next to **Saved** in
+  the toolbar. See [Saving and syncing](saving-and-sync.md).
+- **Browser integration** has its own window, under **Database › Browser
+  integration…**. See [Browsers and passkeys](browsers-and-passkeys.md).
+
+## Light or dark theme
+
+Lockwren follows your Windows light or dark setting. There's no switch for
+this in the Settings window yet. If you'd like Lockwren to always use one
+theme:
+
+1. Close Lockwren.
+2. Open the file `%APPDATA%\Lockwren\settings.json` in Notepad. (Paste that
+   path into the File Explorer address bar to find it.)
+3. Find the line `"Theme": "System"` and change `System` to `Light` or `Dark`.
+4. Save the file and start Lockwren.
+
+To go back to following Windows, change it back to `System`.

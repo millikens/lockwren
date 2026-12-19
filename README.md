@@ -16,6 +16,10 @@
   </picture>
 </p>
 
+<p align="center">
+  <b><a href="docs/user-guide/README.md">📖 Read the user guide</a></b>: how to use every feature, step by step, with pictures.
+</p>
+
 ---
 
 ## Why Lockwren
@@ -116,6 +120,28 @@ Lockwren 26.1.0 is built on **KeePass 2.62** by Dominik Reichl.
 - Passkeys, through the same extension: sites can create them in Lockwren
   and sign you in with them, and they're kept in the database the way
   KeePassXC keeps them.
+- Also there, as in classic KeePass: one-time codes, auto-type with a global
+  shortcut, attachments and custom fields, changing the master key or key
+  file, importing from CSV or another KeePass database, and exporting to CSV.
+
+## User guide
+
+The [user guide](docs/user-guide/README.md) covers every feature in plain
+language, with pictures:
+
+- [Getting started](docs/user-guide/getting-started.md) ·
+  [A tour of the main window](docs/user-guide/main-window.md) ·
+  [Working with entries](docs/user-guide/entries.md)
+- [Groups, search and Needs attention](docs/user-guide/groups-and-search.md) ·
+  [One-time codes](docs/user-guide/one-time-codes.md) ·
+  [Auto-type](docs/user-guide/auto-type.md) ·
+  [Browsers and passkeys](docs/user-guide/browsers-and-passkeys.md)
+- [Locking and security](docs/user-guide/locking-and-security.md) ·
+  [Importing and exporting](docs/user-guide/import-export.md) ·
+  [Saving and syncing](docs/user-guide/saving-and-sync.md) ·
+  [Settings](docs/user-guide/settings.md)
+- [Keyboard shortcuts](docs/user-guide/keyboard-shortcuts.md) ·
+  [Questions and problems](docs/user-guide/troubleshooting.md)
 
 ## Status
 
@@ -169,6 +195,7 @@ dotnet run --project Tools\Lockwren.SampleDb -c Release -- test.kdbx <password>
 | `ThirdParty/` | | Avalonia and its dependencies, built from source |
 | `branding/lockwren/` | | The app icon in every size, and `make-icons.ps1`, which draws it |
 | `docs/screenshots/` | | The screenshots in this README, taken with a sample database |
+| `docs/user-guide/` | | The user guide. Its pictures are made by `dotnet run --project Lockwren.Tests -c Release -- --screenshots=docs\user-guide\images` |
 | `KeePass-2.62/` | | The rest of the original KeePass 2.62 source, kept for reference and not built |
 
 ## Licence and credits

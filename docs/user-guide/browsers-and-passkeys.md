@@ -1,0 +1,119 @@
+# Browsers and passkeys
+
+[← Back to the guide](README.md)
+
+Lockwren can fill in your logins right in your web browser. It works with the
+free **KeePassXC-Browser** extension in **Chrome**, **Edge**, **Brave**,
+**Vivaldi** and **Firefox**.
+
+Lockwren never sends your passwords over the internet. The extension talks
+only to Lockwren on your own computer.
+
+## Set it up
+
+You only need to do this once for each browser.
+
+**Step 1: Turn it on in Lockwren.**
+
+1. Open your database.
+2. Click **Database › Browser integration…**.
+3. Tick **Let browsers fill in logins from Lockwren**.
+
+<p align="center">
+  <img src="images/browser-integration.png" width="520" alt="The Browser integration window">
+</p>
+
+**Step 2: Add the extension to your browser.**
+
+1. Open your browser's extension store (the Chrome Web Store, Microsoft Edge
+   Add-ons, or Firefox Add-ons).
+2. Search for **KeePassXC-Browser** and add it.
+
+**Step 3: Connect the browser to your database.**
+
+1. Click the KeePassXC-Browser button in your browser's toolbar.
+2. Click **Connect**.
+3. Lockwren asks you to name the connection:
+
+<p align="center">
+  <img src="images/browser-connect.png" width="420" alt="The Connect a browser? question">
+</p>
+
+4. Give it a name you'll know later, such as "Edge on my laptop", and click
+   **Connect**.
+
+> **Only connect when you've just clicked Connect in the extension.** If this
+> question pops up when you didn't ask for it, click **Cancel**. Another
+> program could be trying to get at your passwords.
+
+## Fill in a login
+
+Go to a site's sign-in page. The extension asks Lockwren for a login.
+The first time a site asks, Lockwren checks with you:
+
+<p align="center">
+  <img src="images/browser-access.png" width="480" alt="The Allow access? question">
+</p>
+
+- Tick the logins the site may use, then click **Allow**.
+- Tick **Remember my answer for** *this site* so Lockwren doesn't ask again.
+- Click **Deny** if you didn't expect this site to ask.
+
+After that, click the KeePassXC-Browser icon in the username box to fill in
+your login. The extension can also fill in
+[one-time codes](one-time-codes.md).
+
+Lockwren must be **unlocked** to fill in logins. If it's locked, Lockwren comes
+to the front so you can unlock it.
+
+## See and change your connections
+
+Open **Database › Browser integration…** at any time:
+
+- **Browsers connected to this database** lists each connection by name.
+  Click **Disconnect** to remove one. That browser has to connect again
+  before it can fill in logins.
+- **Remembered answers** lists the sites you said yes or no to. Click
+  **Forget all** to make Lockwren ask again for every site.
+- Untick **Let browsers fill in logins from Lockwren** to turn it all off.
+
+## Passkeys
+
+A **passkey** is a newer way to sign in, with no password to type or steal.
+Many sites now offer one. Lockwren can keep your passkeys in your database,
+through the same KeePassXC-Browser extension. Because they're in your
+database, they go with it to every computer you use.
+
+### Save a passkey
+
+1. On the website, choose to create a passkey (often under your account's
+   security settings).
+2. Lockwren asks if you want to save it:
+
+<p align="center">
+  <img src="images/passkey-save.png" width="480" alt="The Save a passkey? question">
+</p>
+
+3. Click **Save passkey**.
+
+Lockwren keeps **Cancel** as the main button here on purpose, so that a
+passkey is only saved when you mean to.
+
+### Sign in with a passkey
+
+When a site asks for your passkey, Lockwren shows which one it will use:
+
+<p align="center">
+  <img src="images/passkey-sign-in.png" width="440" alt="The Sign in with a passkey? question">
+</p>
+
+Pick the account and click **Sign in**.
+
+## Other questions you may see
+
+Sites can also ask Lockwren to change your database through the extension.
+Lockwren always asks you first when a site wants to:
+
+- **update** a saved login with a new password;
+- **make a new group** for new logins;
+- **delete** an entry.

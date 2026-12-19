@@ -105,7 +105,7 @@ public static class Dialogs
 			Children =
 			{
 				new TextBlock { Text = strTitle, FontSize = 18, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 0, 8) },
-				new TextBlock { Text = strLabel },
+				new TextBlock { Text = strLabel, TextWrapping = TextWrapping.Wrap },
 				tb,
 				new StackPanel
 				{
