@@ -219,9 +219,13 @@
           </StackPanel>
         </Button>
 
-        <!-- Auto-type: shown only when the entry types something other than the usual login, or has window rules -->
+        <!-- Auto-type: while viewing, shown only when the entry types something other than the usual login,
+             or has window rules; while editing, the entry's own sequence (empty: its group's, or the usual one) -->
         <StackPanel x:Name="AutoTypeSection" IsVisible="False">
           <TextBlock Text="Auto-type" Classes="fieldLabel" />
+          <TextBox x:Name="AutoTypeBox" Classes="field" FontFamily="{StaticResource KpMono}" IsVisible="False"
+                   AutomationProperties.Name="Auto-type sequence"
+                   ToolTip.Tip="What auto-type types, such as {USERNAME}{TAB}{TAB}{PASSWORD}{ENTER}. Leave it empty for the usual." />
           <TextBlock x:Name="AutoTypeText" Margin="11,4,0,0" TextWrapping="Wrap" FontSize="12"
                      FontFamily="{StaticResource KpMono}" />
         </StackPanel>

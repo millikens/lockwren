@@ -76,6 +76,7 @@ internal static partial class Program
 		await Test("The conflict question appears, and Merge saves both", ConflictDialog);
 		await Test("Weak key settings are offered an upgrade", WeakKey);
 		await Test("Custom fields can be added, hidden, renamed and removed", CustomFields);
+		await Test("An entry's auto-type sequence can be set, checked and cleared", AutoTypeField);
 		await Test("Attachments can be added, saved out and removed", Attachments);
 		await Test("One-time codes match RFC 6238 and read every storage format", TotpFormats);
 		await Test("One-time codes show, copy, and can be set up and removed", TotpPanel);
@@ -461,6 +462,125 @@ internal static partial class Program
 		Check(peFile.Strings.ReadSafe("Account number") == "12-345" && peFile.Strings.Get("PIN") == null, "not in file");
 		Check(peFile.History.UCount == 2 && peFile.History.GetAt(1).Strings.Get("PIN")?.IsProtected == true, "history lost the hidden field");
 		Check(IsEncrypted(pe), "password");
+		await CloseWindow(w);
+	}
+
+	private static async Task AutoTypeField()
+	{
+		(MainWindow w, DatabaseViewModel vm, EntryPanel p) = await OpenWindow(Create("autotype"));
+		PwEntry pe = vm.SelectedEntry!.Entry;
+		TextBox tb = Find<TextBox>(p, "AutoTypeBox");
+		TextBlock tbShown = Find<TextBlock>(p, "AutoTypeText");
+		bool Error() => Find<TextBlock>(p, "ErrorText").IsVisible;
+		Check(!Find<StackPanel>(p, "AutoTypeSection").IsVisible, "usual sequence shown while viewing");
+
+		// Editing shows the box, empty, with the sequence it would use
+		BeginEdit(w);
+		Check(Find<StackPanel>(p, "AutoTypeSection").IsVisible && tb.IsVisible && string.IsNullOrEmpty(tb.Text), "box");
+		Check(tb.PlaceholderText == AutoTypeSequence.Default, "placeholder");
+		p.Save();
+		Check(!p.IsEditing && pe.History.UCount == 0, "unchanged edit saved a version");
+
+		// A sequence auto-type couldn't type is refused when saving
+		BeginEdit(w);
+		tb.Text = "{USERNAME}{TAB}{WIN}";
+		Check(p.HasUnsavedEdit, "not counted as an edit");
+		p.Save();
+		Check(p.IsEditing && Error() && pe.AutoType.DefaultSequence.Length == 0, "bad sequence accepted");
+
+		// A good one is saved and then shown
+		tb.Text = "  {USERNAME}{TAB}{TAB}{PASSWORD}  ";
+		p.Save();
+		Check(!p.IsEditing && pe.AutoType.DefaultSequence == "{USERNAME}{TAB}{TAB}{PASSWORD}" && pe.History.UCount == 1, "not saved");
+		Check(Find<StackPanel>(p, "AutoTypeSection").IsVisible && !tb.IsVisible &&
+			tbShown.Text == "Types {USERNAME}{TAB}{TAB}{PASSWORD}", "not shown");
+		await vm.SaveAsync();
+		Check(Open(vm.FilePath).RootGroup.Entries.GetAt(0).AutoType.DefaultSequence == "{USERNAME}{TAB}{TAB}{PASSWORD}", "not in file");
+
+		// Editing again shows it; emptying the box goes back to the group's
+		pe.ParentGroup!.DefaultAutoTypeSequence = "{PASSWORD}{ENTER}";
+		BeginEdit(w);
+		Check(tb.Text == "{USERNAME}{TAB}{TAB}{PASSWORD}" && tb.PlaceholderText == "{PASSWORD}{ENTER}", "editing again");
+		tb.Text = string.Empty;
+		p.Save();
+		Check(pe.AutoType.DefaultSequence.Length == 0 && AutoTypeSequence.For(pe) == "{PASSWORD}{ENTER}", "not cleared");
+		Check(tbShown.Text == "Types {PASSWORD}{ENTER} (set on its group)", "group's not shown");
+
+		// A new entry can have one from the start
+		Call(Host(w)!, "OnNewEntry", null, new Avalonia.Interactivity.RoutedEventArgs());
+		Check(p.IsNew && tb.IsVisible && string.IsNullOrEmpty(tb.Text), "new entry box");
+		Find<TextBox>(p, "TitleBox").Text = "With sequence";
+		tb.Text = "{PASSWORD}";
+		p.Save();
+		Check(!p.IsEditing && vm.Database.RootGroup.GetEntries(true).Any(e => e.Strings.ReadSafe(PwDefs.TitleField) == "With sequence" &&
+			e.AutoType.DefaultSequence == "{PASSWORD}"), "new entry's sequence");
+
+		// Sequences saved in the editor are accepted on this computer only, for
+		// that entry and that exact sequence, and the settings file doesn't hold them
+		var trust = (AutoTypeTrust)Field(w, "m_autoTypeTrust")!;
+		const string Mine = "{USERNAME}{TAB}{TAB}{PASSWORD}";
+		PwEntry peNew = vm.Database.RootGroup.GetEntries(true).First(e => e.Strings.ReadSafe(PwDefs.TitleField) == "With sequence");
+		Check(trust.IsTrusted(pe, Mine) && trust.IsTrusted(peNew, "{PASSWORD}"), "saved sequences not accepted");
+		Check(!trust.IsTrusted(pe, "{PASSWORD}{ENTER}"), "group's sequence accepted");
+		Check(!trust.IsTrusted(peNew, Mine), "accepted for another entry");
+		Check(!trust.IsTrusted(pe, Mine + "{ENTER}"), "a changed sequence is still accepted");
+		Check(AppSettings.Load().TrustedAutoTypeSequences.Count == 2 && !File.ReadAllText(AppSettings.FilePath).Contains("USERNAME"),
+			"settings file");
+
+		// One that came with the file isn't accepted by saving other changes
+		pe.AutoType.DefaultSequence = "{TITLE}{ENTER}";
+		vm.SelectedEntry = vm.Entries.First(e => e.Entry == pe);
+		BeginEdit(w);
+		Find<TextBox>(p, "NotesBox").Text = "changed";
+		p.Save();
+		Check(!p.IsEditing && !trust.IsTrusted(pe, "{TITLE}{ENTER}"), "accepted by saving other fields");
+
+		// The question offers to stop asking, unticked; only a ticked box is remembered
+		var c = new AutoTypeCandidate(pe, "{TITLE}{ENTER}", AutoTypeMatchKind.Rule, "Untitled - Notepad");
+		Check(!c.TypeWithoutAsking(trust), "typed without asking");
+		async Task<AutoTypeCandidate?> Ask(bool bTick)
+		{
+			Task<AutoTypeCandidate?> t = AutoTypePickDialog.ShowAsync(w, "Untitled - Notepad", "notepad.exe", new[] { c }, trust);
+			Window d = await Dialog(w);
+			CheckBox cb = d.GetVisualDescendants().OfType<CheckBox>().Single();
+			Check(cb.IsVisible && cb.IsChecked == false && (cb.Content as string)!.StartsWith("Don't ask"), "remember box");
+			Check(d.GetVisualDescendants().OfType<TextBlock>().Any(t => (t.Text ?? "").StartsWith("Asking because:") &&
+				t.Text!.Contains("something other") && !t.Text.Contains("guessed")), "reason");
+			cb.IsChecked = bTick;
+			await Task.Delay(TimeSpan.FromMilliseconds(650)); // The question's input grace
+			d.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "Type").RaiseEvent(
+				new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+			return await t;
+		}
+		Check(await Ask(false) == c && !trust.IsTrusted(pe, "{TITLE}{ENTER}"), "remembered unticked");
+		Check(await Ask(true) == c && trust.IsTrusted(pe, "{TITLE}{ENTER}") && c.TypeWithoutAsking(trust), "not remembered");
+		Check(!new AutoTypeCandidate(pe, "{TITLE}{ENTER}", AutoTypeMatchKind.Title).TypeWithoutAsking(trust), "a title match typed without asking");
+
+		// A guess with an approved sequence still asks, and says it's because of the guess
+		Task<AutoTypeCandidate?> tGuess = AutoTypePickDialog.ShowAsync(w, "*foo - Notepad", "Notepad.exe",
+			new[] { new AutoTypeCandidate(pe, "{TITLE}{ENTER}", AutoTypeMatchKind.Title) }, trust);
+		Window dg = await Dialog(w);
+		string[] vText = dg.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text ?? "").ToArray();
+		Check(vText.Any(s => s.Contains("the Notepad.exe window titled “*foo - Notepad”")), "window not named as a title");
+		Check(vText.Any(s => s.StartsWith("Asking because:") && s.Contains("guessed this entry") && !s.Contains("something other")), "reason");
+		Check(vText.Any(s => s.Contains("(approved on this computer)")), "approval not shown");
+		Check(!dg.GetVisualDescendants().OfType<CheckBox>().Single().IsVisible, "remember box for an approved sequence");
+		dg.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "Cancel").RaiseEvent(
+			new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+		Check(await tGuess == null, "cancel");
+
+		// Settings › Forget asks again
+		var s = (AppSettings)Field(w, "m_settings")!;
+		Task<bool> tSettings = SettingsDialog.ShowAsync(w, s);
+		Window ds = await Dialog(w);
+		Button Btn(string str) => ds.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == str);
+		Check(Btn("Forget").IsEnabled, "nothing to forget");
+		Btn("Forget").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+		Check(trust.IsTrusted(pe, Mine), "forgotten before OK");
+		Btn("OK").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+		await tSettings;
+		Check(!trust.IsTrusted(pe, Mine) && !trust.IsTrusted(pe, "{TITLE}{ENTER}") && AppSettings.Load().TrustedAutoTypeSequences.Count == 0,
+			"not forgotten");
 		await CloseWindow(w);
 	}
 
@@ -1024,7 +1144,7 @@ internal static partial class Program
 			!AutoTypeMatch.WindowMatches("a*b*c", "aXbYcd"), "wildcards");
 
 		// Only a specific rule with the usual sequence is typed without asking
-		bool Silent(string strWindow) => AutoTypeMatch.Find(pd, strWindow) is { Count: 1 } l && l[0].TypeWithoutAsking;
+		bool Silent(string strWindow) => AutoTypeMatch.Find(pd, strWindow) is { Count: 1 } l && l[0].TypeWithoutAsking();
 		PwEntry peQuiet = Add("Quiet");
 		peQuiet.AutoType.Add(new KeePassLib.Collections.AutoTypeAssociation("Router admin*", ""));
 		Check(Silent("Router admin page"), "a specific rule asked");

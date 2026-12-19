@@ -40,6 +40,27 @@ public static class SettingsDialog
 		var weak = new CheckBox { IsChecked = s.WarnWeakKeySettings, Content = "Offer to strengthen databases whose key settings are weak" };
 		var hotkey = new TextBox { Text = s.AutoTypeHotkey, Width = 160, HorizontalAlignment = HorizontalAlignment.Left, PlaceholderText = "None" };
 		var hotkeyNote = new TextBlock { TextWrapping = TextWrapping.Wrap, Opacity = 0.8, Text = "Such as Ctrl+Alt+A. Empty switches it off. A new shortcut works from the next start." };
+
+		// Unusual sequences accepted on this computer; forgetting them (on OK) asks again
+		bool bForgetSequences = false;
+		int nTrusted = s.TrustedAutoTypeSequences.Count;
+		var trustedNote = new TextBlock
+		{
+			TextWrapping = TextWrapping.Wrap, Opacity = 0.8, VerticalAlignment = VerticalAlignment.Center,
+			Text = nTrusted == 0 ? "No unusual sequences are typed without asking." :
+				$"{(nTrusted == 1 ? "1 unusual sequence is" : $"{nTrusted} unusual sequences are")} typed without asking on this computer."
+		};
+		var forgetSequences = new Button { Content = "Forget", IsEnabled = nTrusted > 0, VerticalAlignment = VerticalAlignment.Center };
+		forgetSequences.Click += (_, _) =>
+		{
+			bForgetSequences = true;
+			forgetSequences.IsEnabled = false;
+			trustedNote.Text = "Forgotten when you click OK: Lockwren will ask before typing them.";
+		};
+		var trustedRow = new DockPanel();
+		DockPanel.SetDock(forgetSequences, Dock.Right);
+		trustedRow.Children.Add(forgetSequences);
+		trustedRow.Children.Add(trustedNote);
 		var error = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Brushes.IndianRed, IsVisible = false };
 
 		var ok = new Button { Content = "OK", MinWidth = 96, HorizontalContentAlignment = HorizontalAlignment.Center, IsDefault = true };
@@ -57,9 +78,10 @@ public static class SettingsDialog
 		{
 			panel.Children.Add(lockWithSystem);
 			panel.Children.Add(capture);
-			panel.Children.Add(new TextBlock { Text = "Auto-type shortcut", FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 6, 0, 0) });
+			panel.Children.Add(new TextBlock { Text = "Auto-type", FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 6, 0, 0) });
 			panel.Children.Add(hotkey);
 			panel.Children.Add(hotkeyNote);
+			panel.Children.Add(trustedRow);
 		}
 		panel.Children.Add(weak);
 		panel.Children.Add(error);
@@ -88,6 +110,7 @@ public static class SettingsDialog
 				s.ProtectFromCapture = capture.IsChecked == true;
 				s.AutoTypeHotkey = strHotkey;
 			}
+			if(bForgetSequences) s.TrustedAutoTypeSequences.Clear();
 			s.Save();
 			bChanged = true;
 			w.Close();

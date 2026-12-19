@@ -24,13 +24,14 @@ public sealed record AutoTypeCandidate(PwEntry Entry, string Sequence, AutoTypeM
 	/// <summary>
 	/// Whether it may be typed without asking: an entry's own window rule
 	/// naming the window specifically (not "*" or a bit of one), with the
-	/// standard sequence. Title and website matches are guesses (a page
-	/// chooses its own title, and "Google" is in every Chrome window's), and
-	/// any other sequence could type something other than a login, so those
-	/// are shown first.
+	/// standard sequence or one accepted on this computer. Title and website
+	/// matches are guesses (a page chooses its own title, and "Google" is in
+	/// every Chrome window's), and any other sequence could type something
+	/// other than a login, so those are shown first.
 	/// </summary>
-	public bool TypeWithoutAsking =>
-		Kind == AutoTypeMatchKind.Rule && AutoTypeMatch.IsSpecificRule(Rule) && AutoTypeSequence.IsDefault(Sequence);
+	public bool TypeWithoutAsking(AutoTypeTrust? trust = null) =>
+		Kind == AutoTypeMatchKind.Rule && AutoTypeMatch.IsSpecificRule(Rule) &&
+		(AutoTypeSequence.IsDefault(Sequence) || trust?.IsTrusted(Entry, Sequence) == true);
 }
 
 /// <summary>

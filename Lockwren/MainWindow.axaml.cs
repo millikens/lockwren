@@ -15,6 +15,7 @@ namespace Lockwren;
 public partial class MainWindow : Window
 {
 	private readonly AppSettings m_settings;
+	private readonly AutoTypeTrust m_autoTypeTrust;
 	private string? m_strInitialPath;
 	private readonly DispatcherTimer m_autoLockTimer;
 	private DatabaseViewModel? m_vm;
@@ -33,6 +34,7 @@ public partial class MainWindow : Window
 	public MainWindow(AppSettings s, string? strInitialPath)
 	{
 		m_settings = s;
+		m_autoTypeTrust = new AutoTypeTrust(s);
 		g_bExcludeOthers = s.ProtectFromCapture;
 		m_strInitialPath = strInitialPath;
 		InitializeComponent();
@@ -153,7 +155,7 @@ public partial class MainWindow : Window
 		vm.ConflictFound += () => { m_bAskAboutConflict = true; AskAboutConflict(); };
 		Title = vm.WindowTitle;
 
-		m_view = new DatabaseView(vm) { ResolveConflict = ResolveConflictAsync };
+		m_view = new DatabaseView(vm) { ResolveConflict = ResolveConflictAsync, AutoTypeTrust = m_autoTypeTrust };
 		m_view.LockRequested += LockAsync;
 		m_view.ChangeMasterKeyRequested += ChangeMasterKeyAsync;
 		m_view.TransferRequested += strWhat => strWhat switch

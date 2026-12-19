@@ -86,11 +86,11 @@ public partial class MainWindow
 			return;
 		}
 
-		AutoTypeCandidate? c = l.Count == 1 && l[0].TypeWithoutAsking ? l[0] : null;
+		AutoTypeCandidate? c = l.Count == 1 && l[0].TypeWithoutAsking(m_autoTypeTrust) ? l[0] : null;
 		if(c == null)
 		{
 			BringToFront();
-			c = await AutoTypePickDialog.ShowAsync(this, strTitle, WinAutoType.ProgramName(hTarget), l);
+			c = await AutoTypePickDialog.ShowAsync(this, strTitle, WinAutoType.ProgramName(hTarget), l, m_autoTypeTrust);
 			if(c == null || m_vm != vm || m_view != view || m_cover != null) return; // Cancelled, or locked meanwhile
 			if(!WinAutoType.Exists(hTarget)) { vm.StatusMessage = "The window to type into has closed."; return; }
 			if(WinAutoType.GetWindowTitle(hTarget) != strTitle)

@@ -30,6 +30,10 @@ public sealed class AppSettings
 	/// (KeePassXC), to put back when browser integration is switched off.</summary>
 	public Dictionary<string, string> BrowserReplaced { get; set; } = new();
 
+	/// <summary>Unusual auto-type sequences accepted on this computer, as
+	/// hashes of entry and sequence (see AutoTypeTrust).</summary>
+	public List<string> TrustedAutoTypeSequences { get; set; } = new();
+
 	/// <summary>Leave the windows out of screenshots, recordings and screen
 	/// sharing (Windows). On unless switched off in Settings.</summary>
 	public bool ProtectFromCapture { get; set; } = true;
@@ -67,6 +71,7 @@ public sealed class AppSettings
 				s.RecentDatabases ??= new List<string>();
 				s.RecentDatabases.RemoveAll(x => string.IsNullOrEmpty(x));
 				s.BrowserReplaced ??= new Dictionary<string, string>();
+				s.TrustedAutoTypeSequences ??= new List<string>();
 				s.AutoTypeHotkey ??= string.Empty;
 				s.Theme ??= "System";
 				s.AutoLockMinutes = Math.Clamp(s.AutoLockMinutes, 0, 24 * 60);

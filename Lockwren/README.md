@@ -45,6 +45,14 @@ Most can be changed in Database > Settings:
   works from the next start.
 - `WarnWeakKeySettings`: offer stronger key settings when a database has weak
   ones.
+- `TrustedAutoTypeSequences`: auto-type sequences other than the usual login
+  that are typed without asking on this computer: ones saved in the entry
+  editor, and ones the auto-type question was told not to ask about again.
+  Each is a SHA-256 hash of the entry's UUID and the exact sequence, so a
+  sequence changed anywhere else is asked about again, and the file doesn't
+  hold the sequences. They're kept here rather than in the database so that a
+  shared or synced file can't approve its own sequences. Settings > Forget
+  clears them.
 
 Set elsewhere, or only in the file:
 

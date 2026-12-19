@@ -20,6 +20,14 @@ public partial class DatabaseView : UserControl
 	/// true if the changes are saved now.</summary>
 	public Func<Task<bool>>? ResolveConflict { get; set; }
 
+	/// <summary>Unusual auto-type sequences accepted on this computer; also
+	/// told about ones saved in the editor.</summary>
+	public AutoTypeTrust? AutoTypeTrust
+	{
+		get => DetailsPanel.AutoTypeTrust;
+		set => DetailsPanel.AutoTypeTrust = value;
+	}
+
 	public bool HasUnsavedEdit => DetailsPanel.HasUnsavedEdit;
 	public void CancelEdit() => DetailsPanel.Cancel();
 
@@ -514,13 +522,14 @@ public partial class DatabaseView : UserControl
 			return;
 		}
 		string strSeq = AutoTypeSequence.For(pe);
-		if(!AutoTypeSequence.IsDefault(strSeq))
+		if(!AutoTypeSequence.IsDefault(strSeq) && AutoTypeTrust?.IsTrusted(pe, strSeq) != true)
 		{
-			// Something other than the usual login: show it first (it may have
-			// come with a database someone else made)
+			// Something other than the usual login, not yet accepted here: show
+			// it first (it may have come with a database someone else made)
 			if(TopLevel.GetTopLevel(this) is not Window w) return;
 			string strTitle = WinAutoType.GetWindowTitle(hTarget);
-			if(await AutoTypePickDialog.ShowAsync(w, strTitle, WinAutoType.ProgramName(hTarget), new[] { new AutoTypeCandidate(pe, strSeq) }) == null) return;
+			if(await AutoTypePickDialog.ShowAsync(w, strTitle, WinAutoType.ProgramName(hTarget),
+				new[] { new AutoTypeCandidate(pe, strSeq) }, AutoTypeTrust) == null) return;
 			if(Selected?.Entry != pe || WinAutoType.GetWindowTitle(hTarget) != strTitle) return;
 		}
 		await TypeIntoAsync(hTarget, pe, strSeq);

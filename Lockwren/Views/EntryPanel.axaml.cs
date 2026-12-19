@@ -57,6 +57,9 @@ public partial class EntryPanel : UserControl
 	public bool IsEditing => m_bEditing;
 	public bool IsNew => m_bEditing && m_bNewEntry;
 
+	/// <summary>Told about sequences saved here, so they aren't asked about.</summary>
+	public AutoTypeTrust? AutoTypeTrust { get; set; }
+
 	public EntryPanel()
 	{
 		InitializeComponent();
@@ -151,18 +154,35 @@ public partial class EntryPanel : UserControl
 	}
 
 	/// <summary>The entry's own window rules and the sequence it types, when
-	/// that isn't the usual login, so nothing auto-type does is hidden.</summary>
-	private void ShowAutoTypeSettings(PwEntry pe)
+	/// that isn't the usual login, so nothing auto-type does is hidden.
+	/// While editing, the entry's own sequence is in a box, empty for the
+	/// one it would otherwise use, which the box shows faintly.</summary>
+	private void ShowAutoTypeSettings(PwEntry? pe, PwGroup? pgNew = null)
 	{
 		var l = new List<string>();
-		string strSeq = AutoTypeSequence.For(pe);
-		if(AutoTypeSequence.IsEnabled(pe) && !AutoTypeSequence.IsDefault(strSeq))
-			l.Add("Types " + strSeq + (string.IsNullOrWhiteSpace(pe.AutoType.DefaultSequence) ? " (set on its group)" : string.Empty));
-		foreach(KeePassLib.Collections.AutoTypeAssociation a in pe.AutoType.Associations)
-			l.Add($"In “{a.WindowName}”" + (string.IsNullOrWhiteSpace(a.Sequence) ? string.Empty : ": types " + a.Sequence));
-		AutoTypeSection.IsVisible = l.Count > 0;
+		if(!m_bEditing && pe != null)
+		{
+			string strSeq = AutoTypeSequence.For(pe);
+			if(AutoTypeSequence.IsEnabled(pe) && !AutoTypeSequence.IsDefault(strSeq))
+				l.Add("Types " + strSeq + (string.IsNullOrWhiteSpace(pe.AutoType.DefaultSequence) ? " (set on its group)" : string.Empty));
+		}
+		if(pe != null)
+			foreach(KeePassLib.Collections.AutoTypeAssociation a in pe.AutoType.Associations)
+				l.Add($"In “{a.WindowName}”" + (string.IsNullOrWhiteSpace(a.Sequence) ? string.Empty : ": types " + a.Sequence));
+
+		AutoTypeBox.IsVisible = m_bEditing;
+		if(m_bEditing)
+		{
+			AutoTypeBox.Text = pe?.AutoType.DefaultSequence ?? string.Empty;
+			string strInherited = (pe?.ParentGroup ?? pgNew)?.GetAutoTypeSequenceInherited() ?? string.Empty;
+			AutoTypeBox.PlaceholderText = string.IsNullOrWhiteSpace(strInherited) ? AutoTypeSequence.Default : strInherited;
+		}
+		AutoTypeText.IsVisible = l.Count > 0;
 		AutoTypeText.Text = string.Join(Environment.NewLine, l);
+		AutoTypeSection.IsVisible = m_bEditing || l.Count > 0;
 	}
+
+	private string ReadAutoType() => (AutoTypeBox.Text ?? string.Empty).Trim();
 
 	// ---- One-time code -------------------------------------------------
 
@@ -763,6 +783,7 @@ public partial class EntryPanel : UserControl
 		ApplyReveal();
 		UpdatePlaceholders();
 		UpdateAvatar();
+		ShowAutoTypeSettings(m_entry, pgDefault);
 	}
 
 	/// <summary>Back to viewing (after Save or Cancel); call ShowEntry next.</summary>
@@ -921,14 +942,14 @@ public partial class EntryPanel : UserControl
 			if(m_entry == null)
 				return new[] { TitleBox, UserNameBox, UrlBox, TagsBox, NotesBox }.Any(tb => !string.IsNullOrEmpty(tb.Text)) ||
 					(PasswordBox.Text ?? string.Empty) != m_strNewPassword || lFields.Count > 0 || m_lFiles.Count > 0 ||
-					m_otpChange != OtpChange.None;
+					m_otpChange != OtpChange.None || ReadAutoType().Length > 0;
 
 			DateTime? odt = ExpiresSwitch.IsChecked == true ? ExpiryPicker.SelectedDate?.Date : null;
 			if(ExpiresSwitch.IsChecked == true && odt == null) return true;
 			return IsChanged(m_entry, TitleBox.Text ?? string.Empty, UserNameBox.Text ?? string.Empty,
 				PasswordBox.Text ?? string.Empty, UrlBox.Text ?? string.Empty, NotesBox.Text ?? string.Empty,
 				ReadTags(), odt, m_lGroups[Math.Max(0, GroupBox.SelectedIndex)]) || CustomFieldsChanged(m_entry, lFields) ||
-				AttachmentsChanged(m_entry) || m_otpChange != OtpChange.None;
+				AttachmentsChanged(m_entry) || m_otpChange != OtpChange.None || m_entry.AutoType.DefaultSequence.Trim() != ReadAutoType();
 		}
 	}
 
@@ -959,11 +980,22 @@ public partial class EntryPanel : UserControl
 		var lFields = ReadCustomFields();
 		if(CheckCustomFields(lFields) is string strFieldError) { ShowError(strFieldError); return; }
 
+		// Checked as auto-type will read it, so a mistake shows now rather
+		// than when something is about to be typed
+		string strAutoType = ReadAutoType();
+		if(strAutoType.Length > 0 && AutoTypeSequence.Parse(strAutoType, out string? strSeqError) == null)
+		{
+			ShowError("Auto-type: " + strSeqError);
+			AutoTypeBox.Focus();
+			return;
+		}
+
 		PwGroup pgTarget = m_lGroups[Math.Max(0, GroupBox.SelectedIndex)];
 		PwEntry? pe = m_entry;
 
 		if(pe != null && !IsChanged(pe, strTitle, strUser, strPassword, strUrl, strNotes, lTags, odtExpiry, pgTarget) &&
-			!CustomFieldsChanged(pe, lFields) && !AttachmentsChanged(pe) && m_otpChange == OtpChange.None)
+			!CustomFieldsChanged(pe, lFields) && !AttachmentsChanged(pe) && m_otpChange == OtpChange.None &&
+			pe.AutoType.DefaultSequence.Trim() == strAutoType)
 		{
 			Saved?.Invoke(null);
 			return;
@@ -995,6 +1027,10 @@ public partial class EntryPanel : UserControl
 			foreach(AttachmentRow r in m_lFiles) pe.Binaries.Set(r.Name, r.Data);
 		}
 		pe.Tags = lTags;
+		// Typed here, so it needn't be asked about when used. Only when it
+		// changed: saving other fields doesn't accept one that came with the file
+		if(strAutoType.Length > 0 && pe.AutoType.DefaultSequence.Trim() != strAutoType) AutoTypeTrust?.Trust(pe, strAutoType);
+		pe.AutoType.DefaultSequence = strAutoType;
 		pe.Expires = odtExpiry.HasValue;
 		if(odtExpiry.HasValue) pe.ExpiryTime = odtExpiry.Value;
 
