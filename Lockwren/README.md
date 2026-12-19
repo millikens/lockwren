@@ -98,5 +98,6 @@ from publicsuffix.org, under the Mozilla Public License 2.0).
 
 ## Version
 
-The version is set once, in `Lockwren.csproj` (`<Version>`). The unlock screen
+The version is set once, in `Directory.Build.props` at the top of the
+repository (`<Version>`), for both Lockwren and lockwren-proxy. The unlock screen
 reads it, and KeePassLib's version (`PwDefs.VersionString`), from the builds.

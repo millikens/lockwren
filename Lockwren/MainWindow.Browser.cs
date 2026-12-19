@@ -49,9 +49,10 @@ public partial class MainWindow : IBrowserHost
 		}
 		else
 		{
-			BrowserRegistration.Disable(m_settings);
+			// Server first: the browsers' helpers end, so their copies can go too
 			m_browserServer?.Dispose();
 			m_browserServer = null;
+			BrowserRegistration.Disable(m_settings);
 		}
 		m_settings.BrowserIntegration = bOn;
 		m_settings.Save();

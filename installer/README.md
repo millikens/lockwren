@@ -21,11 +21,11 @@ Each one carries its own .NET runtime, so nothing needs installing first.
 - **A version tag**, such as `v26.1.0`: the same, then a **draft release**
   with the installers and `SHA256SUMS.txt`. Check it on the Releases page and
   publish it by hand. The tag must match `<Version>` in
-  `Lockwren/Lockwren.csproj`, or the build stops.
+  `Directory.Build.props`, or the build stops.
 
 To make a release:
 
-1. Set `<Version>` in `Lockwren/Lockwren.csproj` and push that to main.
+1. Set `<Version>` in `Directory.Build.props` and push that to main.
 2. `git tag v26.1.0` and `git push origin v26.1.0`.
 3. When the run finishes, open the draft on the Releases page, check it and
    click **Publish release**.
@@ -69,6 +69,46 @@ The installers aren't code-signed, so:
   Settings › Privacy & Security** and clicks **Open Anyway**.
 
 The user guide explains this: [Installing Lockwren](../docs/user-guide/installing.md).
-To sign later: Windows through [SignPath Foundation](https://signpath.org)
-(free for open source) or Azure Trusted Signing; macOS through the Apple
-Developer Program, then notarization.
+
+### Signing on Windows: SignPath Foundation
+
+[SignPath Foundation](https://signpath.org) signs open-source projects for
+free ([its terms](https://signpath.org/terms)). The signed files name
+"SignPath Foundation" as their publisher. What it asks for, and where
+Lockwren stands:
+
+- An OSI-approved licence for everything, and no closed-source parts:
+  GPL-2.0-or-later, and the bundled libraries are MIT or BSD.
+- Already released, and actively maintained: v26.1.0 is published.
+- Built from source by an automated build: `.github/workflows/build.yml`.
+- The same product name and version on every signed file: Lockwren and
+  lockwren-proxy both take theirs from `Directory.Build.props`.
+- A proper uninstall that undoes what Lockwren changed: the Windows
+  uninstaller runs `Lockwren.exe --unregister-browsers`, and the build
+  checks it (the "Install and uninstall" step).
+- A [Code signing policy](../docs/code-signing-policy.md), linked from the
+  README and each release, with the team's roles and a privacy statement.
+- Two-step verification on GitHub and SignPath for everyone with a role.
+  Check it's on before applying.
+- Each release approved for signing by hand.
+
+Lockwren signs only its own files: the setup `.exe`, `Lockwren.exe`,
+`Lockwren.dll` and `lockwren-proxy.exe`. KeePassLib, Avalonia and the other
+libraries ship unsigned, as the terms allow. KeePassLib is a modified copy of
+KeePass's, and Avalonia is built here from source, so ask SignPath to confirm
+this when applying.
+
+Once Lockwren is accepted:
+
+1. Add SignPath's line to the policy page and to `release-notes.md`: "Free
+   code signing provided by [SignPath.io](https://about.signpath.io),
+   certificate by [SignPath Foundation](https://signpath.org)".
+2. Add signing to the `windows` job, for version tags: the staged program
+   files go to SignPath before Inno Setup packs them, then the installer
+   itself. Each waits for the approval.
+
+### Signing on macOS
+
+Signing and notarization need a paid Apple Developer Program membership. Its
+fee waiver is only for nonprofit organisations, schools and government
+bodies.

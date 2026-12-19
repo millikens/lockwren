@@ -9,6 +9,8 @@ internal static class Program
 	public static void Main(string[] args)
 	{
 		if(OperatingSystem.IsWindows()) SystemLibraries.Protect();
+		// Run by the Windows uninstaller, with no window
+		if(args is ["--unregister-browsers"]) { BrowserRegistration.Unregister(); return; }
 		// Temporary files that saves cut short by a crash left behind
 		Task.Run(KeePassLib.Serialization.FileTransactionEx.ClearOld);
 		BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);

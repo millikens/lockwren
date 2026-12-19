@@ -31,6 +31,8 @@ Lockwren is new, and its installers aren't signed with a paid certificate
 yet. Your computer can't tell who made the file, so it warns you. This is
 normal for new free apps. Only download Lockwren from the
 [official Releases page](https://github.com/millikens/lockwren/releases).
+Lockwren's [Code signing policy](../code-signing-policy.md) explains its
+plans for signing.
 
 ## Windows
 
@@ -47,7 +49,9 @@ To update, run the newer installer. Your settings and databases stay as they
 are.
 
 To uninstall, open **Settings › Apps › Installed apps**, find Lockwren and
-click **Uninstall**. Your databases aren't touched.
+click **Uninstall**. Your databases aren't touched. Uninstalling also takes
+Lockwren out of your browsers, and puts KeePassXC back if you used it
+before.
 
 ## Mac
 
@@ -60,7 +64,10 @@ click **Uninstall**. Your databases aren't touched.
    if asked.
 5. Lockwren opens. From now on, it opens like any other app.
 
-To uninstall, drag Lockwren from Applications to the Trash.
+To uninstall, first turn off browser integration if you turned it on: click
+**Database › Browser integration…** and untick **Let browsers fill in logins
+from Lockwren**. That puts KeePassXC back if you used it before. Then drag
+Lockwren from Applications to the Trash.
 
 > Lockwren has had less testing on Mac than on Windows so far. Please report
 > any problems on the
@@ -80,6 +87,11 @@ Then start Lockwren from your app menu, or type `lockwren` in a terminal.
 **Other Linux:** unpack the `.tar.gz` file anywhere you like and run
 `Lockwren` inside the folder. The folder also has a `lockwren.desktop` file
 and an icon, if you want to add Lockwren to your app menu.
+
+To uninstall, first turn off browser integration if you turned it on: click
+**Database › Browser integration…** and untick **Let browsers fill in logins
+from Lockwren**. Then run `sudo apt remove lockwren`, or delete the folder
+you unpacked.
 
 Auto-type isn't available on Linux yet.
 

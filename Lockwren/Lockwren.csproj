@@ -13,8 +13,6 @@
     <RootNamespace>Lockwren</RootNamespace>
     <AssemblyName>Lockwren</AssemblyName>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
-    <Version>26.1.0</Version>
-    <Product>Lockwren</Product>
     <ApplicationIcon>Assets\lockwren.ico</ApplicationIcon>
     <NuGetAudit>false</NuGetAudit>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks> <!-- SystemLibraries.cs -->

@@ -362,6 +362,59 @@ internal static partial class Program
 		return Task.CompletedTask;
 	}
 
+	/// <summary>What the Windows uninstaller does (Lockwren.exe
+	/// --unregister-browsers), under a made-up registry key and folder, with a
+	/// made-up KeePassXC registered first.</summary>
+	private static Task BrowserUninstall()
+	{
+		if(!OperatingSystem.IsWindows()) return Task.CompletedTask;
+		string strRoot = @"Software\Lockwren-Tests-" + Guid.NewGuid().ToString("N");
+		string strDir = Path.Combine(g_strDir, "uninstall");
+		string strFolder = Path.Combine(strDir, "Lockwren", "browser");
+		string strChrome = strRoot + @"\Software\Google\Chrome\NativeMessagingHosts\" + BrowserRegistration.HostName;
+		string strEdge = strRoot + @"\Software\Microsoft\Edge\NativeMessagingHosts\" + BrowserRegistration.HostName;
+		string? Value(string strKey)
+		{
+			using Microsoft.Win32.RegistryKey? k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(strKey);
+			return k?.GetValue(null) as string;
+		}
+
+		string strSettings = AppSettings.FilePath;
+		AppSettings.FilePath = Path.Combine(strDir, "settings.json");
+		BrowserRegistration.KeyPrefix = strRoot + @"\";
+		BrowserRegistration.FolderForTests = strFolder;
+		try
+		{
+			Directory.CreateDirectory(strDir);
+			string strKeePassXC = Path.Combine(strDir, "keepassxc.json");
+			File.WriteAllText(strKeePassXC, "{\"name\": \"org.keepassxc.keepassxc_browser\", \"path\": \"C:\\\\KeePassXC\\\\keepassxc-proxy.exe\"}");
+			using(Microsoft.Win32.RegistryKey k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(strChrome)) k.SetValue(null, strKeePassXC);
+
+			AppSettings s = AppSettings.Load();
+			Check(BrowserRegistration.Enable(s) == null, "Lockwren registers");
+			s.Save();
+			Check(Value(strChrome)?.StartsWith(strFolder) == true && Value(strEdge)?.StartsWith(strFolder) == true &&
+				Directory.GetDirectories(strFolder, "proxy-*").Length == 1, "registered, with its copy of the proxy");
+
+			BrowserRegistration.Unregister();
+			Check(Value(strChrome) == strKeePassXC && File.Exists(strKeePassXC), "KeePassXC is put back as it was");
+			using(Microsoft.Win32.RegistryKey? k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(strEdge))
+				Check(k == null, "Lockwren's own registrations are removed");
+			Check(!Directory.Exists(Path.Combine(strDir, "Lockwren")), "its proxy and folders are deleted");
+
+			BrowserRegistration.Unregister();
+			Check(Value(strChrome) == strKeePassXC, "running it again leaves KeePassXC alone");
+		}
+		finally
+		{
+			AppSettings.FilePath = strSettings;
+			BrowserRegistration.KeyPrefix = string.Empty;
+			BrowserRegistration.FolderForTests = null;
+			Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(strRoot, false);
+		}
+		return Task.CompletedTask;
+	}
+
 	/// <summary>Passkeys checked the way a website checks them.</summary>
 	private static async Task BrowserPasskeys()
 	{

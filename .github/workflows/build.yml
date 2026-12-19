@@ -5,7 +5,7 @@
 #   are kept for 14 days as downloads on the run's page (Summary > Artifacts).
 # - A tag such as v26.1.0: the same, then a draft GitHub Release with every
 #   installer and their SHA-256 checksums, to check and publish by hand. The
-#   tag must match <Version> in Lockwren/Lockwren.csproj.
+#   tag must match <Version> in Directory.Build.props.
 #
 # The installers aren't code-signed yet. See installer/README.md.
 name: Build
@@ -39,14 +39,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          sparse-checkout: Lockwren/Lockwren.csproj
+          sparse-checkout: /Directory.Build.props
           sparse-checkout-cone-mode: false
       - id: v
         run: |
-          base=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Lockwren/Lockwren.csproj)
+          base=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props)
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             if [[ "${GITHUB_REF_NAME#v}" != "$base" ]]; then
-              echo "::error::Tag $GITHUB_REF_NAME doesn't match <Version>$base</Version> in Lockwren/Lockwren.csproj"
+              echo "::error::Tag $GITHUB_REF_NAME doesn't match <Version>$base</Version> in Directory.Build.props"
               exit 1
             fi
             version=$base
@@ -92,6 +92,31 @@ jobs:
           & $iscc /Qp "/DAppVersion=${{ needs.version.outputs.version }}" "/DNumericVersion=${{ needs.version.outputs.numeric }}" `
             "/DArch=${{ matrix.arch }}" "/DSource=$((Resolve-Path _stage).Path)" "/O$PWD\_out" installer\windows\lockwren.iss
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      # Installs, registers with Edge as Lockwren does, uninstalls, and checks
+      # that the uninstaller took the registration and the proxy copy away
+      - name: Install and uninstall
+        if: matrix.arch == 'x64'
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem _out\*-setup.exe).FullName
+          $dir = Join-Path $env:RUNNER_TEMP 'lockwren'
+          Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/CURRENTUSER', "/DIR=$dir" -Wait
+          if (-not (Test-Path "$dir\Lockwren.exe")) { throw 'The installer put nothing in place' }
+          $folder = Join-Path $env:LOCALAPPDATA 'Lockwren\browser'
+          New-Item -ItemType Directory -Force "$folder\proxy-test" | Out-Null
+          Copy-Item "$dir\lockwren-proxy.exe" "$folder\proxy-test\"
+          $manifest = Join-Path $folder 'org.keepassxc.keepassxc_browser_edge.json'
+          @{ name = 'org.keepassxc.keepassxc_browser'; path = "$folder\proxy-test\lockwren-proxy.exe"; type = 'stdio' } |
+            ConvertTo-Json | Set-Content $manifest
+          $key = 'HKCU:\Software\Microsoft\Edge\NativeMessagingHosts\org.keepassxc.keepassxc_browser'
+          New-Item -Force $key -Value $manifest | Out-Null
+          # The uninstaller hands over to a copy of itself and returns at once
+          Start-Process "$dir\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
+          for ($i = 0; $i -lt 90 -and (Test-Path "$dir\Lockwren.exe"); $i++) { Start-Sleep 1 }
+          if (Test-Path "$dir\Lockwren.exe") { throw 'Lockwren is still installed' }
+          if (Test-Path $key) { throw "Edge's registration is still there" }
+          if (Test-Path (Join-Path $env:LOCALAPPDATA 'Lockwren')) { throw "Lockwren's folder in LOCALAPPDATA is still there" }
+          'Installed, registered and uninstalled cleanly'
       - uses: actions/upload-artifact@v7
         with:
           name: lockwren-win-${{ matrix.arch }}

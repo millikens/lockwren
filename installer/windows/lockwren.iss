@@ -69,5 +69,11 @@ Name: "{autodesktop}\Lockwren"; Filename: "{app}\Lockwren.exe"; Tasks: desktopic
 [Run]
 Filename: "{app}\Lockwren.exe"; Description: "{cm:LaunchProgram,Lockwren}"; Flags: nowait postinstall skipifsilent
 
-; Uninstalling removes the program only. Databases are wherever you saved
-; them, and settings stay in %APPDATA%\Lockwren for a reinstall.
+; Before its files go, Lockwren takes itself out of the browsers (for the
+; user uninstalling), puts back KeePassXC's registration if it replaced it,
+; and deletes its copy of the browser proxy from %LOCALAPPDATA%\Lockwren.
+[UninstallRun]
+Filename: "{app}\Lockwren.exe"; Parameters: "--unregister-browsers"; Flags: runhidden; RunOnceId: "UnregisterBrowsers"
+
+; Databases are wherever you saved them, and settings stay in
+; %APPDATA%\Lockwren for a reinstall.

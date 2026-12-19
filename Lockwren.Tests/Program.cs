@@ -98,6 +98,7 @@ internal static partial class Program
 		await Test("Browser logins match the site, not look-alikes", BrowserUrlMatching);
 		await Test("Browsers reach Lockwren through the proxy", BrowserThroughProxy);
 		await Test("The proxy finds a Lockwren that starts later, and ends when it closes", BrowserProxyLifetime);
+		await Test("Uninstalling takes Lockwren out of the browsers and puts KeePassXC back", BrowserUninstall);
 		await Test("Passkeys register and sign in as websites check them", BrowserPasskeys);
 		await Test("A browser goes through the proxy to the real window and its questions", BrowserRealWindow);
 		await Test("Accessibility tools aren't told a hidden password", Accessibility);

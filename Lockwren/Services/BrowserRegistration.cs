@@ -60,8 +60,15 @@ internal static class BrowserRegistration
 	/// wherever Lockwren happens to be (a download folder, a USB stick).</summary>
 	public static string ProxyPath => g_strProxyCopy ?? ShippedProxy;
 
-	private static string ManifestFolder => Path.Combine(
+	private static string ManifestFolder => FolderForTests ?? Path.Combine(
 		Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Lockwren", "browser");
+
+	/// <summary>For tests: the registry keys go under this key, and the files
+	/// into this folder, so a test leaves the real ones alone.</summary>
+	internal static string KeyPrefix { get; set; } = string.Empty;
+	internal static string? FolderForTests { get; set; }
+
+	private static string Key(Target t) => KeyPrefix + t.WinKey;
 
 	private static string Home => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
@@ -95,7 +102,7 @@ internal static class BrowserRegistration
 				{
 					string strFile = Path.Combine(ManifestFolder, $"{HostName}_{t.Id}.json");
 					File.WriteAllText(strFile, Manifest(t.Firefox));
-					using RegistryKey k = Registry.CurrentUser.CreateSubKey(t.WinKey);
+					using RegistryKey k = Registry.CurrentUser.CreateSubKey(Key(t));
 					string? strOld = k.GetValue(null) as string;
 					if(!string.IsNullOrEmpty(strOld) && !IsOurs(strOld) && !s.BrowserReplaced.ContainsKey(t.Id))
 						s.BrowserReplaced[t.Id] = strOld;
@@ -172,15 +179,16 @@ internal static class BrowserRegistration
 			{
 				foreach(Target t in g_vTargets.Where(t => t.WinKey.Length > 0))
 				{
-					using(RegistryKey? k = Registry.CurrentUser.OpenSubKey(t.WinKey, true))
+					using(RegistryKey? k = Registry.CurrentUser.OpenSubKey(Key(t), true))
 					{
 						if(k != null && k.GetValue(null) is string strNow && IsOurs(strNow))
 						{
 							if(s.BrowserReplaced.TryGetValue(t.Id, out string? strOld)) k.SetValue(null, strOld);
-							else { k.Close(); Registry.CurrentUser.DeleteSubKeyTree(t.WinKey, false); }
+							else { k.Close(); Registry.CurrentUser.DeleteSubKeyTree(Key(t), false); }
 						}
 					}
-					File.Delete(Path.Combine(ManifestFolder, $"{HostName}_{t.Id}.json"));
+					string strFile = Path.Combine(ManifestFolder, $"{HostName}_{t.Id}.json");
+					if(File.Exists(strFile)) File.Delete(strFile);
 				}
 			}
 			else
@@ -196,7 +204,35 @@ internal static class BrowserRegistration
 			s.BrowserReplaced.Clear();
 		}
 		catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
+		RemoveProxyCopies();
 	}
+
+	/// <summary>Deletes the copies of the proxy, and Lockwren's folders in
+	/// the profile once they're empty. A copy a browser is still running
+	/// stays; the next Enable or Disable clears it.</summary>
+	private static void RemoveProxyCopies()
+	{
+		try
+		{
+			if(!Directory.Exists(ManifestFolder)) return;
+			foreach(string strDir in Directory.GetDirectories(ManifestFolder, "proxy-*"))
+			{
+				try { Directory.Delete(strDir, true); }
+				catch(Exception ex) when(ex is IOException or UnauthorizedAccessException) { } // Still running
+			}
+			if(Directory.EnumerateFileSystemEntries(ManifestFolder).Any()) return;
+			Directory.Delete(ManifestFolder);
+			string? strParent = Path.GetDirectoryName(ManifestFolder);
+			if(strParent != null && !Directory.EnumerateFileSystemEntries(strParent).Any()) Directory.Delete(strParent);
+		}
+		catch(Exception ex) when(ex is IOException or UnauthorizedAccessException) { }
+	}
+
+	/// <summary>For the Windows uninstaller (Lockwren.exe --unregister-browsers):
+	/// takes Lockwren out of the browsers, putting back what it replaced, and
+	/// deletes its files in the profile. Settings are left as they are, so a
+	/// reinstall carries on as before.</summary>
+	public static void Unregister() => Disable(AppSettings.Load());
 
 	/// <summary>Whether another app (KeePassXC) is registered now, for a
 	/// warning before switching on.</summary>
@@ -208,7 +244,7 @@ internal static class BrowserRegistration
 			{
 				foreach(Target t in g_vTargets.Where(t => t.WinKey.Length > 0))
 				{
-					using RegistryKey? k = Registry.CurrentUser.OpenSubKey(t.WinKey);
+					using RegistryKey? k = Registry.CurrentUser.OpenSubKey(Key(t));
 					if(k?.GetValue(null) is string str && str.Length > 0 && !IsOurs(str)) return true;
 				}
 				return false;

@@ -165,7 +165,10 @@ Lockwren matures.
 Installers for Windows, macOS and Linux (x64 and arm64) are on the
 [Releases page](https://github.com/millikens/lockwren/releases). See
 [Installing Lockwren](docs/user-guide/installing.md) for which file to pick,
-and [installer/README.md](installer/README.md) for how they're built.
+and [installer/README.md](installer/README.md) for how they're built. The
+[Code signing policy](docs/code-signing-policy.md) explains how releases are
+built and signed, who approves them, and what Lockwren does with your data
+(nothing leaves your computer unless you ask).
 
 ## Build and run
 

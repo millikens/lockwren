@@ -6,4 +6,14 @@
   <PropertyGroup>
     <BaseIntermediateOutputPath>obj\$(MSBuildProjectName)\</BaseIntermediateOutputPath>
   </PropertyGroup>
+  <!-- Lockwren's version, set once for its own programs (Lockwren.exe and
+       lockwren-proxy), so every file of a release names the same product and
+       version, as code signing checks. A release tag must match it (see
+       .github/workflows/build.yml). KeePassLib keeps its own version
+       (Properties/AssemblyInfo.cs), and ThirdParty has Directory.Build.props
+       files of its own, so this doesn't reach them. -->
+  <PropertyGroup>
+    <Product>Lockwren</Product>
+    <Version>26.1.0</Version>
+  </PropertyGroup>
 </Project>
