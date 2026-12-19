@@ -532,6 +532,57 @@ internal static partial class Program
 		return $" (the proxy exited with code 0x{p.ExitCode:X8}{(strErr.Length > 0 ? ": " + strErr : string.Empty)})";
 	}
 
+	/// <summary>A proxy the browser starts before Lockwren finds it later, and
+	/// ends when Lockwren closes, so the extension starts over with the next
+	/// Lockwren rather than keep keys it no longer knows.</summary>
+	private static async Task BrowserProxyLifetime()
+	{
+		string strProxy = Path.Combine(AppContext.BaseDirectory, "lockwren-proxy.exe");
+		Environment.SetEnvironmentVariable("LOCKWREN_BROWSER_PIPE", "lockwren-test-" + Guid.NewGuid().ToString("N"));
+		var psi = new ProcessStartInfo(strProxy, "chrome-extension://pdffhmdngciaglkoonimfcmckehcpafo/")
+		{
+			RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true
+		};
+		using Process proxy = Process.Start(psi)!;
+		Task<string> proxyErrors = proxy.StandardError.ReadToEndAsync();
+		BrowserServer? server = null;
+		try
+		{
+			Stream toProxy = proxy.StandardInput.BaseStream, fromProxy = proxy.StandardOutput.BaseStream;
+			async Task Hello() => await BrowserPipe.WriteAsync(toProxy, Encoding.UTF8.GetBytes(new JsonObject
+			{
+				["action"] = "change-public-keys", ["publicKey"] = Convert.ToBase64String(X25519DiffieHellman.GenerateKey().ExportPublicKey()),
+				["nonce"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(24)), ["clientID"] = "lifetime-test"
+			}.ToJsonString()));
+
+			// Lockwren isn't running: the message is dropped, the proxy waits
+			await Hello();
+			var read = BrowserPipe.ReadAsync(fromProxy);
+			Check(await Task.WhenAny(read, Task.Delay(1500)) != read, "no answer while Lockwren isn't running");
+			Check(!proxy.HasExited, "the proxy waits for Lockwren");
+
+			var host = new FakeBrowserHost { Database = new PwDatabase() };
+			host.Database.New(IOConnectionInfo.FromPath(Path.Combine(g_strDir, "lifetime.kdbx")), Key(Master));
+			server = new BrowserServer(new BrowserProtocol(host));
+			Check(server.Start() == null, "Lockwren starts later");
+			await Hello();
+			if(await Task.WhenAny(read, Task.Delay(10000)) != read || read.Result == null)
+				throw new TestException("no reply once Lockwren started" + await ProxyState(proxy, proxyErrors));
+			Check(JsonNode.Parse(read.Result)!["action"]!.GetValue<string>() == "change-public-keys", "the later Lockwren answered");
+
+			// Lockwren closes: the proxy ends, so the browser knows to start over
+			server.Dispose();
+			server = null;
+			Check(proxy.WaitForExit(5000), "the proxy ends when Lockwren closes");
+		}
+		finally
+		{
+			server?.Dispose();
+			if(!proxy.HasExited) proxy.Kill();
+			Environment.SetEnvironmentVariable("LOCKWREN_BROWSER_PIPE", null);
+		}
+	}
+
 	/// <summary>The real proxy between a pretend browser and Lockwren's pipe.</summary>
 	private static async Task BrowserThroughProxy()
 	{

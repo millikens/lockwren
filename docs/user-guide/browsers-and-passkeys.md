@@ -109,6 +109,11 @@ When a site asks for your passkey, Lockwren shows which one it will use:
 
 Pick the account and click **Sign in**.
 
+If the browser shows its own passkey window instead (on Windows, a Windows
+Security window), the extension has lost its connection to Lockwren. This
+often happens right after Lockwren restarts. See
+[The browser asks for my passkey instead of Lockwren](troubleshooting.md#the-browser-asks-for-my-passkey-instead-of-lockwren).
+
 ## Other questions you may see
 
 Sites can also ask Lockwren to change your database through the extension.

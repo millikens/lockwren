@@ -68,6 +68,27 @@ to the entry's auto-type sequence. See
 If you also have KeePassXC installed, close it. Only one app can answer the
 extension at a time.
 
+### After I restart Lockwren, the browser stops filling
+
+When Lockwren closes, the extension loses its connection to it. The extension
+doesn't reconnect by itself. It reconnects the next time you fill in a login:
+click the KeePassXC-Browser icon in a username box. You can also click the
+extension's icon in the browser's toolbar, then click **Reload**.
+
+The same happens after you install an update, because the installer closes
+Lockwren and opens the new version.
+
+### The browser asks for my passkey instead of Lockwren
+
+If the extension isn't connected to Lockwren, it lets the browser handle the
+passkey. On Windows, you'll see the Windows Security passkey window instead of
+Lockwren's question. This often happens right after you restart Lockwren.
+
+1. Close the Windows passkey window.
+2. Make sure Lockwren is open and unlocked.
+3. Click the extension's icon in the browser's toolbar, then click **Reload**.
+4. Try signing in again.
+
 ### A site fills in my login without asking
 
 You probably ticked **Remember my answer** for that site. To make Lockwren

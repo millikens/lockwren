@@ -97,6 +97,7 @@ internal static partial class Program
 		await Test("Browsers connect, are asked about, and fill and save logins", BrowserProtocolFlow);
 		await Test("Browser logins match the site, not look-alikes", BrowserUrlMatching);
 		await Test("Browsers reach Lockwren through the proxy", BrowserThroughProxy);
+		await Test("The proxy finds a Lockwren that starts later, and ends when it closes", BrowserProxyLifetime);
 		await Test("Passkeys register and sign in as websites check them", BrowserPasskeys);
 		await Test("A browser goes through the proxy to the real window and its questions", BrowserRealWindow);
 		await Test("Accessibility tools aren't told a hidden password", Accessibility);
