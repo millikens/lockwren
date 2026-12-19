@@ -142,6 +142,41 @@ Auto-type isn't available on Linux yet.
 > checked yet. Please report any problems on the
 > [Issues page](https://github.com/millikens/lockwren/issues).
 
+## Hear about new versions
+
+Lockwren never checks the internet for updates by itself, so it won't tell
+you when a new version is out. If you'd like to know, pick either way below.
+Both are free, and you can stop at any time.
+
+### With a feed reader (no account needed)
+
+Add this address to a feed reader, also called an RSS reader:
+
+```
+https://lockwren.org/releases.xml
+```
+
+Thunderbird has a feed reader built in, and there are many others for
+computers and phones. In most of them you click **Add feed** or
+**Subscribe** and paste the address. Each new version then shows up as a new
+item, usually within two hours of being published.
+
+Only finished versions go in this feed, not test versions. To stop, remove
+the feed (unsubscribe) in your reader.
+
+### With a GitHub account
+
+1. Sign in to GitHub and open the
+   [Lockwren project](https://github.com/millikens/lockwren).
+2. Click **Watch** at the top, then **Custom**.
+3. Tick **Releases** and click **Apply**.
+
+GitHub then tells you about each new version, by email or in your GitHub
+notifications, depending on your
+[notification settings](https://github.com/settings/notifications). It also
+tells you about test versions (pre-releases), if there are any. To stop,
+click **Watch** again and choose **Participating and @mentions**.
+
 ## Next step
 
 [Make or open your database →](getting-started.md)

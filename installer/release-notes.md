@@ -38,3 +38,6 @@ releases are built and signed is in the
   report problems on the [Issues page](https://github.com/millikens/lockwren/issues).
 - Lockwren opens the same `.kdbx` databases as KeePass and KeePassXC. Keep a
   backup of yours while you try it.
+- Lockwren never checks for updates by itself. To hear about the next
+  version, see
+  [Hear about new versions](https://github.com/millikens/lockwren/blob/main/docs/user-guide/installing.md#hear-about-new-versions).

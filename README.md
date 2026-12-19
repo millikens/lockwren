@@ -180,7 +180,10 @@ Installers for Windows, macOS and Linux (x64 and arm64) are on
 [lockwren.org](https://lockwren.org) and the
 [Releases page](https://github.com/millikens/lockwren/releases). See
 [Installing Lockwren](https://lockwren.org/guide/installing.html) for which file to pick,
-and [installer/README.md](installer/README.md) for how they're built. The
+and [installer/README.md](installer/README.md) for how they're built.
+Lockwren never checks for updates by itself: to hear about new versions,
+follow [lockwren.org/releases.xml](https://lockwren.org/releases.xml) in a
+feed reader, or click **Watch › Custom › Releases** on this page. The
 [Code signing policy](docs/code-signing-policy.md) explains how releases are
 built and signed, who approves them, and what Lockwren does with your data
 (nothing leaves your computer unless you ask).

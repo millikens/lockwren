@@ -32,6 +32,25 @@ To make a release:
 3. When the run finishes, open the draft on the Releases page, check it and
    click **Publish release**.
 
+Publishing is what tells people about it; nothing else needs sending:
+
+- **People watching releases on GitHub** hear from GitHub straight away. That
+  includes pre-releases, so tick **Set as a pre-release** only when you mean
+  to announce a test version to them.
+- **The feed on lockwren.org** (`https://lockwren.org/releases.xml`) is
+  remade from GitHub's latest release every hour, so it shows the new version
+  within about two hours (one for the site, up to one more for Cloudflare's
+  copy). GitHub's latest release is never a draft or a pre-release, and the
+  feed accepts only a plain `v1.2.3` tag. The app itself never checks.
+
+Drafts tell nobody, so a failed or half-checked build never goes out. To try
+the feed without a release, run the site's test deploy: it builds the site,
+checks that the feed shows the current release, and that the site still
+starts (with no feed) when GitHub can't be reached. If a version was
+published by mistake, delete it or make it a pre-release: the feed moves back
+to the previous version within two hours, but emails GitHub already sent, and
+feed readers that already fetched it, can't be called back.
+
 The repository is public, so GitHub Actions minutes cost nothing on these
 runners.
 
