@@ -5,6 +5,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Lockwren.Services;
+using static Lockwren.Services.Lang;
 
 namespace Lockwren.Views;
 
@@ -18,7 +19,7 @@ public static class OtpSetupDialog
 	{
 		var w = new Window
 		{
-			Title = "Set up one-time code",
+			Title = T("Set up one-time code"),
 			SizeToContent = SizeToContent.Height,
 			Width = 460,
 			CanResize = false,
@@ -31,11 +32,11 @@ public static class OtpSetupDialog
 			PasswordChar = '•', // Kept from input methods and accessibility tools until shown
 			Classes = { "secret" }, // And from input methods when shown too
 			IsUndoEnabled = false,
-			PlaceholderText = "Setup key or otpauth:// link",
+			PlaceholderText = T("Setup key or otpauth:// link"),
 			FontFamily = (FontFamily)Application.Current!.FindResource("KpMono")!
 		};
-		Avalonia.Automation.AutomationProperties.SetName(key, "Setup key");
-		var show = new CheckBox { Content = "Show key" };
+		Avalonia.Automation.AutomationProperties.SetName(key, T("Setup key"));
+		var show = new CheckBox { Content = T("Show key") };
 		show.IsCheckedChanged += (_, _) => key.PasswordChar = show.IsChecked == true ? '\0' : '•';
 
 		var digits = new ComboBox { ItemsSource = new[] { "6", "7", "8" }, SelectedIndex = 0, MinWidth = 90 };
@@ -56,12 +57,12 @@ public static class OtpSetupDialog
 			options.Children.Add(tb);
 			options.Children.Add(c);
 		}
-		Opt("Digits", digits, 0);
-		Opt("Seconds", period, 1);
-		Opt("Algorithm", alg, 2);
+		Opt(T("Digits"), digits, 0);
+		Opt(T("Seconds"), period, 1);
+		Opt(T("Algorithm"), alg, 2);
 		var expander = new Expander
 		{
-			Header = "Options (only if the site says so)",
+			Header = T("Options (only if the site says so)"),
 			Content = options,
 			HorizontalAlignment = HorizontalAlignment.Stretch
 		};
@@ -72,9 +73,9 @@ public static class OtpSetupDialog
 		if(owner.TryFindResource("KpBad", owner.ActualThemeVariant, out object? oBad) && oBad is IBrush brBad)
 			error.Foreground = brBad;
 
-		var ok = new Button { Content = "Use code", MinWidth = 96, HorizontalContentAlignment = HorizontalAlignment.Center, IsDefault = true };
+		var ok = new Button { Content = T("Use code"), MinWidth = 96, HorizontalContentAlignment = HorizontalAlignment.Center, IsDefault = true };
 		ok.Classes.Add("accent");
-		var cancel = new Button { Content = "Cancel", MinWidth = 96, HorizontalContentAlignment = HorizontalAlignment.Center };
+		var cancel = new Button { Content = T("Cancel"), MinWidth = 96, HorizontalContentAlignment = HorizontalAlignment.Center };
 
 		bool bFromLink = false;
 		TotpSettings? Read()
@@ -97,13 +98,13 @@ public static class OtpSetupDialog
 		{
 			TotpSettings? s = Read();
 			options.IsEnabled = !bFromLink;
-			ToolTip.SetTip(options, bFromLink ? "The link sets these" : null);
+			ToolTip.SetTip(options, bFromLink ? T("The link sets these") : null);
 			ok.IsEnabled = s != null;
-			if(s == null) { preview.Text = "— — —"; previewNote.Text = "The code appears here."; return; }
+			if(s == null) { preview.Text = "— — —"; previewNote.Text = T("The code appears here."); return; }
 			try
 			{
 				preview.Text = Totp.Format(Totp.Generate(s));
-				previewNote.Text = $"Changes in {Totp.SecondsLeft(s)} s. Check it matches what the site asks for.";
+				previewNote.Text = T("Changes in {0} s. Check it matches what the site asks for.", Totp.SecondsLeft(s));
 			}
 			finally { s.Clear(); }
 		}
@@ -119,18 +120,19 @@ public static class OtpSetupDialog
 		w.Opened += (_, _) => { Update(); timer.Start(); key.Focus(); };
 		w.Closed += (_, _) => { timer.Stop(); key.Text = string.Empty; };
 
-		string strFor = strTitle.Trim().Length > 0 ? $" for {strTitle.Trim()}" : string.Empty;
+		string strEntryTitle = strTitle.Trim();
 		w.Content = new StackPanel
 		{
 			Margin = new Thickness(24),
 			Spacing = 10,
 			Children =
 			{
-				new TextBlock { Text = "Set up one-time code", FontSize = 18, FontWeight = FontWeight.SemiBold },
+				new TextBlock { Text = T("Set up one-time code"), FontSize = 18, FontWeight = FontWeight.SemiBold },
 				new TextBlock
 				{
-					Text = $"When you turn on two-factor sign-in{strFor}, the site shows a QR code. Choose “Can't scan it?” or " +
-						"“Enter a key manually” to see the setup key, and paste it here. An otpauth:// link works too.",
+					Text = strEntryTitle.Length > 0
+						? T("When you turn on two-factor sign-in for {0}, the site shows a QR code. Choose “Can't scan it?” or “Enter a key manually” to see the setup key, and paste it here. An otpauth:// link works too.", strEntryTitle)
+						: T("When you turn on two-factor sign-in, the site shows a QR code. Choose “Can't scan it?” or “Enter a key manually” to see the setup key, and paste it here. An otpauth:// link works too."),
 					TextWrapping = TextWrapping.Wrap
 				},
 				key,

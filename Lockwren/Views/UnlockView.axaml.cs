@@ -8,6 +8,7 @@ using KeePassLib;
 using KeePassLib.Cryptography.KeyDerivation;
 using KeePassLib.Keys;
 using KeePassLib.Serialization;
+using static Lockwren.Services.Lang;
 
 namespace Lockwren.Views;
 
@@ -16,7 +17,7 @@ public partial class UnlockView : UserControl
 	/// <summary>The app version, as set in the project file (e.g. 26.1.0).</summary>
 	private static string AppVersion => typeof(UnlockView).Assembly.GetName().Version?.ToString(3) ?? string.Empty;
 
-	private static readonly FilePickerFileType g_kdbx = new FilePickerFileType("KeePass database")
+	private static FilePickerFileType Kdbx() => new FilePickerFileType(T("KeePass database"))
 	{
 		Patterns = new[] { "*.kdbx" }
 	};
@@ -66,7 +67,7 @@ public partial class UnlockView : UserControl
 		if(File.Exists(s.LastKeyFilePath)) m_strKeyFile = s.LastKeyFilePath;
 		if(s.RecentDatabases.Count == 0 && File.Exists(s.LastDatabasePath)) s.RecentDatabases.Add(s.LastDatabasePath!);
 
-		VersionText.Text = $"Version {AppVersion} · Based on KeePass {PwDefs.VersionString}\nFree and open source (GPL)";
+		VersionText.Text = T("Version {0} · Based on KeePass {1}", AppVersion, PwDefs.VersionString) + "\n" + T("Free and open source (GPL)");
 		Check1.Data = Icons.Check;
 		Check2.Data = Icons.Check;
 		Check3.Data = Icons.Check;
@@ -100,22 +101,22 @@ public partial class UnlockView : UserControl
 	private void UpdateUi()
 	{
 		bool bCover = m_fResume != null;
-		Heading.Text = m_bCreate ? "Create a database" : "Welcome back";
+		Heading.Text = m_bCreate ? T("Create a database") : T("Welcome back");
 		Subheading.Text = m_bCreate
-			? "Choose where to save it and pick a master password. It's the only password you'll need to remember."
-			: bCover ? "Locked with unsaved changes. Enter your master password to carry on where you were."
-			: "Enter your master password to unlock your database.";
+			? T("Choose where to save it and pick a master password. It's the only password you'll need to remember.")
+			: bCover ? T("Locked with unsaved changes. Enter your master password to carry on where you were.")
+			: T("Enter your master password to unlock your database.");
 		SwitchModeRow.IsVisible = SwitchModeLine.IsVisible = !bCover;
-		DatabaseLabel.Text = m_bCreate ? "Save as" : "Database";
+		DatabaseLabel.Text = m_bCreate ? T("Save as") : T("Database");
 		ConfirmPanel.IsVisible = m_bCreate;
-		PrimaryButton.Content = m_bCreate ? "Create database" : "Unlock";
-		SwitchModePrompt.Text = m_bCreate ? "Already have a database?" : "New to Lockwren?";
-		SwitchModeButton.Content = m_bCreate ? "Open it instead" : "Create a database";
+		PrimaryButton.Content = m_bCreate ? T("Create database") : T("Unlock");
+		SwitchModePrompt.Text = m_bCreate ? T("Already have a database?") : T("New to Lockwren?");
+		SwitchModeButton.Content = m_bCreate ? T("Open it instead") : T("Create a database");
 
 		FileNameText.Text = m_strPath != null ? Path.GetFileName(m_strPath)
-			: (m_bCreate ? "Choose a location…" : "Choose a database…");
+			: (m_bCreate ? T("Choose a location…") : T("Choose a database…"));
 		FilePathText.Text = m_strPath != null ? Path.GetDirectoryName(m_strPath)
-			: (m_bCreate ? "A new .kdbx file" : "Open a .kdbx file");
+			: (m_bCreate ? T("A new .kdbx file") : T("Open a .kdbx file"));
 		ChevronIcon.IsVisible = !m_bCreate && !bCover;
 
 		KeyFileRow.IsVisible = m_strKeyFile != null;
@@ -138,7 +139,7 @@ public partial class UnlockView : UserControl
 		PasswordBox.PasswordChar = bShow ? '\0' : '•';
 		ConfirmBox.PasswordChar = bShow ? '\0' : '•';
 		RevealIcon.Data = bShow ? Icons.EyeOff : Icons.Eye;
-		ToolTip.SetTip(RevealToggle, bShow ? "Hide password" : "Show password");
+		ToolTip.SetTip(RevealToggle, bShow ? T("Hide password") : T("Show password"));
 	}
 
 	/// <summary>Unlock mode: menu of recent databases plus Browse.
@@ -167,7 +168,7 @@ public partial class UnlockView : UserControl
 			menu.Items.Add(mi);
 		}
 		if(menu.Items.Count > 0) menu.Items.Add(new Separator());
-		var miBrowse = new MenuItem { Header = "Browse for a database…" };
+		var miBrowse = new MenuItem { Header = T("Browse for a database…") };
 		miBrowse.Click += (_, _) => ChooseFileAsync();
 		menu.Items.Add(miBrowse);
 
@@ -192,10 +193,10 @@ public partial class UnlockView : UserControl
 		{
 			IStorageFile? f = await sp.SaveFilePickerAsync(new FilePickerSaveOptions
 			{
-				Title = "Create database",
+				Title = T("Create database"),
 				SuggestedFileName = "Passwords.kdbx",
 				DefaultExtension = "kdbx",
-				FileTypeChoices = new[] { g_kdbx }
+				FileTypeChoices = new[] { Kdbx() }
 			});
 			strPath = f?.TryGetLocalPath();
 		}
@@ -203,9 +204,9 @@ public partial class UnlockView : UserControl
 		{
 			IReadOnlyList<IStorageFile> l = await sp.OpenFilePickerAsync(new FilePickerOpenOptions
 			{
-				Title = "Open database",
+				Title = T("Open database"),
 				AllowMultiple = false,
-				FileTypeFilter = new[] { g_kdbx, FilePickerFileTypes.All }
+				FileTypeFilter = new[] { Kdbx(), AllFiles }
 			});
 			strPath = l.Count > 0 ? l[0].TryGetLocalPath() : null;
 		}
@@ -221,7 +222,7 @@ public partial class UnlockView : UserControl
 
 		IReadOnlyList<IStorageFile> l = await sp.OpenFilePickerAsync(new FilePickerOpenOptions
 		{
-			Title = "Choose key file",
+			Title = T("Choose key file"),
 			AllowMultiple = false
 		});
 		string? strPath = l.Count > 0 ? l[0].TryGetLocalPath() : null;
@@ -252,18 +253,18 @@ public partial class UnlockView : UserControl
 	private async void OnPrimary(object? sender, RoutedEventArgs e)
 	{
 		if(m_bBusy) return;
-		if(m_strPath == null) { ShowError(m_bCreate ? "Choose where to save the new database." : "Choose a database to open."); return; }
+		if(m_strPath == null) { ShowError(m_bCreate ? T("Choose where to save the new database.") : T("Choose a database to open.")); return; }
 
 		string strPassword = PasswordBox.Text ?? string.Empty;
 		if(m_bCreate)
 		{
-			if(strPassword.Length == 0 && m_strKeyFile == null) { ShowError("Enter a master password."); return; }
-			if(strPassword != (ConfirmBox.Text ?? string.Empty)) { ShowError("The two passwords don't match."); return; }
+			if(strPassword.Length == 0 && m_strKeyFile == null) { ShowError(T("Enter a master password.")); return; }
+			if(strPassword != (ConfirmBox.Text ?? string.Empty)) { ShowError(T("The two passwords don't match.")); return; }
 		}
 
 		CompositeKey key;
 		try { key = BuildKey(strPassword); }
-		catch(Exception ex) { ShowError("Couldn't read the key file: " + ex.Message); return; }
+		catch(Exception ex) { ShowError(T("Couldn't read the key file: {0}", ex.Message)); return; }
 
 		if(m_fResume != null)
 		{
@@ -284,8 +285,9 @@ public partial class UnlockView : UserControl
 			SetBusy(true);
 			string? strWarning = await Task.Run(() => KdfCost.Warning(strPath));
 			SetBusy(false);
-			if(strWarning != null && await Dialogs.AskCarefullyAsync(wOwner, "This file could take very long to open",
-				strWarning + "\n\nOpen it anyway?", "Don't open", "Open anyway") != "Open anyway") return;
+			string strOpenAnyway = T("Open anyway");
+			if(strWarning != null && await Dialogs.AskCarefullyAsync(wOwner, T("This file could take very long to open"),
+				strWarning + "\n\n" + T("Open it anyway?"), T("Don't open"), strOpenAnyway) != strOpenAnyway) return;
 		}
 
 		SetBusy(true);
@@ -343,7 +345,7 @@ public partial class UnlockView : UserControl
 
 	private void ShowWrongKey()
 	{
-		ShowError(m_strKeyFile != null ? "The master password or key file is wrong." : "The master password is wrong.");
+		ShowError(m_strKeyFile != null ? T("The master password or key file is wrong.") : T("The master password is wrong."));
 		PasswordBox.SelectAll();
 		PasswordBox.Focus();
 	}
@@ -372,7 +374,8 @@ public partial class UnlockView : UserControl
 		// Argon2id, KeePass's default memory and iteration settings
 		pd.KdfParameters = new Argon2Kdf(Argon2Type.ID).GetDefaultParameters();
 
-		foreach(string strGroup in new[] { "General", "Email", "Banking", "Shopping", "Work" })
+		// Named in the user's language, as KeePass does for its new databases
+		foreach(string strGroup in new[] { T("General"), T("Email"), T("Banking"), T("Shopping"), T("Work") })
 			pd.RootGroup.AddGroup(new PwGroup(true, true, strGroup, PwIcon.Folder), true);
 
 		pd.Save(null);
@@ -383,7 +386,7 @@ public partial class UnlockView : UserControl
 	private void SetBusy(bool b)
 	{
 		m_bBusy = b;
-		PrimaryButton.Content = b ? (m_bCreate ? "Creating…" : "Unlocking…") : (m_bCreate ? "Create database" : "Unlock");
+		PrimaryButton.Content = b ? (m_bCreate ? T("Creating…") : T("Unlocking…")) : (m_bCreate ? T("Create database") : T("Unlock"));
 		PasswordBox.IsReadOnly = b;
 		ConfirmBox.IsReadOnly = b;
 	}

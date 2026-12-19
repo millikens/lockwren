@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="using:Lockwren.Views"
              xmlns:svc="using:Lockwren.Services"
+             xmlns:l="using:Lockwren.Services"
              x:Class="Lockwren.Views.EntryPanel">
   <!-- One panel for viewing and editing an entry. Both modes use the same
        controls in the same places: switching mode only fades the field
@@ -99,14 +100,14 @@
                    HorizontalAlignment="Center" VerticalAlignment="Center" />
       </Border>
       <StackPanel Grid.Column="1" Margin="12,0,8,0" VerticalAlignment="Center">
-        <TextBox x:Name="TitleBox" Classes="title" AutomationProperties.Name="Title" />
+        <TextBox x:Name="TitleBox" Classes="title" AutomationProperties.Name="{l:T 'Title'}" />
         <TextBlock x:Name="SubtitleText" Classes="caption" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" />
       </StackPanel>
       <Button x:Name="EditButton" Grid.Column="2" Classes="viewOnly" VerticalAlignment="Center" ToolTip.Tip="Enter"
               Click="OnEditClick">
         <StackPanel Orientation="Horizontal" Spacing="8">
           <Path Classes="icon" Data="{x:Static svc:Icons.Edit}" />
-          <TextBlock Text="Edit" VerticalAlignment="Center" />
+          <TextBlock Text="{l:T 'Edit'}" VerticalAlignment="Center" />
         </StackPanel>
       </Button>
     </Grid>
@@ -114,11 +115,11 @@
     <ScrollViewer Grid.Row="1">
       <StackPanel Margin="13,6,24,20" Spacing="14">
         <StackPanel>
-          <TextBlock Text="Username" Classes="fieldLabel" />
-          <TextBox x:Name="UserNameBox" Classes="field" AutomationProperties.Name="Username">
+          <TextBlock Text="{l:T 'Username'}" Classes="fieldLabel" />
+          <TextBox x:Name="UserNameBox" Classes="field" AutomationProperties.Name="{l:T 'Username'}">
             <TextBox.InnerRightContent>
-              <Button Classes="iconButton viewOnly" Click="OnCopyUserName" ToolTip.Tip="Copy username"
-                      AutomationProperties.Name="Copy username">
+              <Button Classes="iconButton viewOnly" Click="OnCopyUserName" ToolTip.Tip="{l:T 'Copy username'}"
+                      AutomationProperties.Name="{l:T 'Copy username'}">
                 <Path Classes="icon" Data="{x:Static svc:Icons.Copy}" />
               </Button>
             </TextBox.InnerRightContent>
@@ -127,35 +128,35 @@
 
         <StackPanel>
           <Grid ColumnDefinitions="*,Auto">
-            <TextBlock Text="Password" Classes="fieldLabel" />
+            <TextBlock Text="{l:T 'Password'}" Classes="fieldLabel" />
             <TextBlock x:Name="StrengthText" Grid.Column="1" FontSize="12" FontWeight="SemiBold" />
           </Grid>
           <TextBox x:Name="PasswordBox" Classes="field secret" IsUndoEnabled="False" FontFamily="{StaticResource KpMono}"
-                   AutomationProperties.Name="Password">
+                   AutomationProperties.Name="{l:T 'Password'}">
             <TextBox.InnerRightContent>
               <StackPanel Orientation="Horizontal">
-                <ToggleButton x:Name="RevealToggle" Classes="iconButton" ToolTip.Tip="Show password"
-                              AutomationProperties.Name="Show password">
+                <ToggleButton x:Name="RevealToggle" Classes="iconButton" ToolTip.Tip="{l:T 'Show password'}"
+                              AutomationProperties.Name="{l:T 'Show password'}">
                   <Path x:Name="RevealIcon" Classes="icon" />
                 </ToggleButton>
                 <Panel>
-                  <Button Classes="iconButton viewOnly" Click="OnCopyPassword" ToolTip.Tip="Copy password"
-                          AutomationProperties.Name="Copy password">
+                  <Button Classes="iconButton viewOnly" Click="OnCopyPassword" ToolTip.Tip="{l:T 'Copy password'}"
+                          AutomationProperties.Name="{l:T 'Copy password'}">
                     <Path Classes="icon" Data="{x:Static svc:Icons.Copy}" />
                   </Button>
-                  <Button x:Name="GenerateButton" Classes="iconButton editOnly" ToolTip.Tip="Generate a password"
-                          AutomationProperties.Name="Generate a password">
+                  <Button x:Name="GenerateButton" Classes="iconButton editOnly" ToolTip.Tip="{l:T 'Generate a password'}"
+                          AutomationProperties.Name="{l:T 'Generate a password'}">
                     <Path Classes="icon" Data="{x:Static svc:Icons.Dice}" />
                     <Button.Flyout>
                       <Flyout Placement="BottomEdgeAlignedRight">
                         <StackPanel Width="320" Spacing="12" Margin="4">
-                          <TextBlock Text="Generate password" FontSize="15" FontWeight="SemiBold" />
+                          <TextBlock Text="{l:T 'Generate password'}" FontSize="15" FontWeight="SemiBold" />
                           <Border Background="{DynamicResource KpMonoBg}" CornerRadius="6" Padding="12,10">
                             <SelectableTextBlock x:Name="GeneratedText" FontFamily="{StaticResource KpMono}" FontSize="15" TextWrapping="Wrap" />
                           </Border>
                           <TextBlock x:Name="GeneratedStrengthText" Classes="caption" />
                           <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Text="Length" VerticalAlignment="Center" />
+                            <TextBlock Text="{l:T 'Length'}" VerticalAlignment="Center" />
                             <TextBlock x:Name="LengthText" Grid.Column="1" FontWeight="SemiBold" />
                           </Grid>
                           <Slider x:Name="LengthSlider" Minimum="8" Maximum="64" Value="20" TickFrequency="1" IsSnapToTickEnabled="True" />
@@ -163,12 +164,12 @@
                             <CheckBox x:Name="UpperCheck" Content="A–Z" IsChecked="True" />
                             <CheckBox x:Name="LowerCheck" Content="a–z" IsChecked="True" />
                             <CheckBox x:Name="DigitCheck" Content="0–9" IsChecked="True" />
-                            <CheckBox x:Name="SymbolCheck" Content="Symbols" IsChecked="True" />
+                            <CheckBox x:Name="SymbolCheck" Content="{l:T 'Symbols'}" IsChecked="True" />
                           </UniformGrid>
-                          <CheckBox x:Name="LookAlikeCheck" Content="Avoid look-alikes (l, 1, O, 0)" IsChecked="True" />
+                          <CheckBox x:Name="LookAlikeCheck" Content="{l:T 'Avoid look-alikes (l, 1, O, 0)'}" IsChecked="True" />
                           <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,4,0,0">
-                            <Button Grid.Column="1" Content="Regenerate" Click="OnRegenerate" Margin="0,0,8,0" />
-                            <Button Grid.Column="2" Content="Use password" Classes="accent" Click="OnUseGenerated" />
+                            <Button Grid.Column="1" Content="{l:T 'Regenerate'}" Click="OnRegenerate" Margin="0,0,8,0" />
+                            <Button Grid.Column="2" Content="{l:T 'Use password'}" Classes="accent" Click="OnUseGenerated" />
                           </Grid>
                         </StackPanel>
                       </Flyout>
@@ -184,27 +185,27 @@
         <!-- One-time code: the live code, a countdown, and copy; change or remove while editing -->
         <StackPanel x:Name="OtpSection" IsVisible="False">
           <Grid ColumnDefinitions="*,Auto">
-            <TextBlock Text="One-time code" Classes="fieldLabel" />
+            <TextBlock Text="{l:T 'One-time code'}" Classes="fieldLabel" />
             <TextBlock x:Name="OtpSecondsText" Grid.Column="1" FontSize="12" FontWeight="SemiBold" />
           </Grid>
           <Grid ColumnDefinitions="*,Auto" MinHeight="34">
             <TextBlock x:Name="OtpCodeText" FontFamily="{StaticResource KpMono}" FontSize="20" FontWeight="SemiBold"
-                       VerticalAlignment="Center" Margin="11,0,0,0" AutomationProperties.Name="One-time code" />
+                       VerticalAlignment="Center" Margin="11,0,0,0" AutomationProperties.Name="{l:T 'One-time code'}" />
             <StackPanel Grid.Column="1" Orientation="Horizontal">
-              <ToggleButton x:Name="OtpRevealToggle" Classes="iconButton" Click="OnOtpReveal" ToolTip.Tip="Show code"
-                            AutomationProperties.Name="Show one-time code">
+              <ToggleButton x:Name="OtpRevealToggle" Classes="iconButton" Click="OnOtpReveal" ToolTip.Tip="{l:T 'Show code'}"
+                            AutomationProperties.Name="{l:T 'Show one-time code'}">
                 <Path x:Name="OtpRevealIcon" Classes="icon" />
               </ToggleButton>
-              <Button x:Name="OtpCopyButton" Classes="iconButton" Click="OnCopyOtp" ToolTip.Tip="Copy code (Ctrl+T)"
-                      AutomationProperties.Name="Copy one-time code">
+              <Button x:Name="OtpCopyButton" Classes="iconButton" Click="OnCopyOtp" ToolTip.Tip="{l:T 'Copy code (Ctrl+T)'}"
+                      AutomationProperties.Name="{l:T 'Copy one-time code'}">
                 <Path Classes="icon" Data="{x:Static svc:Icons.Copy}" />
               </Button>
-              <Button x:Name="OtpChangeButton" Classes="iconButton" Click="OnSetUpOtp" ToolTip.Tip="Change one-time code setup"
-                      AutomationProperties.Name="Change one-time code">
+              <Button x:Name="OtpChangeButton" Classes="iconButton" Click="OnSetUpOtp" ToolTip.Tip="{l:T 'Change one-time code setup'}"
+                      AutomationProperties.Name="{l:T 'Change one-time code'}">
                 <Path Classes="icon" Data="{x:Static svc:Icons.Edit}" />
               </Button>
-              <Button x:Name="OtpRemoveButton" Classes="iconButton" Click="OnRemoveOtp" ToolTip.Tip="Remove one-time code"
-                      AutomationProperties.Name="Remove one-time code">
+              <Button x:Name="OtpRemoveButton" Classes="iconButton" Click="OnRemoveOtp" ToolTip.Tip="{l:T 'Remove one-time code'}"
+                      AutomationProperties.Name="{l:T 'Remove one-time code'}">
                 <Path Classes="icon" Data="{x:Static svc:Icons.Trash}" />
               </Button>
             </StackPanel>
@@ -212,27 +213,27 @@
           <ProgressBar x:Name="OtpBar" Minimum="0" Maximum="1" Height="3" MinHeight="3" Margin="11,6,1,0" />
         </StackPanel>
         <Button x:Name="SetUpOtpButton" Click="OnSetUpOtp" HorizontalAlignment="Left" Margin="11,0,0,0" IsVisible="False"
-                ToolTip.Tip="Add the two-factor code a site gives you, so Lockwren shows it here">
+                ToolTip.Tip="{l:T 'Add the two-factor code a site gives you, so Lockwren shows it here'}">
           <StackPanel Orientation="Horizontal" Spacing="8">
             <Path Classes="icon" Data="{x:Static svc:Icons.Clock}" />
-            <TextBlock Text="Set up one-time code" VerticalAlignment="Center" />
+            <TextBlock Text="{l:T 'Set up one-time code'}" VerticalAlignment="Center" />
           </StackPanel>
         </Button>
 
         <!-- Auto-type: while viewing, shown only when the entry types something other than the usual login,
              or has window rules; while editing, the entry's own sequence (empty: its group's, or the usual one) -->
         <StackPanel x:Name="AutoTypeSection" IsVisible="False">
-          <TextBlock Text="Auto-type" Classes="fieldLabel" />
+          <TextBlock Text="{l:T 'Auto-type'}" Classes="fieldLabel" />
+          <!-- Tooltip set in code: the sequence in it isn't translated -->
           <TextBox x:Name="AutoTypeBox" Classes="field" FontFamily="{StaticResource KpMono}" IsVisible="False"
-                   AutomationProperties.Name="Auto-type sequence"
-                   ToolTip.Tip="What auto-type types, such as {USERNAME}{TAB}{TAB}{PASSWORD}{ENTER}. Leave it empty for the usual." />
+                   AutomationProperties.Name="{l:T 'Auto-type sequence'}" />
           <TextBlock x:Name="AutoTypeText" Margin="11,4,0,0" TextWrapping="Wrap" FontSize="12"
                      FontFamily="{StaticResource KpMono}" />
         </StackPanel>
 
         <!-- Passkey: which site and account; the key itself is never shown -->
         <StackPanel x:Name="PasskeySection" IsVisible="False">
-          <TextBlock Text="Passkey" Classes="fieldLabel" />
+          <TextBlock Text="{l:T 'Passkey'}" Classes="fieldLabel" />
           <StackPanel Orientation="Horizontal" Spacing="8" Margin="11,4,0,0">
             <Path Classes="icon" Data="{x:Static svc:Icons.Key}" />
             <TextBlock x:Name="PasskeyText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
@@ -240,14 +241,14 @@
         </StackPanel>
 
         <StackPanel>
-          <TextBlock Text="Website" Classes="fieldLabel" />
-          <TextBox x:Name="UrlBox" Classes="field" AutomationProperties.Name="Website">
+          <TextBlock Text="{l:T 'Website'}" Classes="fieldLabel" />
+          <TextBox x:Name="UrlBox" Classes="field" AutomationProperties.Name="{l:T 'Website'}">
             <TextBox.InnerRightContent>
               <StackPanel Orientation="Horizontal" Classes="viewOnly">
-                <Button Classes="iconButton" Click="OnOpenUrl" ToolTip.Tip="Open website" AutomationProperties.Name="Open website">
+                <Button Classes="iconButton" Click="OnOpenUrl" ToolTip.Tip="{l:T 'Open website'}" AutomationProperties.Name="{l:T 'Open website'}">
                   <Path Classes="icon" Data="{x:Static svc:Icons.External}" />
                 </Button>
-                <Button Classes="iconButton" Click="OnCopyUrl" ToolTip.Tip="Copy website" AutomationProperties.Name="Copy website">
+                <Button Classes="iconButton" Click="OnCopyUrl" ToolTip.Tip="{l:T 'Copy website'}" AutomationProperties.Name="{l:T 'Copy website'}">
                   <Path Classes="icon" Data="{x:Static svc:Icons.Copy}" />
                 </Button>
               </StackPanel>
@@ -256,16 +257,16 @@
         </StackPanel>
 
         <StackPanel>
-          <TextBlock Text="Group" Classes="fieldLabel" />
+          <TextBlock Text="{l:T 'Group'}" Classes="fieldLabel" />
           <Panel>
-            <TextBox x:Name="GroupText" Classes="field viewOnly" IsReadOnly="True" AutomationProperties.Name="Group"
+            <TextBox x:Name="GroupText" Classes="field viewOnly" IsReadOnly="True" AutomationProperties.Name="{l:T 'Group'}"
                      Padding="7,0,10,0">
               <TextBox.InnerLeftContent>
                 <Path Classes="icon" Data="{x:Static svc:Icons.Folder}" Width="14" Height="14" Margin="10,0,0,0" />
               </TextBox.InnerLeftContent>
             </TextBox>
             <ComboBox x:Name="GroupBox" Classes="editOnly" HorizontalAlignment="Stretch" MinHeight="34" MaxDropDownHeight="360"
-                      AutomationProperties.Name="Group">
+                      AutomationProperties.Name="{l:T 'Group'}">
               <ComboBox.ItemTemplate>
                 <DataTemplate x:DataType="local:GroupChoice">
                   <StackPanel Orientation="Horizontal" Spacing="8" Margin="{Binding Indent}">
@@ -287,52 +288,52 @@
         </StackPanel>
 
         <StackPanel>
-          <TextBlock Text="Expires" Classes="fieldLabel" />
+          <TextBlock Text="{l:T 'Expires'}" Classes="fieldLabel" />
           <Panel>
-            <TextBox x:Name="ExpiresText" Classes="field viewOnly" IsReadOnly="True" AutomationProperties.Name="Expires" />
+            <TextBox x:Name="ExpiresText" Classes="field viewOnly" IsReadOnly="True" AutomationProperties.Name="{l:T 'Expires'}" />
             <!-- Editing: the date where the value was, and an On/Off switch beside it -->
             <Grid Classes="editOnly" ColumnDefinitions="*,Auto">
               <CalendarDatePicker x:Name="ExpiryPicker" HorizontalAlignment="Stretch" MinHeight="34" Padding="10,0,4,0"
-                                  IsEnabled="False" PlaceholderText="Never" AutomationProperties.Name="Expiry date" />
+                                  IsEnabled="False" PlaceholderText="{l:T 'Never'}" AutomationProperties.Name="{l:T 'Expiry date'}" />
               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" Margin="14,0,0,0" VerticalAlignment="Center">
-                <TextBlock x:Name="ExpiresStateText" Text="Off" Classes="caption" VerticalAlignment="Center" />
+                <TextBlock x:Name="ExpiresStateText" Text="{l:T 'Off'}" Classes="caption" VerticalAlignment="Center" />
                 <ToggleSwitch x:Name="ExpiresSwitch" OnContent="" OffContent="" MinWidth="0" Padding="0"
-                              ToolTip.Tip="Set an expiry date" AutomationProperties.Name="Expires" />
+                              ToolTip.Tip="{l:T 'Set an expiry date'}" AutomationProperties.Name="{l:T 'Expires'}" />
               </StackPanel>
             </Grid>
           </Panel>
         </StackPanel>
 
         <StackPanel>
-          <TextBlock Text="Tags" Classes="fieldLabel" />
-          <TextBox x:Name="TagsBox" Classes="field" AutomationProperties.Name="Tags" />
+          <TextBlock Text="{l:T 'Tags'}" Classes="fieldLabel" />
+          <TextBox x:Name="TagsBox" Classes="field" AutomationProperties.Name="{l:T 'Tags'}" />
         </StackPanel>
 
         <StackPanel>
-          <TextBlock Text="Notes" Classes="fieldLabel" />
+          <TextBlock Text="{l:T 'Notes'}" Classes="fieldLabel" />
           <TextBox x:Name="NotesBox" Classes="field" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="88" MaxHeight="220"
-                   VerticalContentAlignment="Top" AutomationProperties.Name="Notes" />
+                   VerticalContentAlignment="Top" AutomationProperties.Name="{l:T 'Notes'}" />
         </StackPanel>
 
         <!-- Custom fields: one row each, built in code; Add field while editing -->
         <StackPanel x:Name="CustomFieldsPanel" Spacing="14" />
         <Button x:Name="AddFieldButton" Click="OnAddField" HorizontalAlignment="Left" Margin="11,0,0,0" IsVisible="False"
-                ToolTip.Tip="Add a field of your own, such as a PIN or account number">
+                ToolTip.Tip="{l:T 'Add a field of your own, such as a PIN or account number'}">
           <StackPanel Orientation="Horizontal" Spacing="8">
             <Path Classes="icon" Data="{x:Static svc:Icons.Plus}" />
-            <TextBlock Text="Add field" VerticalAlignment="Center" />
+            <TextBlock Text="{l:T 'Add field'}" VerticalAlignment="Center" />
           </StackPanel>
         </Button>
 
         <!-- Attachments: one row each, built in code; Add files while editing -->
         <StackPanel x:Name="AttachmentsSection" IsVisible="False">
-          <TextBlock Text="Attachments" Classes="fieldLabel" />
+          <TextBlock Text="{l:T 'Attachments'}" Classes="fieldLabel" />
           <StackPanel x:Name="AttachmentsPanel" Spacing="2" />
           <Button x:Name="AddFileButton" Click="OnAddFiles" HorizontalAlignment="Left" Margin="11,6,0,0"
-                  ToolTip.Tip="Attach files to this entry. They're stored encrypted in the database">
+                  ToolTip.Tip="{l:T 'Attach files to this entry. They\'re stored encrypted in the database'}">
             <StackPanel Orientation="Horizontal" Spacing="8">
               <Path Classes="icon" Data="{x:Static svc:Icons.Attachment}" />
-              <TextBlock Text="Attach files" VerticalAlignment="Center" />
+              <TextBlock Text="{l:T 'Attach files'}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
         </StackPanel>
@@ -347,16 +348,16 @@
         <TextBlock x:Name="HistoryText" Classes="caption" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                    Margin="0,0,12,0" />
         <Panel Grid.Column="1">
-          <Button Classes="viewOnly" Click="OnDeleteClick" ToolTip.Tip="Delete key" HorizontalAlignment="Right">
+          <Button Classes="viewOnly" Click="OnDeleteClick" ToolTip.Tip="{l:T 'Delete key'}" HorizontalAlignment="Right">
             <StackPanel Orientation="Horizontal" Spacing="8">
               <Path Classes="icon" Data="{x:Static svc:Icons.Trash}" />
-              <TextBlock Text="Delete" VerticalAlignment="Center" />
+              <TextBlock Text="{l:T 'Delete'}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
           <StackPanel Classes="editOnly" Orientation="Horizontal" Spacing="8">
-            <Button Content="Cancel" MinWidth="84" HorizontalContentAlignment="Center" Click="OnCancel" ToolTip.Tip="Esc" />
-            <Button x:Name="SaveButton" Content="Save" Classes="accent" MinWidth="84"
-                    HorizontalContentAlignment="Center" Click="OnSave" ToolTip.Tip="Enter or Ctrl+S" />
+            <Button Content="{l:T 'Cancel'}" MinWidth="84" HorizontalContentAlignment="Center" Click="OnCancel" ToolTip.Tip="Esc" />
+            <Button x:Name="SaveButton" Content="{l:T 'Save'}" Classes="accent" MinWidth="84"
+                    HorizontalContentAlignment="Center" Click="OnSave" ToolTip.Tip="{l:T 'Enter or Ctrl+S'}" />
           </StackPanel>
         </Panel>
       </Grid>

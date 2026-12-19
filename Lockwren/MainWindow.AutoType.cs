@@ -4,6 +4,7 @@ using Avalonia.Threading;
 using Lockwren.Services;
 using Lockwren.ViewModels;
 using Lockwren.Views;
+using static Lockwren.Services.Lang;
 
 namespace Lockwren;
 
@@ -43,7 +44,7 @@ public partial class MainWindow
 		{
 			BringToFront();
 			if(m_vm != null && m_cover == null)
-				m_vm.StatusMessage = $"Press {m_settings.AutoTypeHotkey} in the window you want to type into.";
+				m_vm.StatusMessage = T("Press {0} in the window you want to type into.", m_settings.AutoTypeHotkey);
 			return;
 		}
 		if(m_vm == null || m_cover != null || m_view == null)
@@ -82,7 +83,7 @@ public partial class MainWindow
 		if(l.Count == 0)
 		{
 			BringToFront();
-			vm.StatusMessage = $"No entry matches “{strTitle}”. Select one and use Auto-type.";
+			vm.StatusMessage = T("No entry matches “{0}”. Select one and use Auto-type.", strTitle);
 			return;
 		}
 
@@ -92,14 +93,14 @@ public partial class MainWindow
 			BringToFront();
 			c = await AutoTypePickDialog.ShowAsync(this, strTitle, WinAutoType.ProgramName(hTarget), l, m_autoTypeTrust);
 			if(c == null || m_vm != vm || m_view != view || m_cover != null) return; // Cancelled, or locked meanwhile
-			if(!WinAutoType.Exists(hTarget)) { vm.StatusMessage = "The window to type into has closed."; return; }
+			if(!WinAutoType.Exists(hTarget)) { vm.StatusMessage = T("The window to type into has closed."); return; }
 			if(WinAutoType.GetWindowTitle(hTarget) != strTitle)
 			{
-				vm.StatusMessage = "Nothing typed: the window changed while you were choosing. Try again.";
+				vm.StatusMessage = T("Nothing typed: the window changed while you were choosing. Try again.");
 				return;
 			}
 		}
-		if(!WinAutoType.Exists(hTarget)) { vm.StatusMessage = "The window to type into has closed."; return; }
+		if(!WinAutoType.Exists(hTarget)) { vm.StatusMessage = T("The window to type into has closed."); return; }
 		await view.TypeIntoAsync(hTarget, c.Entry, c.Sequence);
 	}
 

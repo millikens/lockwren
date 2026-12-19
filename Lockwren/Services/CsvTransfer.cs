@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using KeePassLib;
 using KeePassLib.Security;
+using static Lockwren.Services.Lang;
 
 namespace Lockwren.Services;
 
@@ -44,7 +45,9 @@ public static class CsvTransfer
 
 	/// <summary>The file's text: UTF-8 (or UTF-16 with a byte order mark), as
 	/// password managers export; anything else (an old spreadsheet save) is
-	/// read as Windows Western European rather than turned into "�".</summary>
+	/// read in the older encoding that matches the computer's language, such
+	/// as Cyrillic or Shift-JIS, which is what spreadsheets save in, rather than
+	/// turned into "�". Western European if there's none.</summary>
 	public static string Decode(byte[] pb, out bool bNotUtf8)
 	{
 		bNotUtf8 = false;
@@ -58,7 +61,11 @@ public static class CsvTransfer
 		catch(DecoderFallbackException) { }
 		bNotUtf8 = true;
 		Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
-		return Encoding.GetEncoding(1252).GetString(pb);
+		int iCodePage = System.Globalization.CultureInfo.CurrentCulture.TextInfo.ANSICodePage;
+		Encoding enc;
+		try { enc = iCodePage is 0 or 65001 ? Encoding.GetEncoding(1252) : Encoding.GetEncoding(iCodePage); }
+		catch(Exception ex) when(ex is ArgumentException or NotSupportedException) { enc = Encoding.GetEncoding(1252); }
+		return enc.GetString(pb);
 	}
 
 	/// <summary>Splits CSV text into rows (RFC 4180: quoted fields may hold
@@ -113,7 +120,8 @@ public static class CsvTransfer
 	private static string Normalize(string strHeader) =>
 		strHeader.Trim().ToLowerInvariant().Replace(" ", string.Empty).Replace("_", string.Empty).Replace("-", string.Empty);
 
-	/// <summary>A guess at which app made the file, for the confirmation.</summary>
+	/// <summary>A guess at which app made the file, for the confirmation;
+	/// "CSV" (as it is) if none.</summary>
 	public static string DescribeFormat(string[] vHeader)
 	{
 		var hs = vHeader.Select(Normalize).ToHashSet();
@@ -124,18 +132,18 @@ public static class CsvTransfer
 		if(hs.Contains("group") && hs.Contains("lastmodified")) return "KeePassXC";
 		if(hs.Contains("vault") && hs.Contains("createtime")) return "Proton Pass";
 		if(hs.SetEquals(new[] { "name", "url", "username", "password", "note" }) ||
-			hs.SetEquals(new[] { "name", "url", "username", "password" })) return "Chrome or Edge";
-		if(hs.Contains("otpauth") && hs.Contains("title")) return "Safari or Apple Passwords";
+			hs.SetEquals(new[] { "name", "url", "username", "password" })) return T("Chrome or Edge");
+		if(hs.Contains("otpauth") && hs.Contains("title")) return T("Safari or Apple Passwords");
 		return "CSV";
 	}
 
 	/// <summary>Null if the rows can be imported, otherwise why not.</summary>
 	public static string? Check(List<string[]> lRows)
 	{
-		if(lRows.Count < 2) return "The file has no entries to import.";
+		if(lRows.Count < 2) return T("The file has no entries to import.");
 		var cols = lRows[0].Select(h => g_dCols.GetValueOrDefault(Normalize(h), Col.Custom)).ToList();
 		if(!cols.Contains(Col.Password) && !cols.Contains(Col.UserName))
-			return "The file has no Password or Username column, so it doesn't look like a password export.";
+			return T("The file has no Password or Username column, so it doesn't look like a password export.");
 		return null;
 	}
 
@@ -184,7 +192,7 @@ public static class CsvTransfer
 			{
 				TotpSettings? s = Totp.Parse(strTotp, out _);
 				if(s != null) { Totp.WriteToEntry(pe, s, strTitle, Get(Col.UserName)); s.Clear(); }
-				else pe.Strings.Set("One-time code (imported)", Secrets.Protect(true, strTotp));
+				else pe.Strings.Set(T("One-time code (imported)"), Secrets.Protect(true, strTotp));
 			}
 
 			for(int i = 0; i < cols.Length && i < v.Length; ++i)
@@ -192,7 +200,7 @@ public static class CsvTransfer
 				if(cols[i] != Col.Custom || v[i].Trim().Length == 0) continue;
 				string strName = vHeader[i].Trim();
 				// A column can't pose as a field with a meaning of its own (a passkey's, a code's)
-				if(strName.Length == 0 || PwDefs.IsStandardField(strName) || Totp.IsTotpField(strName) || Passkey.IsPasskeyField(strName)) strName = $"Column {i + 1}";
+				if(strName.Length == 0 || PwDefs.IsStandardField(strName) || Totp.IsTotpField(strName) || Passkey.IsPasskeyField(strName)) strName = T("Column {0}", i + 1);
 				pe.Strings.Set(strName, new ProtectedString(false, v[i].Trim()));
 			}
 

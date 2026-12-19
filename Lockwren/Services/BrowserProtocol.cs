@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using KeePassLib;
 using KeePassLib.Cryptography.PasswordGenerator;
 using KeePassLib.Security;
+using static Lockwren.Services.Lang;
 
 namespace Lockwren.Services;
 
@@ -516,7 +517,7 @@ internal sealed class BrowserProtocol
 		PwGroup? pgBin = pd.RootGroup.FindGroup(pd.RecycleBinUuid, true);
 		if(pgBin == null)
 		{
-			pgBin = new PwGroup(true, true, "Recycle Bin", PwIcon.TrashBin) { EnableAutoType = false, EnableSearching = false };
+			pgBin = new PwGroup(true, true, T("Recycle Bin"), PwIcon.TrashBin) { EnableAutoType = false, EnableSearching = false };
 			pd.RootGroup.AddGroup(pgBin, true, true);
 			pd.RecycleBinUuid = pgBin.Uuid;
 			pd.RecycleBinChanged = DateTime.UtcNow;
@@ -643,7 +644,7 @@ internal sealed class BrowserProtocol
 					string strRpName = CleanName(Str(rp, "name"));
 					PwGroup pg = FindPath(pd, PasskeyGroupFor(Str(m, "groupName")), true)!;
 					pe = new PwEntry(true, true);
-					pe.Strings.Set(PwDefs.TitleField, new ProtectedString(pd.MemoryProtection.ProtectTitle, $"{(strRpName.Length > 0 ? strRpName : strRpId)} (Passkey)"));
+					pe.Strings.Set(PwDefs.TitleField, new ProtectedString(pd.MemoryProtection.ProtectTitle, T("{0} (Passkey)", strRpName.Length > 0 ? strRpName : strRpId)));
 					pe.Strings.Set(PwDefs.UserNameField, new ProtectedString(pd.MemoryProtection.ProtectUserName, strUser));
 					pe.Strings.Set(PwDefs.UrlField, new ProtectedString(pd.MemoryProtection.ProtectUrl, strOrigin));
 					pg.AddEntry(pe, true, true);

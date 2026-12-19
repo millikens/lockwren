@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Avalonia.Threading;
 using Lockwren.BrowserProxy;
+using static Lockwren.Services.Lang;
 
 namespace Lockwren.Services;
 
@@ -41,8 +42,8 @@ internal sealed class BrowserServer : IDisposable
 	{
 		NamedPipeServerStream p;
 		try { p = NewPipe(true); }
-		catch(IOException) { return "Another Lockwren is already connected to your browsers."; }
-		catch(UnauthorizedAccessException) { return "Another program is using Lockwren's browser connection."; }
+		catch(IOException) { return T("Another Lockwren is already connected to your browsers."); }
+		catch(UnauthorizedAccessException) { return T("Another program is using Lockwren's browser connection."); }
 		_ = ListenAsync(p);
 		return null;
 	}

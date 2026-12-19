@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
+using static Lockwren.Services.Lang;
 
 namespace Lockwren.Views;
 
@@ -28,15 +29,15 @@ public static class KeyPromptDialog
 		};
 
 		var pw = new TextBox { PasswordChar = '•', IsUndoEnabled = false, Classes = { "secret" } };
-		Avalonia.Automation.AutomationProperties.SetName(pw, "Password");
+		Avalonia.Automation.AutomationProperties.SetName(pw, T("Password"));
 		string? strKeyFile = null;
-		var keyFileText = new TextBlock { Text = "No key file", VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
-		var choose = new Button { Content = "Choose key file…" };
+		var keyFileText = new TextBlock { Text = T("No key file"), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+		var choose = new Button { Content = T("Choose key file…") };
 		choose.Click += async (_, _) =>
 		{
 			IReadOnlyList<IStorageFile> l = await w.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
 			{
-				Title = "Choose key file",
+				Title = T("Choose key file"),
 				AllowMultiple = false
 			});
 			string? strPath = l.Count > 0 ? l[0].TryGetLocalPath() : null;
@@ -52,7 +53,7 @@ public static class KeyPromptDialog
 
 		var ok = new Button { Content = strOk, MinWidth = 96, HorizontalContentAlignment = HorizontalAlignment.Center, IsDefault = true };
 		ok.Classes.Add("accent");
-		var cancel = new Button { Content = "Cancel", MinWidth = 96, HorizontalContentAlignment = HorizontalAlignment.Center };
+		var cancel = new Button { Content = T("Cancel"), MinWidth = 96, HorizontalContentAlignment = HorizontalAlignment.Center };
 
 		bool bChecking = false;
 		ok.Click += async (_, _) =>
@@ -85,7 +86,7 @@ public static class KeyPromptDialog
 		var panel = new StackPanel { Margin = new Thickness(24), Spacing = 8 };
 		panel.Children.Add(new TextBlock { Text = strTitle, FontSize = 18, FontWeight = FontWeight.SemiBold });
 		panel.Children.Add(new TextBlock { Text = strMessage, TextWrapping = TextWrapping.Wrap });
-		panel.Children.Add(new TextBlock { Text = "Master password", FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 6, 0, 0) });
+		panel.Children.Add(new TextBlock { Text = T("Master password"), FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 6, 0, 0) });
 		panel.Children.Add(pw);
 		if(bOfferKeyFile)
 		{

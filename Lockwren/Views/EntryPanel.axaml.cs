@@ -14,6 +14,7 @@ using Lockwren.ViewModels;
 using KeePassLib;
 using KeePassLib.Cryptography.PasswordGenerator;
 using KeePassLib.Security;
+using static Lockwren.Services.Lang;
 
 using Path = Avalonia.Controls.Shapes.Path;
 
@@ -64,6 +65,9 @@ public partial class EntryPanel : UserControl
 	{
 		InitializeComponent();
 		RevealIcon.Data = Icons.Eye;
+		// The sequence is auto-type's own placeholders, the same in every language
+		ToolTip.SetTip(AutoTypeBox, T("What auto-type types, such as {0}. Leave it empty for the usual.",
+			"{USERNAME}{TAB}{TAB}{PASSWORD}{ENTER}"));
 
 		TitleBox.TextChanged += (_, _) => UpdateAvatar();
 		PasswordBox.TextChanged += (_, _) => { if(m_bEditing) UpdateStrength(PasswordStrength.EstimateBits(PasswordBox.Text)); };
@@ -72,7 +76,7 @@ public partial class EntryPanel : UserControl
 		ExpiresSwitch.IsCheckedChanged += (_, _) =>
 		{
 			ExpiryPicker.IsEnabled = ExpiresSwitch.IsChecked == true;
-			ExpiresStateText.Text = ExpiryPicker.IsEnabled ? "On" : "Off";
+			ExpiresStateText.Text = ExpiryPicker.IsEnabled ? T("On") : T("Off");
 			if(ExpiryPicker.IsEnabled && ExpiryPicker.SelectedDate == null)
 				ExpiryPicker.SelectedDate = DateTime.Today.AddYears(1);
 		};
@@ -122,7 +126,7 @@ public partial class EntryPanel : UserControl
 		ExpiresText.Text = pe.Expires ? pe.ExpiryTime.ToLocalTime().Date.ToShortDateString() : string.Empty;
 		bool bExpired = pe.Expires && pe.ExpiryTime <= DateTime.UtcNow;
 		ExpiresText.Classes.Set("warn", bExpired);
-		ToolTip.SetTip(ExpiresText, bExpired ? "This entry has expired" : null);
+		ToolTip.SetTip(ExpiresText, bExpired ? T("This entry has expired") : null);
 		GroupText.Text = pe.ParentGroup?.Name ?? string.Empty;
 		UpdateStrength(Secrets.EstimateBits(pe));
 		ApplyReveal();
@@ -139,10 +143,15 @@ public partial class EntryPanel : UserControl
 		SubtitleText.Text = pe.ParentGroup?.GetFullPath(" · ", false) ?? string.Empty;
 
 		uint uHist = pe.History.UCount;
-		string strVersions = uHist == 0 ? string.Empty : uHist == 1 ? " · 1 earlier version" : $" · {uHist} earlier versions";
-		HistoryText.Text = "Modified " + EntryItem.FriendlyDate(pe.LastModificationTime.ToLocalTime()) + strVersions;
-		ToolTip.SetTip(HistoryText, "Created " + pe.CreationTime.ToLocalTime().ToString("d MMM yyyy") +
-			", modified " + pe.LastModificationTime.ToLocalTime().ToString("d MMM yyyy HH:mm") + strVersions);
+		string strVersions = uHist == 0 ? string.Empty : " · " + N(uHist, "{0} earlier version", "{0} earlier versions");
+		// Whole sentences for today and yesterday: "Modified " + "Today" reads wrong in many languages
+		DateTime dtModified = pe.LastModificationTime.ToLocalTime();
+		string strModified = (dtModified.Date == DateTime.Today) ? T("Modified today") :
+			(dtModified.Date == DateTime.Today.AddDays(-1)) ? T("Modified yesterday") :
+			T("Modified {0}", EntryItem.FriendlyDate(dtModified));
+		HistoryText.Text = strModified + strVersions;
+		ToolTip.SetTip(HistoryText, T("Created {0}, modified {1}", ShortDate(pe.CreationTime.ToLocalTime()),
+			ShortDate(dtModified) + " " + dtModified.ToString("HH:mm")) + strVersions);
 
 		LoadCustomFields(pe);
 		LoadAttachments(pe);
@@ -150,7 +159,7 @@ public partial class EntryPanel : UserControl
 		ShowAutoTypeSettings(pe);
 		Passkey? k = Passkey.FromEntry(pe);
 		PasskeySection.IsVisible = k != null;
-		PasskeyText.Text = k == null ? string.Empty : k.UserName.Length > 0 ? $"{k.UserName} on {k.RelyingParty}" : k.RelyingParty;
+		PasskeyText.Text = k == null ? string.Empty : k.UserName.Length > 0 ? T("{0} on {1}", k.UserName, k.RelyingParty) : k.RelyingParty;
 	}
 
 	/// <summary>The entry's own window rules and the sequence it types, when
@@ -164,11 +173,11 @@ public partial class EntryPanel : UserControl
 		{
 			string strSeq = AutoTypeSequence.For(pe);
 			if(AutoTypeSequence.IsEnabled(pe) && !AutoTypeSequence.IsDefault(strSeq))
-				l.Add("Types " + strSeq + (string.IsNullOrWhiteSpace(pe.AutoType.DefaultSequence) ? " (set on its group)" : string.Empty));
+				l.Add(string.IsNullOrWhiteSpace(pe.AutoType.DefaultSequence) ? T("Types {0} (set on its group)", strSeq) : T("Types {0}", strSeq));
 		}
 		if(pe != null)
 			foreach(KeePassLib.Collections.AutoTypeAssociation a in pe.AutoType.Associations)
-				l.Add($"In “{a.WindowName}”" + (string.IsNullOrWhiteSpace(a.Sequence) ? string.Empty : ": types " + a.Sequence));
+				l.Add(string.IsNullOrWhiteSpace(a.Sequence) ? T("In “{0}”", a.WindowName) : T("In “{0}”: types {1}", a.WindowName, a.Sequence));
 
 		AutoTypeBox.IsVisible = m_bEditing;
 		if(m_bEditing)
@@ -225,14 +234,13 @@ public partial class EntryPanel : UserControl
 		if(s == null) m_bOtpShown = false;
 		OtpRevealToggle.IsChecked = m_bOtpShown;
 		OtpRevealIcon.Data = m_bOtpShown ? Icons.EyeOff : Icons.Eye;
-		string strReveal = m_bOtpShown ? "Hide code" : "Show code";
-		ToolTip.SetTip(OtpRevealToggle, strReveal);
-		AutomationProperties.SetName(OtpRevealToggle, strReveal.Replace("code", "one-time code"));
+		ToolTip.SetTip(OtpRevealToggle, m_bOtpShown ? T("Hide code") : T("Show code"));
+		AutomationProperties.SetName(OtpRevealToggle, m_bOtpShown ? T("Hide one-time code") : T("Show one-time code"));
 
 		if(s == null)
 		{
 			m_otpTimer?.Stop();
-			OtpCodeText.Text = bHasStored ? "Can't read this code's setup" : string.Empty;
+			OtpCodeText.Text = bHasStored ? T("Can't read this code's setup") : string.Empty;
 			OtpCodeText.FontSize = bHasStored ? 13 : 20;
 			OtpSecondsText.Text = string.Empty;
 			OtpBar.Value = 0;
@@ -246,7 +254,7 @@ public partial class EntryPanel : UserControl
 			// Like a password, the code stays hidden until asked for: it's
 			// enough, with the password, to sign in
 			OtpCodeText.Text = m_bOtpShown ? Totp.Format(Totp.Generate(s)) : Totp.Format(new string('•', s.Digits));
-			OtpSecondsText.Text = $"{nLeft} s";
+			OtpSecondsText.Text = N(nLeft, "{0} s", "{0} s");
 			OtpBar.Value = (double)nLeft / s.Period;
 			string strKey = nLeft <= 5 ? "KpWarn" : "KpSubtle";
 			if(this.TryFindResource(strKey, ActualThemeVariant, out object? o) && o is IBrush br)
@@ -274,7 +282,7 @@ public partial class EntryPanel : UserControl
 		finally { s.Clear(); }
 	}
 
-	private void OnCopyOtp(object? sender, RoutedEventArgs e) => CopyFieldRequested?.Invoke(CurrentOtpCode(), "One-time code");
+	private void OnCopyOtp(object? sender, RoutedEventArgs e) => CopyFieldRequested?.Invoke(CurrentOtpCode(), T("One-time code"));
 
 	private async void OnSetUpOtp(object? sender, RoutedEventArgs e)
 	{
@@ -353,8 +361,8 @@ public partial class EntryPanel : UserControl
 		if(m_bEditing)
 		{
 			action = new Button { Content = new Path { Classes = { "icon" }, Data = Icons.Trash } };
-			ToolTip.SetTip(action, "Remove attachment");
-			AutomationProperties.SetName(action, "Remove " + strName);
+			ToolTip.SetTip(action, T("Remove attachment"));
+			AutomationProperties.SetName(action, T("Remove {0}", strName));
 			action.Click += (_, _) =>
 			{
 				m_lFiles.Remove(r);
@@ -364,8 +372,8 @@ public partial class EntryPanel : UserControl
 		else
 		{
 			action = new Button { Content = new Path { Classes = { "icon" }, Data = Icons.Download } };
-			ToolTip.SetTip(action, "Save a copy to disk. The copy isn't encrypted");
-			AutomationProperties.SetName(action, "Save " + strName);
+			ToolTip.SetTip(action, T("Save a copy to disk. The copy isn't encrypted"));
+			AutomationProperties.SetName(action, T("Save {0}", strName));
 			action.Click += (_, _) => _ = SaveAttachmentAsync(r);
 		}
 		action.Classes.Add("iconButton");
@@ -386,9 +394,9 @@ public partial class EntryPanel : UserControl
 
 	internal static string FormatSize(uint cb)
 	{
-		if(cb < 1024) return cb == 1 ? "1 byte" : $"{cb} bytes";
-		if(cb < 1024 * 1024) return $"{cb / 1024.0:0.#} KB";
-		return $"{cb / (1024.0 * 1024.0):0.#} MB";
+		if(cb < 1024) return N(cb, "{0} byte", "{0} bytes");
+		if(cb < 1024 * 1024) return T("{0} KB", (cb / 1024.0).ToString("0.#"));
+		return T("{0} MB", (cb / (1024.0 * 1024.0)).ToString("0.#"));
 	}
 
 	private async void OnAddFiles(object? sender, RoutedEventArgs e)
@@ -399,7 +407,7 @@ public partial class EntryPanel : UserControl
 
 		IReadOnlyList<IStorageFile> l = await sp.OpenFilePickerAsync(new FilePickerOpenOptions
 		{
-			Title = "Attach files",
+			Title = T("Attach files"),
 			AllowMultiple = true
 		});
 		ErrorText.IsVisible = false;
@@ -428,11 +436,11 @@ public partial class EntryPanel : UserControl
 			}
 			finally { CryptographicOperations.ZeroMemory(ms.GetBuffer()); }
 		}
-		catch(Exception ex) { ShowError($"“{strName}” couldn't be attached: {ex.Message}"); }
+		catch(Exception ex) { ShowError(T("“{0}” couldn't be attached: {1}", strName, ex.Message)); }
 	}
 
 	private static string TooBig(string strName) =>
-		$"“{strName}” is larger than {MaxAttachmentBytes / (1024 * 1024)} MB, too big to keep in a password database.";
+		T("“{0}” is larger than {1} MB, too big to keep in a password database.", strName, MaxAttachmentBytes / (1024 * 1024));
 
 	/// <summary>Adds a file's contents (copied, then wiped from pbData) under a
 	/// name not yet used in this entry.</summary>
@@ -481,7 +489,7 @@ public partial class EntryPanel : UserControl
 		if(sp == null) return;
 		IStorageFile? f = await sp.SaveFilePickerAsync(new FilePickerSaveOptions
 		{
-			Title = "Save attachment",
+			Title = T("Save attachment"),
 			SuggestedFileName = SafeFileName(r.Name),
 			ShowOverwritePrompt = true
 		});
@@ -492,9 +500,9 @@ public partial class EntryPanel : UserControl
 		{
 			await using(Stream s = await f.OpenWriteAsync())
 				await s.WriteAsync(pb);
-			StatusRequested?.Invoke($"Saved “{r.Name}” to {f.Name}.");
+			StatusRequested?.Invoke(T("Saved “{0}” to {1}.", r.Name, f.Name));
 		}
-		catch(Exception ex) { StatusRequested?.Invoke($"“{r.Name}” wasn't saved: {ex.Message}"); }
+		catch(Exception ex) { StatusRequested?.Invoke(T("“{0}” wasn't saved: {1}", r.Name, ex.Message)); }
 		finally { CryptographicOperations.ZeroMemory(pb); }
 	}
 
@@ -560,7 +568,7 @@ public partial class EntryPanel : UserControl
 		};
 		r.ValueBox.Classes.Add("field");
 		r.ValueBox.Classes.Set("secret", r.IsHidden); // No input method even when shown
-		AutomationProperties.SetName(r.ValueBox, r.Name.Length > 0 ? r.Name : "Field value");
+		AutomationProperties.SetName(r.ValueBox, r.Name.Length > 0 ? r.Name : T("Field value"));
 
 		var buttons = new StackPanel { Orientation = Orientation.Horizontal };
 		r.Reveal = new ToggleButton { IsVisible = r.IsHidden };
@@ -587,8 +595,8 @@ public partial class EntryPanel : UserControl
 
 			var remove = new Button { Content = new Path { Classes = { "icon" }, Data = Icons.Trash } };
 			remove.Classes.Add("iconButton");
-			ToolTip.SetTip(remove, "Remove field");
-			AutomationProperties.SetName(remove, "Remove field");
+			ToolTip.SetTip(remove, T("Remove field"));
+			AutomationProperties.SetName(remove, T("Remove field"));
 			remove.Click += (_, _) =>
 			{
 				m_lFields.Remove(r);
@@ -603,8 +611,8 @@ public partial class EntryPanel : UserControl
 		{
 			var copy = new Button { Content = new Path { Classes = { "icon" }, Data = Icons.Copy } };
 			copy.Classes.Add("iconButton");
-			ToolTip.SetTip(copy, "Copy " + r.Name);
-			AutomationProperties.SetName(copy, "Copy " + r.Name);
+			ToolTip.SetTip(copy, T("Copy {0}", r.Name));
+			AutomationProperties.SetName(copy, T("Copy {0}", r.Name));
 			copy.Click += (_, _) => CopyFieldRequested?.Invoke(r.Stored != null ? Secrets.Read(r.Stored) : string.Empty, r.Name);
 			buttons.Children.Add(copy);
 		}
@@ -613,9 +621,9 @@ public partial class EntryPanel : UserControl
 		var sp = new StackPanel();
 		if(m_bEditing)
 		{
-			r.NameBox = new TextBox { Text = r.Name, PlaceholderText = "Field name", Margin = new Thickness(0, 0, 0, 6) };
+			r.NameBox = new TextBox { Text = r.Name, PlaceholderText = T("Field name"), Margin = new Thickness(0, 0, 0, 6) };
 			r.NameBox.Classes.Add("field");
-			AutomationProperties.SetName(r.NameBox, "Field name");
+			AutomationProperties.SetName(r.NameBox, T("Field name"));
 			sp.Children.Add(r.NameBox);
 		}
 		else sp.Children.Add(new TextBlock { Text = r.Name, Classes = { "fieldLabel" } });
@@ -635,23 +643,23 @@ public partial class EntryPanel : UserControl
 		if(r.Reveal != null)
 		{
 			((Path)r.Reveal.Content!).Data = bShow ? Icons.EyeOff : Icons.Eye;
-			ToolTip.SetTip(r.Reveal, bShow ? "Hide value" : "Show value");
-			AutomationProperties.SetName(r.Reveal, bShow ? "Hide value" : "Show value");
+			ToolTip.SetTip(r.Reveal, bShow ? T("Hide value") : T("Show value"));
+			AutomationProperties.SetName(r.Reveal, bShow ? T("Hide value") : T("Show value"));
 		}
 		if(r.HideToggle != null)
 		{
 			// The icon shows the field's state: locked while hidden, unlocked while plain
 			((Path)r.HideToggle.Content!).Data = r.IsHidden ? Icons.Lock : Icons.Unlock;
-			string strTip = r.IsHidden ? "Hidden and encrypted in memory. Click to make it a plain field"
-				: "Hide this value, like a password";
+			string strTip = r.IsHidden ? T("Hidden and encrypted in memory. Click to make it a plain field")
+				: T("Hide this value, like a password");
 			ToolTip.SetTip(r.HideToggle, strTip);
-			AutomationProperties.SetName(r.HideToggle, "Hide value");
+			AutomationProperties.SetName(r.HideToggle, T("Hide value"));
 		}
 
 		if(!m_bEditing)
 		{
 			bool bEmpty = r.Stored == null || r.Stored.IsEmpty;
-			r.ValueBox.PlaceholderText = "None";
+			r.ValueBox.PlaceholderText = T("None");
 			if(!r.IsHidden) r.ValueBox.Text = bEmpty ? string.Empty : Secrets.Read(r.Stored!);
 			else r.ValueBox.Text = bEmpty ? string.Empty : (bShow ? Secrets.Read(r.Stored!) : PasswordMask);
 			if(r.Reveal != null) r.Reveal.IsVisible = r.IsHidden && !bEmpty;
@@ -681,11 +689,11 @@ public partial class EntryPanel : UserControl
 		var hs = new HashSet<string>(StringComparer.Ordinal);
 		foreach(var f in l)
 		{
-			if(f.Name.Length == 0) return "Give each custom field a name, or remove it.";
-			if(PwDefs.IsStandardField(f.Name)) return $"“{f.Name}” is a built-in field. Choose another name.";
-			if(Totp.IsTotpField(f.Name)) return $"“{f.Name}” is used for one-time codes. Choose another name.";
-			if(Passkey.IsPasskeyField(f.Name)) return $"“{f.Name}” is used for passkeys. Choose another name.";
-			if(!hs.Add(f.Name)) return $"There are two fields called “{f.Name}”. Give each a different name.";
+			if(f.Name.Length == 0) return T("Give each custom field a name, or remove it.");
+			if(PwDefs.IsStandardField(f.Name)) return T("“{0}” is a built-in field. Choose another name.", f.Name);
+			if(Totp.IsTotpField(f.Name)) return T("“{0}” is used for one-time codes. Choose another name.", f.Name);
+			if(Passkey.IsPasskeyField(f.Name)) return T("“{0}” is used for passkeys. Choose another name.", f.Name);
+			if(!hs.Add(f.Name)) return T("There are two fields called “{0}”. Give each a different name.", f.Name);
 		}
 		return null;
 	}
@@ -708,20 +716,20 @@ public partial class EntryPanel : UserControl
 	private void UpdatePlaceholders()
 	{
 		bool e = m_bEditing;
-		TitleBox.PlaceholderText = e ? "Title" : "Untitled";
-		UserNameBox.PlaceholderText = e ? string.Empty : "None";
-		PasswordBox.PlaceholderText = e ? string.Empty : "None";
-		UrlBox.PlaceholderText = e ? "https://" : "None";
-		TagsBox.PlaceholderText = e ? "Separate tags with commas" : "None";
-		NotesBox.PlaceholderText = e ? "Recovery codes, security questions, anything else" : "None";
-		ExpiresText.PlaceholderText = "Never";
+		TitleBox.PlaceholderText = e ? T("Title") : T("Untitled");
+		UserNameBox.PlaceholderText = e ? string.Empty : T("None");
+		PasswordBox.PlaceholderText = e ? string.Empty : T("None");
+		UrlBox.PlaceholderText = e ? "https://" : T("None");
+		TagsBox.PlaceholderText = e ? T("Separate tags with commas") : T("None");
+		NotesBox.PlaceholderText = e ? T("Recovery codes, security questions, anything else") : T("None");
+		ExpiresText.PlaceholderText = T("Never");
 	}
 
 	private void ApplyReveal()
 	{
 		bool bShow = RevealToggle.IsChecked == true;
 		RevealIcon.Data = bShow ? Icons.EyeOff : Icons.Eye;
-		ToolTip.SetTip(RevealToggle, bShow ? "Hide password" : "Show password");
+		ToolTip.SetTip(RevealToggle, bShow ? T("Hide password") : T("Show password"));
 
 		// Viewing: the real password is only put in the box when revealed. The
 		// text changes before the masking does, as accessibility tools are told
@@ -741,7 +749,7 @@ public partial class EntryPanel : UserControl
 		StartEditing(pgDefault);
 		PasswordBox.Text = ReadPassword();
 		ExpiresSwitch.IsChecked = m_entry.Expires;
-		ExpiresStateText.Text = m_entry.Expires ? "On" : "Off";
+		ExpiresStateText.Text = m_entry.Expires ? T("On") : T("Off");
 		ExpiryPicker.SelectedDate = m_entry.Expires ? m_entry.ExpiryTime.ToLocalTime().Date : null;
 		ExpiryPicker.IsEnabled = m_entry.Expires;
 		LoadCustomFields(m_entry);
@@ -759,13 +767,13 @@ public partial class EntryPanel : UserControl
 		StartEditing(pgDefault);
 		foreach(TextBox tb in new[] { TitleBox, UserNameBox, UrlBox, TagsBox, NotesBox }) tb.Text = string.Empty;
 		SubtitleText.Text = pgDefault.GetFullPath(" · ", false);
-		HistoryText.Text = "New entry";
-		ToolTip.SetTip(HistoryText, "A strong password has been filled in for you");
+		HistoryText.Text = T("New entry");
+		ToolTip.SetTip(HistoryText, T("A strong password has been filled in for you"));
 		ClearFields();
 		LoadAttachments(null);
 		UpdateOtp();
 		ExpiresSwitch.IsChecked = false;
-		ExpiresStateText.Text = "Off";
+		ExpiresStateText.Text = T("Off");
 		ExpiryPicker.SelectedDate = null;
 		ExpiryPicker.IsEnabled = false;
 		PasswordBox.Text = m_strNewPassword = Generate(); // Like classic KeePass: new entries start with a strong password
@@ -842,7 +850,7 @@ public partial class EntryPanel : UserControl
 	private void UpdateStrength(uint u)
 	{
 		StrengthBar.Value = PasswordStrength.Fraction(u);
-		StrengthText.Text = u > 0 ? $"{PasswordStrength.ShortLabel(u)} · {u} bits" : string.Empty;
+		StrengthText.Text = u > 0 ? PasswordStrength.ShortLabel(u) + " · " + N(u, "{0} bit", "{0} bits") : string.Empty;
 		ToolTip.SetTip(StrengthText, u > 0 ? PasswordStrength.Describe(u) : null);
 		StrengthLevel l = PasswordStrength.Level(u);
 		string strKey = l >= StrengthLevel.Strong ? "KpGood" : (l >= StrengthLevel.Fair ? "KpSubtle" : "KpWarn");
@@ -972,7 +980,7 @@ public partial class EntryPanel : UserControl
 		DateTime? odtExpiry = null;
 		if(ExpiresSwitch.IsChecked == true)
 		{
-			if(ExpiryPicker.SelectedDate == null) { ShowError("Choose an expiry date, or switch Expires off."); return; }
+			if(ExpiryPicker.SelectedDate == null) { ShowError(T("Choose an expiry date, or switch Expires off.")); return; }
 			DateTime d = ExpiryPicker.SelectedDate.Value.Date;
 			odtExpiry = new DateTime(d.Year, d.Month, d.Day, 23, 59, 59, DateTimeKind.Local).ToUniversalTime();
 		}
@@ -985,7 +993,7 @@ public partial class EntryPanel : UserControl
 		string strAutoType = ReadAutoType();
 		if(strAutoType.Length > 0 && AutoTypeSequence.Parse(strAutoType, out string? strSeqError) == null)
 		{
-			ShowError("Auto-type: " + strSeqError);
+			ShowError(T("Auto-type: {0}", strSeqError));
 			AutoTypeBox.Focus();
 			return;
 		}

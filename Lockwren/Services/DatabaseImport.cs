@@ -1,5 +1,6 @@
 using KeePassLib;
 using KeePassLib.Collections;
+using static Lockwren.Services.Lang;
 
 namespace Lockwren.Services;
 
@@ -20,7 +21,8 @@ public static class DatabaseImport
 		{
 			(PwGroup pgAt, int nDepth) = stack.Pop();
 			if(nDepth > MaxGroupDepth)
-				throw new InvalidDataException($"Its groups are nested more than {MaxGroupDepth} levels deep, too deep to bring in.");
+				throw new InvalidDataException(N(MaxGroupDepth, "Its groups are nested more than {0} level deep, too deep to bring in.",
+					"Its groups are nested more than {0} levels deep, too deep to bring in."));
 			foreach(PwGroup pgSub in pgAt.Groups) stack.Push((pgSub, nDepth + 1));
 		}
 	}

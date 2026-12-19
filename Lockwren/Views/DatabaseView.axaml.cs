@@ -1,12 +1,15 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Lockwren.Services;
 using Lockwren.ViewModels;
 using KeePassLib;
+using static Lockwren.Services.Lang;
 
 namespace Lockwren.Views;
 
@@ -47,6 +50,7 @@ public partial class DatabaseView : UserControl
 		DataContext = vm;
 		SearchIcon.Data = Icons.Search;
 		NewGroupIcon.Data = Icons.Plus;
+		CommandBar.SizeChanged += (_, _) => FitCommandBar();
 
 		AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
 
@@ -345,9 +349,9 @@ public partial class DatabaseView : UserControl
 			bMoved = m_vm.MoveGroup(pg, pgParent, mode == GroupDrop.Before ? iT : iT + 1);
 		}
 
-		if(!bMoved) ShowStatus($"“{strName}” can't go there.");
-		else if(mode == GroupDrop.Inside) ShowUndoable($"Moved group “{strName}” into {nav.Label}.");
-		else ShowUndoable($"Moved group “{strName}”.");
+		if(!bMoved) ShowStatus(T("“{0}” can't go there.", strName));
+		else if(mode == GroupDrop.Inside) ShowUndoable(T("Moved group “{0}” into {1}.", strName, nav.Label));
+		else ShowUndoable(T("Moved group “{0}”.", strName));
 	}
 
 	private void DropEntry(EntryItem item, NavItem nav)
@@ -356,12 +360,12 @@ public partial class DatabaseView : UserControl
 		if(nav.Kind == NavKind.RecycleBin)
 		{
 			m_vm.DeleteEntry(item);
-			ShowUndoable($"Moved “{item.Title}” to the recycle bin.");
+			ShowUndoable(T("Moved “{0}” to the recycle bin.", item.Title));
 		}
 		else if(nav.Group != null)
 		{
 			m_vm.MoveEntry(item, nav.Group);
-			ShowUndoable($"Moved “{item.Title}” to {nav.Label}.");
+			ShowUndoable(T("Moved “{0}” to {1}.", item.Title, nav.Label));
 		}
 		EntryList.Focus();
 	}
@@ -461,18 +465,18 @@ public partial class DatabaseView : UserControl
 
 	private async void OnCopyUrl(object? sender, RoutedEventArgs e)
 	{
-		if(Selected != null) await CopyAsync(Selected.Url, "Website");
+		if(Selected != null) await CopyAsync(Selected.Url, T("Website"), T("This entry has no website."));
 	}
 
 	private async Task CopyUserNameAsync()
 	{
-		if(Selected != null) await CopyAsync(Selected.UserName, "Username");
+		if(Selected != null) await CopyAsync(Selected.UserName, T("Username"), T("This entry has no username."));
 	}
 
 	private async Task CopyPasswordAsync()
 	{
 		if(Selected == null) return;
-		await CopyAsync(Secrets.ReadPassword(Selected.Entry), "Password");
+		await CopyAsync(Secrets.ReadPassword(Selected.Entry), T("Password"), T("This entry has no password."));
 	}
 
 	private void OnAutoType(object? sender, RoutedEventArgs e) => _ = AutoTypeAsync();
@@ -486,10 +490,52 @@ public partial class DatabaseView : UserControl
 	private void UpdateAutoTypeTarget()
 	{
 		string strTitle = OperatingSystem.IsWindows() ? ShortTitle(WinAutoType.TargetTitle) : string.Empty;
-		AutoTypeText.Text = strTitle.Length > 0 ? $"Auto-type into {strTitle}" : "Auto-type";
+		AutoTypeText.Text = strTitle.Length > 0 ? T("Auto-type into {0}", strTitle) : T("Auto-type");
 		ToolTip.SetTip(AutoTypeButton, strTitle.Length > 0
-			? $"Type the username and password into “{(OperatingSystem.IsWindows() ? WinAutoType.TargetTitle : string.Empty)}” (Ctrl+V)"
-			: "Click in the window to type into, then come back here (Ctrl+V)");
+			? T("Type the username and password into “{0}” (Ctrl+V)", OperatingSystem.IsWindows() ? WinAutoType.TargetTitle : string.Empty)
+			: T("Click in the window to type into, then come back here (Ctrl+V)"));
+		FitCommandBar();
+	}
+
+	private const double SearchWidth = 340, SearchMinWidth = 180;
+	private readonly Dictionary<Button, object?> m_dTips = new();
+
+	/// <summary>Keeps the command bar on screen when its labels are long (some
+	/// languages) or the window is narrow: the copy, open and auto-type buttons
+	/// then show just their icons, with the label in the tooltip, and the
+	/// search box gets narrower.</summary>
+	private void FitCommandBar()
+	{
+		double dRoom = CommandBar.Bounds.Width;
+		if(dRoom <= 0) return;
+		// The search box wants room for its hint, such as "Search all entries (Ctrl+F)"
+		var hint = new TextBlock { Text = SearchBox.PlaceholderText, FontSize = SearchBox.FontSize, FontFamily = SearchBox.FontFamily };
+		hint.Measure(Size.Infinity);
+		double dHint = Math.Max(SearchMinWidth, hint.DesiredSize.Width + 72); // With the icon and padding
+		double dWant = Math.Max(SearchWidth, dHint);
+		var vLabels = CommandButtons.GetVisualDescendants().OfType<TextBlock>().Where(t => t.Classes.Contains("optional")).ToList();
+		// Sizes are kept from the last layout: remeasure from each label up
+		double MeasureButtons()
+		{
+			foreach(TextBlock t in vLabels)
+				for(Visual? v = t; v != null && v != CommandBar; v = v.GetVisualParent()) (v as Layoutable)?.InvalidateMeasure();
+			CommandButtons.Measure(Size.Infinity);
+			return CommandButtons.DesiredSize.Width;
+		}
+		foreach(TextBlock t in vLabels) t.IsVisible = true;
+		double dButtons = MeasureButtons();
+		bool bCompact = dButtons + 12 + dHint > dRoom;
+		foreach(TextBlock t in vLabels)
+		{
+			if(t.FindAncestorOfType<Button>() is not Button b) continue;
+			AutomationProperties.SetName(b, t.Text);
+			t.IsVisible = !bCompact;
+			if(b == AutoTypeButton) continue; // Its tooltip already says it all
+			if(!m_dTips.ContainsKey(b)) m_dTips[b] = ToolTip.GetTip(b); // The shortcut, such as Ctrl+B
+			ToolTip.SetTip(b, bCompact ? t.Text + " (" + m_dTips[b] + ")" : m_dTips[b]);
+		}
+		if(bCompact) dButtons = MeasureButtons();
+		SearchBox.Width = Math.Clamp(dRoom - dButtons - 12, SearchMinWidth, dWant);
 	}
 
 	/// <summary>"Inbox - Mail - Firefox" → "Firefox": titles usually end with
@@ -510,15 +556,15 @@ public partial class DatabaseView : UserControl
 	private async Task AutoTypeAsync()
 	{
 		if(Selected == null) return;
-		if(!OperatingSystem.IsWindows()) { ShowStatus("Auto-type works on Windows only so far."); return; }
+		if(!OperatingSystem.IsWindows()) { ShowStatus(T("Auto-type works on Windows only so far.")); return; }
 		if(WinAutoType.IsTyping) return;
 		PwEntry pe = Selected.Entry;
-		if(!AutoTypeSequence.IsEnabled(pe)) { ShowStatus("Auto-type is switched off for this entry."); return; }
+		if(!AutoTypeSequence.IsEnabled(pe)) { ShowStatus(T("Auto-type is switched off for this entry.")); return; }
 
 		IntPtr hTarget = WinAutoType.Target;
 		if(hTarget == IntPtr.Zero)
 		{
-			ShowStatus("Click in the window to type into first, then come back and auto-type.");
+			ShowStatus(T("Click in the window to type into first, then come back and auto-type."));
 			return;
 		}
 		string strSeq = AutoTypeSequence.For(pe);
@@ -541,29 +587,32 @@ public partial class DatabaseView : UserControl
 	internal async Task TypeIntoAsync(IntPtr hTarget, PwEntry pe, string strSequence)
 	{
 		List<AtAction>? l = AutoTypeSequence.Parse(strSequence, out string? strError);
-		if(l == null) { ShowStatus("Can't auto-type: " + strError); return; }
+		if(l == null) { ShowStatus(T("Can't auto-type: {0}", strError)); return; }
 		string strTitle = WinAutoType.GetWindowTitle(hTarget);
-		ShowStatus($"Typing into “{strTitle}”…");
+		ShowStatus(T("Typing into “{0}”…", strTitle));
 		strError = await WinAutoType.TypeAsync(hTarget, pe, l);
-		ShowStatus(strError ?? $"Typed {pe.Strings.ReadSafe(PwDefs.TitleField)} into “{strTitle}”.");
+		ShowStatus(strError ?? T("Typed {0} into “{1}”.", pe.Strings.ReadSafe(PwDefs.TitleField), strTitle));
 	}
 
 	private async Task CopyOtpAsync()
 	{
 		if(Selected == null) return;
 		TotpSettings? s = Totp.FromEntry(Selected.Entry);
-		if(s == null) { ShowStatus("This entry has no one-time code."); return; }
+		if(s == null) { ShowStatus(T("This entry has no one-time code.")); return; }
 		string strCode;
 		try { strCode = Totp.Generate(s); }
 		finally { s.Clear(); }
-		await CopyAsync(strCode, "One-time code");
+		await CopyAsync(strCode, T("One-time code"), T("This entry has no one-time code."));
 	}
 
-	private async Task CopyAsync(string strText, string strWhat)
+	/// <summary>strNone: what to say if there's nothing to copy; without
+	/// it, strWhat (such as a custom field's name) goes into a general
+	/// sentence.</summary>
+	private async Task CopyAsync(string strText, string strWhat, string? strNone = null)
 	{
 		TopLevel? top = TopLevel.GetTopLevel(this);
 		if(top == null) return;
-		if(string.IsNullOrEmpty(strText)) { ShowStatus($"This entry has no {strWhat.ToLowerInvariant()}."); return; }
+		if(string.IsNullOrEmpty(strText)) { ShowStatus(strNone ?? T("“{0}” is empty.", strWhat)); return; }
 		await SecureClipboard.Instance.CopyAsync(top, strText, strWhat);
 	}
 
@@ -571,13 +620,13 @@ public partial class DatabaseView : UserControl
 	{
 		if(Selected == null) return;
 		string strUrl = Selected.Url.Trim();
-		if(strUrl.Length == 0) { ShowStatus("This entry has no website."); return; }
+		if(strUrl.Length == 0) { ShowStatus(T("This entry has no website.")); return; }
 		if(!strUrl.Contains("://")) strUrl = "https://" + strUrl;
 
 		// Only web links: KeePass URL fields can also hold commands (cmd://)
 		if(!Uri.TryCreate(strUrl, UriKind.Absolute, out Uri? u) || (u.Scheme != Uri.UriSchemeHttp && u.Scheme != Uri.UriSchemeHttps))
 		{
-			ShowStatus("Only http and https links open from here; copy the address instead.");
+			ShowStatus(T("Only http and https links open from here; copy the address instead."));
 			return;
 		}
 
@@ -591,7 +640,7 @@ public partial class DatabaseView : UserControl
 		try
 		{
 			await m_vm.SaveAsync();
-			if(!m_vm.AutoSave) ShowStatus("Saved.");
+			if(!m_vm.AutoSave) ShowStatus(T("Saved."));
 		}
 		catch(DatabaseChangedException)
 		{
@@ -599,7 +648,7 @@ public partial class DatabaseView : UserControl
 		}
 		catch(Exception ex)
 		{
-			if(Owner != null) await Dialogs.ShowErrorAsync(Owner, "Couldn't save", ex.Message);
+			if(Owner != null) await Dialogs.ShowErrorAsync(Owner, T("Couldn't save"), ex.Message);
 		}
 	}
 
@@ -650,7 +699,7 @@ public partial class DatabaseView : UserControl
 		EntryItem? item = m_vm.Entries.FirstOrDefault(i => i.Entry == pe);
 		if(item != null) m_vm.SelectedEntry = item;
 		if(bNew && item == null) // Added somewhere the current view doesn't show
-			ShowStatus($"Added “{pe.Strings.ReadSafe(PwDefs.TitleField)}” to {pe.ParentGroup?.Name}.");
+			ShowStatus(T("Added “{0}” to {1}.", pe.Strings.ReadSafe(PwDefs.TitleField), pe.ParentGroup?.Name));
 	}
 
 	private async void OnDelete(object? sender, RoutedEventArgs e)
@@ -661,13 +710,14 @@ public partial class DatabaseView : UserControl
 		bool bPermanent = !m_vm.Database.RecycleBinEnabled || item.IsRecycled;
 		if(bPermanent)
 		{
-			string? strChoice = await Dialogs.AskAsync(Owner, "Delete permanently?",
-				$"“{item.Title}” will be deleted for good when you save. This can't be undone.", "Delete", "Cancel");
-			if(strChoice != "Delete") return;
+			string strDelete = T("Delete");
+			string? strChoice = await Dialogs.AskAsync(Owner, T("Delete permanently?"),
+				T("“{0}” will be deleted for good when you save. This can't be undone.", item.Title), strDelete, T("Cancel"));
+			if(strChoice != strDelete) return;
 		}
 
 		m_vm.DeleteEntry(item);
-		ShowUndoable(bPermanent ? $"Deleted “{item.Title}”." : $"Moved “{item.Title}” to the recycle bin.");
+		ShowUndoable(bPermanent ? T("Deleted “{0}”.", item.Title) : T("Moved “{0}” to the recycle bin.", item.Title));
 		EntryList.Focus();
 	}
 
@@ -685,18 +735,18 @@ public partial class DatabaseView : UserControl
 	{
 		if(m_vm == null || Owner == null) return;
 		bool bTop = pgParent == m_vm.Database.RootGroup;
-		string? strName = await Dialogs.PromptAsync(Owner, "New group",
-			bTop ? "Name" : $"Name (inside {pgParent.Name})", "New group", "Create");
+		string? strName = await Dialogs.PromptAsync(Owner, T("New group"),
+			bTop ? T("Name") : T("Name (inside {0})", pgParent.Name), T("New group"), T("Create"));
 		if(strName == null) return;
 
 		m_vm.AddGroup(pgParent, strName);
-		ShowStatus($"Created group “{strName}”.");
+		ShowStatus(T("Created group “{0}”.", strName));
 	}
 
 	private async Task RenameGroupAsync(PwGroup pg)
 	{
 		if(m_vm == null || Owner == null) return;
-		string? strName = await Dialogs.PromptAsync(Owner, "Rename group", "Name", pg.Name, "Rename");
+		string? strName = await Dialogs.PromptAsync(Owner, T("Rename group"), T("Name"), pg.Name, T("Rename"));
 		if(strName == null) return;
 		m_vm.RenameGroup(pg, strName);
 	}
@@ -706,21 +756,42 @@ public partial class DatabaseView : UserControl
 		if(m_vm == null || Owner == null) return;
 		uint uEntries = pg.GetEntriesCount(true);
 		uint uGroups = (uint)pg.GetGroups(true).UCount;
-		var lParts = new List<string>();
-		if(uEntries > 0) lParts.Add(uEntries == 1 ? "1 entry" : $"{uEntries} entries");
-		if(uGroups > 0) lParts.Add(uGroups == 1 ? "1 group" : $"{uGroups} groups");
-		string strContents = lParts.Count > 0 ? " and the " + string.Join(" and ", lParts) + " in it" : string.Empty;
 
+		// One sentence for each case; with both counts, each is a counted
+		// phrase of its own, as one sentence can't follow two counts
 		bool bPermanent = m_vm.IsGroupDeletePermanent(pg);
-		string strMessage = bPermanent
-			? $"“{pg.Name}”{strContents} will be deleted for good when you save. This can't be undone."
-			: $"“{pg.Name}”{strContents} will be moved to the recycle bin.";
-		string? strChoice = await Dialogs.AskAsync(Owner, bPermanent ? "Delete group permanently?" : "Delete group?",
-			strMessage, "Delete", "Cancel");
-		if(strChoice != "Delete") return;
+		string strMessage;
+		if(uEntries > 0 && uGroups > 0)
+		{
+			string strEntries = N(uEntries, "{0} entry", "{0} entries");
+			string strGroups = N(uGroups, "{0} group", "{0} groups");
+			strMessage = bPermanent
+				? T("“{0}” and the {1} and {2} in it will be deleted for good when you save. This can't be undone.", pg.Name, strEntries, strGroups)
+				: T("“{0}” and the {1} and {2} in it will be moved to the recycle bin.", pg.Name, strEntries, strGroups);
+		}
+		else if(uEntries > 0)
+			strMessage = bPermanent
+				? N(uEntries, "“{1}” and the {0} entry in it will be deleted for good when you save. This can't be undone.",
+					"“{1}” and the {0} entries in it will be deleted for good when you save. This can't be undone.", pg.Name)
+				: N(uEntries, "“{1}” and the {0} entry in it will be moved to the recycle bin.",
+					"“{1}” and the {0} entries in it will be moved to the recycle bin.", pg.Name);
+		else if(uGroups > 0)
+			strMessage = bPermanent
+				? N(uGroups, "“{1}” and the {0} group in it will be deleted for good when you save. This can't be undone.",
+					"“{1}” and the {0} groups in it will be deleted for good when you save. This can't be undone.", pg.Name)
+				: N(uGroups, "“{1}” and the {0} group in it will be moved to the recycle bin.",
+					"“{1}” and the {0} groups in it will be moved to the recycle bin.", pg.Name);
+		else
+			strMessage = bPermanent
+				? T("“{0}” will be deleted for good when you save. This can't be undone.", pg.Name)
+				: T("“{0}” will be moved to the recycle bin.", pg.Name);
+		string strDelete = T("Delete");
+		string? strChoice = await Dialogs.AskAsync(Owner, bPermanent ? T("Delete group permanently?") : T("Delete group?"),
+			strMessage, strDelete, T("Cancel"));
+		if(strChoice != strDelete) return;
 
 		m_vm.DeleteGroup(pg);
-		ShowUndoable(bPermanent ? $"Deleted group “{pg.Name}”." : $"Moved group “{pg.Name}” to the recycle bin.");
+		ShowUndoable(bPermanent ? T("Deleted group “{0}”.", pg.Name) : T("Moved group “{0}” to the recycle bin.", pg.Name));
 	}
 
 	private void OnNavContextRequested(object? sender, ContextRequestedEventArgs e)
@@ -741,21 +812,21 @@ public partial class DatabaseView : UserControl
 		{
 			PwGroup pg = nav.Group;
 			m_vm.SelectedNav = nav;
-			Add("New group inside…", () => NewGroupAsync(pg));
-			Add("Rename…", () => RenameGroupAsync(pg));
+			Add(T("New group inside…"), () => NewGroupAsync(pg));
+			Add(T("Rename…"), () => RenameGroupAsync(pg));
 			menu.Items.Add(new Separator());
-			Add("Move up", () => { if(m_vm.MoveGroupBy(pg, -1)) ShowUndoable($"Moved group “{pg.Name}” up."); return Task.CompletedTask; }, m_vm.CanMoveGroupBy(pg, -1));
-			Add("Move down", () => { if(m_vm.MoveGroupBy(pg, 1)) ShowUndoable($"Moved group “{pg.Name}” down."); return Task.CompletedTask; }, m_vm.CanMoveGroupBy(pg, 1));
-			Add("Sort subgroups A–Z", () =>
+			Add(T("Move up"), () => { if(m_vm.MoveGroupBy(pg, -1)) ShowUndoable(T("Moved group “{0}” up.", pg.Name)); return Task.CompletedTask; }, m_vm.CanMoveGroupBy(pg, -1));
+			Add(T("Move down"), () => { if(m_vm.MoveGroupBy(pg, 1)) ShowUndoable(T("Moved group “{0}” down.", pg.Name)); return Task.CompletedTask; }, m_vm.CanMoveGroupBy(pg, 1));
+			Add(T("Sort subgroups A–Z"), () =>
 			{
 				m_vm.SortSubgroups(pg);
-				ShowUndoable($"Sorted the groups in {nav.Label}.");
+				ShowUndoable(T("Sorted the groups in {0}.", nav.Label));
 				return Task.CompletedTask;
 			}, pg.Groups.Count(g => g != m_vm.RecycleBin) > 1);
 			menu.Items.Add(new Separator());
-			Add("Delete group…", () => DeleteGroupAsync(pg), pg != pgRoot);
+			Add(T("Delete group…"), () => DeleteGroupAsync(pg), pg != pgRoot);
 		}
-		else Add("New group…", () => NewGroupAsync(pgRoot));
+		else Add(T("New group…"), () => NewGroupAsync(pgRoot));
 
 		menu.Open(NavList);
 		e.Handled = true;

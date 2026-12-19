@@ -30,6 +30,8 @@
     <AvaloniaResource Include="Assets\**" />
     <!-- publicsuffix.org, MPL 2.0: which domains are shared, so no site may claim one -->
     <EmbeddedResource Include="Data\public_suffix_list.dat" LogicalName="public_suffix_list.dat" />
+    <!-- The app's text in other languages (see Translations\README.md) -->
+    <EmbeddedResource Include="Translations\*.json" Exclude="Translations\en.json" LogicalName="Translations.%(Filename).json" />
   </ItemGroup>
   <Import Project="..\ThirdParty\Avalonia.App.targets" />
 </Project>

@@ -1,4 +1,5 @@
 using KeePassLib.Cryptography;
+using static Lockwren.Services.Lang;
 
 namespace Lockwren.Services;
 
@@ -29,22 +30,22 @@ public static class PasswordStrength
 
 	public static string Describe(uint uBits) => Level(uBits) switch
 	{
-		StrengthLevel.None => "No password",
-		StrengthLevel.VeryWeak => "Very weak · could be guessed in seconds",
-		StrengthLevel.Weak => "Weak · could be guessed in days",
-		StrengthLevel.Fair => "Fair · would take years to guess",
-		StrengthLevel.Strong => "Strong · would take centuries to guess",
-		_ => "Very strong · would take centuries to guess"
+		StrengthLevel.None => T("No password"),
+		StrengthLevel.VeryWeak => T("Very weak · could be guessed in seconds"),
+		StrengthLevel.Weak => T("Weak · could be guessed in days"),
+		StrengthLevel.Fair => T("Fair · would take years to guess"),
+		StrengthLevel.Strong => T("Strong · would take centuries to guess"),
+		_ => T("Very strong · would take centuries to guess")
 	};
 
 	public static string ShortLabel(uint uBits) => Level(uBits) switch
 	{
-		StrengthLevel.None => "No password",
-		StrengthLevel.VeryWeak => "Very weak",
-		StrengthLevel.Weak => "Weak",
-		StrengthLevel.Fair => "Fair",
-		StrengthLevel.Strong => "Strong",
-		_ => "Very strong"
+		StrengthLevel.None => T("No password"),
+		StrengthLevel.VeryWeak => T("Very weak"),
+		StrengthLevel.Weak => T("Weak"),
+		StrengthLevel.Fair => T("Fair"),
+		StrengthLevel.Strong => T("Strong"),
+		_ => T("Very strong")
 	};
 
 	/// <summary>0..1 for the strength bar.</summary>

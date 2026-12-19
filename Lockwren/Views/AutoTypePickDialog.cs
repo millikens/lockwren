@@ -5,6 +5,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using KeePassLib;
 using Lockwren.Services;
+using static Lockwren.Services.Lang;
 
 namespace Lockwren.Views;
 
@@ -25,7 +26,7 @@ public static class AutoTypePickDialog
 	{
 		var w = new Window
 		{
-			Title = l.Count == 1 ? "Auto-type" : "Choose an entry",
+			Title = l.Count == 1 ? T("Auto-type") : T("Choose an entry"),
 			SizeToContent = SizeToContent.Height,
 			Width = 480,
 			CanResize = false,
@@ -50,7 +51,7 @@ public static class AutoTypePickDialog
 				bool bTrusted = trust?.IsTrusted(pe, c.Sequence) == true;
 				var seq = new TextBlock
 				{
-					Text = "Types: " + Shorten(c.Sequence) + (bTrusted ? "  (approved on this computer)" : string.Empty),
+					Text = bTrusted ? T("Types: {0}  (approved on this computer)", Shorten(c.Sequence)) : T("Types: {0}", Shorten(c.Sequence)),
 					FontFamily = new FontFamily("Cascadia Mono, Consolas, monospace"), FontSize = 12, TextWrapping = TextWrapping.Wrap
 				};
 				if(bTrusted) seq.Opacity = 0.7;
@@ -72,20 +73,20 @@ public static class AutoTypePickDialog
 			string? strGuess = c == null ? null : Guess(c);
 			var lWhy = new List<string>();
 			if(strGuess != null && l.Count == 1) lWhy.Add(strGuess);
-			if(bUnapproved) lWhy.Add("It types something other than the usual username, Tab, password, Enter.");
-			reasons.Text = lWhy.Count == 0 ? string.Empty : "Asking because:" + string.Concat(lWhy.Select(s => Environment.NewLine + "• " + s));
+			if(bUnapproved) lWhy.Add(T("It types something other than the usual username, Tab, password, Enter."));
+			reasons.Text = lWhy.Count == 0 ? string.Empty : T("Asking because:") + string.Concat(lWhy.Select(s => Environment.NewLine + "• " + s));
 			reasons.IsVisible = lWhy.Count > 0;
 
 			remember.IsChecked = false;
 			remember.IsVisible = trust != null && bUnapproved;
-			remember.Content = strGuess == null ? "Don't ask about this sequence again on this computer" :
-				"Approve this sequence on this computer (guesses are still checked with you)";
+			remember.Content = strGuess == null ? T("Don't ask about this sequence again on this computer") :
+				T("Approve this sequence on this computer (guesses are still checked with you)");
 		};
 		list.SelectedIndex = 0;
 
-		var ok = new Button { Content = "Type", MinWidth = 96, HorizontalContentAlignment = HorizontalAlignment.Center, IsDefault = true };
+		var ok = new Button { Content = T("Type"), MinWidth = 96, HorizontalContentAlignment = HorizontalAlignment.Center, IsDefault = true };
 		ok.Classes.Add("accent");
-		var cancel = new Button { Content = "Cancel", MinWidth = 96, HorizontalContentAlignment = HorizontalAlignment.Center };
+		var cancel = new Button { Content = T("Cancel"), MinWidth = 96, HorizontalContentAlignment = HorizontalAlignment.Center };
 
 		DateTime dtOpened = DateTime.MaxValue;
 		bool TooSoon() => DateTime.UtcNow - dtOpened < InputGrace;
@@ -113,12 +114,17 @@ public static class AutoTypePickDialog
 
 		// The window's title as the program sets it (Notepad names a new file
 		// after its first line), so say that's what it is
-		string strWhere = (strProgram.Length > 0 ? $"the {strProgram} window" : "the window") + $" titled “{Shorten(strWindow)}”";
+		string strTitled = Shorten(strWindow);
+		string strIntro = l.Count == 1
+			? (strProgram.Length > 0 ? T("Lockwren will type it into the {0} window titled “{1}”.", strProgram, strTitled)
+				: T("Lockwren will type it into the window titled “{0}”.", strTitled))
+			: (strProgram.Length > 0 ? T("Several entries fit the {0} window titled “{1}”. Lockwren will type the one you choose there.", strProgram, strTitled)
+				: T("Several entries fit the window titled “{0}”. Lockwren will type the one you choose there.", strTitled));
 		var panel = new StackPanel { Margin = new Thickness(24), Spacing = 8 };
-		panel.Children.Add(new TextBlock { Text = l.Count == 1 ? "Type this login?" : "Which entry?", FontSize = 18, FontWeight = FontWeight.SemiBold });
+		panel.Children.Add(new TextBlock { Text = l.Count == 1 ? T("Type this login?") : T("Which entry?"), FontSize = 18, FontWeight = FontWeight.SemiBold });
 		panel.Children.Add(new TextBlock
 		{
-			Text = l.Count == 1 ? $"Lockwren will type it into {strWhere}." : $"Several entries fit {strWhere}. Lockwren will type the one you choose there.",
+			Text = strIntro,
 			TextWrapping = TextWrapping.Wrap
 		});
 		panel.Children.Add(list);
@@ -137,9 +143,9 @@ public static class AutoTypePickDialog
 
 	private static string Why(AutoTypeCandidate c) => c.Kind switch
 	{
-		AutoTypeMatchKind.Rule => "window rule “" + Shorten(c.Rule, 40) + "”",
-		AutoTypeMatchKind.Title => "its title is in the window's title",
-		AutoTypeMatchKind.Host => "its website is in the window's title",
+		AutoTypeMatchKind.Rule => T("window rule “{0}”", Shorten(c.Rule, 40)),
+		AutoTypeMatchKind.Title => T("its title is in the window's title"),
+		AutoTypeMatchKind.Host => T("its website is in the window's title"),
 		_ => string.Empty
 	};
 
@@ -147,11 +153,11 @@ public static class AutoTypePickDialog
 	/// isn't one (a window rule naming the window, or picked by hand).</summary>
 	private static string? Guess(AutoTypeCandidate c) => c.Kind switch
 	{
-		AutoTypeMatchKind.Title => $"Lockwren guessed this entry because its title, “{Shorten(c.Entry.Strings.ReadSafe(PwDefs.TitleField), 40)}”, " +
-			"is in the window's title. Guesses are always checked with you.",
-		AutoTypeMatchKind.Host => "Lockwren guessed this entry because its website is in the window's title. Guesses are always checked with you.",
+		AutoTypeMatchKind.Title => T("Lockwren guessed this entry because its title, “{0}”, is in the window's title. Guesses are always checked with you.",
+			Shorten(c.Entry.Strings.ReadSafe(PwDefs.TitleField), 40)),
+		AutoTypeMatchKind.Host => T("Lockwren guessed this entry because its website is in the window's title. Guesses are always checked with you."),
 		AutoTypeMatchKind.Rule when !AutoTypeMatch.IsSpecificRule(c.Rule) =>
-			$"Its window rule, “{Shorten(c.Rule, 40)}”, could fit almost any window.",
+			T("Its window rule, “{0}”, could fit almost any window.", Shorten(c.Rule, 40)),
 		_ => null
 	};
 

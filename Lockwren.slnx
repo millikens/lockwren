@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/Tools/">
     <Project Path="Tools/Lockwren.SampleDb/Lockwren.SampleDb.csproj" />
+    <Project Path="Tools/Lockwren.Strings/Lockwren.Strings.csproj" />
   </Folder>
   <Project Path="Lockwren/Lockwren.csproj" />
   <Project Path="Lockwren.BrowserProxy/Lockwren.BrowserProxy.csproj" />

@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using KeePassLib.Keys;
+using static Lockwren.Services.Lang;
 
 namespace Lockwren.Services;
 
@@ -53,18 +54,18 @@ public static class MasterKeyChange
 	{
 		key = null;
 		if(HasPassword(keyCurrent) && !IsCurrentPassword(keyCurrent, strCurrent))
-			return strCurrent.Length == 0 ? "Enter your current master password." : "The current master password is wrong.";
-		if(strNew.Length == 0 && strKeyFile == null) return "Enter a new master password, or use a key file.";
-		if(strNew != strConfirm) return "The two new passwords don't match.";
+			return strCurrent.Length == 0 ? T("Enter your current master password.") : T("The current master password is wrong.");
+		if(strNew.Length == 0 && strKeyFile == null) return T("Enter a new master password, or use a key file.");
+		if(strNew != strConfirm) return T("The two new passwords don't match.");
 
 		var k = new CompositeKey();
 		if(strNew.Length > 0) k.AddUserKey(MakePassword(strNew));
 		if(strKeyFile != null)
 		{
 			try { k.AddUserKey(new KcpKeyFile(strKeyFile)); }
-			catch(Exception ex) { return "Couldn't read the key file: " + ex.Message; }
+			catch(Exception ex) { return T("Couldn't read the key file: {0}", ex.Message); }
 		}
-		if(k.EqualsValue(keyCurrent)) return "That's the master key you have now. Choose a new password or key file.";
+		if(k.EqualsValue(keyCurrent)) return T("That's the master key you have now. Choose a new password or key file.");
 
 		key = k;
 		return null;
@@ -86,7 +87,7 @@ public static class MasterKeyChange
 	{
 		strPath = Path.GetFullPath(strPath);
 		if(File.Exists(strPath) || Directory.Exists(strPath))
-			throw new IOException("A file with that name is already there. Key files are never replaced, in case a database needs it. Choose a new name.");
+			throw new IOException(T("A file with that name is already there. Key files are never replaced, in case a database needs it. Choose a new name."));
 		string strTmp = Path.Combine(Path.GetDirectoryName(strPath)!, "." + Path.GetFileName(strPath) + "." + Guid.NewGuid().ToString("N")[..8] + ".tmp");
 		try
 		{

@@ -3,6 +3,7 @@ using Avalonia.Media;
 using Lockwren.Services;
 using KeePassLib;
 using KeePassLib.Security;
+using static Lockwren.Services.Lang;
 
 namespace Lockwren.ViewModels;
 
@@ -54,7 +55,7 @@ public sealed class EntryItem
 		IsRecycled = bRecycled;
 
 		Title = pe.Strings.ReadSafe(PwDefs.TitleField);
-		if(Title.Length == 0) Title = "(no title)";
+		if(Title.Length == 0) Title = T("(no title)");
 		UserName = pe.Strings.ReadSafe(PwDefs.UserNameField);
 		Url = pe.Strings.ReadSafe(PwDefs.UrlField);
 		Notes = pe.Strings.ReadSafe(PwDefs.NotesField);
@@ -88,18 +89,25 @@ public sealed class EntryItem
 			double dDays = (dtExp - dtNowUtc).TotalDays;
 			IsExpired = dDays <= 0;
 			IsExpiringSoon = !IsExpired && dDays <= 14;
-			if(IsExpired) ExpiryText = "Expired " + FriendlyDate(dtExp.ToLocalTime());
+			if(IsExpired)
+			{
+				// Whole sentences, not "Expired " + FriendlyDate
+				DateTime dtLocal = dtExp.ToLocalTime(), dToday = DateTime.Today;
+				if(dtLocal.Date == dToday) ExpiryText = T("Expired today");
+				else if(dtLocal.Date == dToday.AddDays(-1)) ExpiryText = T("Expired yesterday");
+				else ExpiryText = T("Expired {0}", FriendlyDate(dtLocal));
+			}
 			else if(IsExpiringSoon)
 			{
 				int n = Math.Max(1, (int)Math.Ceiling(dDays));
-				ExpiryText = n == 1 ? "Expires tomorrow" : $"Expires in {n} days";
+				ExpiryText = n == 1 ? T("Expires tomorrow") : N(n, "Expires in {0} day", "Expires in {0} days");
 			}
-			else ExpiryText = "Expires " + dtExp.ToLocalTime().ToString("d MMM yyyy");
+			else ExpiryText = T("Expires {0}", ShortDate(dtExp.ToLocalTime()));
 		}
 	}
 
 	public static IBrush AvatarBrushFor(string strTitle) =>
-		g_vAvatarBrushes[(uint)StableHash(strTitle.Length > 0 ? strTitle : "(no title)") % (uint)g_vAvatarBrushes.Length];
+		g_vAvatarBrushes[(uint)StableHash(strTitle.Length > 0 ? strTitle : T("(no title)")) % (uint)g_vAvatarBrushes.Length];
 
 	public static string GetHost(string strUrl)
 	{
@@ -114,9 +122,9 @@ public sealed class EntryItem
 	public static string FriendlyDate(DateTime dtLocal)
 	{
 		DateTime dToday = DateTime.Today;
-		if(dtLocal.Date == dToday) return "Today";
-		if(dtLocal.Date == dToday.AddDays(-1)) return "Yesterday";
-		return dtLocal.Year == dToday.Year ? dtLocal.ToString("d MMM") : dtLocal.ToString("d MMM yyyy");
+		if(dtLocal.Date == dToday) return T("Today");
+		if(dtLocal.Date == dToday.AddDays(-1)) return T("Yesterday");
+		return ShortDate(dtLocal, dtLocal.Year != dToday.Year);
 	}
 
 	public bool Matches(string strTerm)

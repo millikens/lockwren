@@ -9,6 +9,7 @@ using KeePassLib;
 using KeePassLib.Cryptography.KeyDerivation;
 using KeePassLib.Keys;
 using KeePassLib.Serialization;
+using static Lockwren.Services.Lang;
 
 namespace Lockwren;
 
@@ -182,11 +183,10 @@ public partial class MainWindow : Window
 		// A save that wrote in place and never finished leaves its copy of the
 		// version before; the user may need it, so it's never just deleted
 		if(m_vm != vm || m_cover != null || DatabaseFile.LeftoverCopy(vm.FilePath) is not string strCopy) return;
-		await Dialogs.AskAsync(this, "A save didn't finish",
-			$"Lockwren found {Path.GetFileName(strCopy)} next to this database: a copy of it kept while saving, left behind because " +
-			"that save didn't finish. If this database is missing something, the copy may have it: it opens like any database " +
-			"(rename it to end in .kdbx). Once you're sure nothing is missing, you can delete it.",
-			"OK");
+		await Dialogs.AskAsync(this, T("A save didn't finish"),
+			T("Lockwren found {0} next to this database: a copy of it kept while saving, left behind because that save didn't finish. If this database is missing something, the copy may have it: it opens like any database (rename it to end in .kdbx). Once you're sure nothing is missing, you can delete it.",
+				Path.GetFileName(strCopy)),
+			T("OK"));
 	}
 
 	/// <summary>Offers to raise key settings that make guessing the master
@@ -197,18 +197,17 @@ public partial class MainWindow : Window
 		KdfParameters p = vm.Database.KdfParameters;
 		if(KdfPool.Get(p.KdfUuid)?.AreParametersWeak(p) != true) return;
 
-		string? strChoice = await Dialogs.AskAsync(this, "Strengthen this database?",
-			"Its settings make it easier than it should be to guess the master password if someone gets hold of the file. " +
-			"Lockwren can switch it to the current recommended settings. Your master password stays the same; " +
-			"other apps that open this file need to support KDBX 4 (KeePass 2.35 or later).",
-			"Strengthen", "Not now", "Don't ask again");
-		if(strChoice == "Strengthen" && m_vm == vm)
+		string strStrengthen = T("Strengthen"), strDontAsk = T("Don't ask again");
+		string? strChoice = await Dialogs.AskAsync(this, T("Strengthen this database?"),
+			T("Its settings make it easier than it should be to guess the master password if someone gets hold of the file. Lockwren can switch it to the current recommended settings. Your master password stays the same; other apps that open this file need to support KDBX 4 (KeePass 2.35 or later)."),
+			strStrengthen, T("Not now"), strDontAsk);
+		if(strChoice == strStrengthen && m_vm == vm)
 		{
 			vm.Database.KdfParameters = new Argon2Kdf(Argon2Type.ID).GetDefaultParameters();
 			vm.IsModified = true;
-			vm.StatusMessage = "Key settings strengthened.";
+			vm.StatusMessage = T("Key settings strengthened.");
 		}
-		else if(strChoice == "Don't ask again")
+		else if(strChoice == strDontAsk)
 		{
 			m_settings.WarnWeakKeySettings = false;
 			m_settings.Save();
@@ -233,13 +232,13 @@ public partial class MainWindow : Window
 		string? strError = await ApplyMasterKeyAsync(vm, c.Key);
 		if(strError != null)
 		{
-			await Dialogs.ShowErrorAsync(this, "The master key wasn't changed",
-				strError + " The database still opens with the old key.");
+			await Dialogs.ShowErrorAsync(this, T("The master key wasn't changed"),
+				T("{0} The database still opens with the old key.", strError));
 			return;
 		}
 		m_settings.LastKeyFilePath = c.KeyFilePath; // The unlock screen offers it next time
 		m_settings.Save();
-		vm.StatusMessage = "Master key changed and saved.";
+		vm.StatusMessage = T("Master key changed and saved.");
 	}
 
 	private async Task<bool> SaveBeforeKeyChangeAsync(DatabaseViewModel vm)
@@ -249,8 +248,8 @@ public partial class MainWindow : Window
 		catch(DatabaseChangedException) { return await ResolveConflictAsync(); }
 		catch(Exception ex)
 		{
-			await Dialogs.ShowErrorAsync(this, "Save your changes first",
-				"Lockwren saves your changes before changing the master key, and that didn't work: " + ex.Message);
+			await Dialogs.ShowErrorAsync(this, T("Save your changes first"),
+				T("Lockwren saves your changes before changing the master key, and that didn't work: {0}", ex.Message));
 			return false;
 		}
 	}
@@ -279,7 +278,7 @@ public partial class MainWindow : Window
 		{
 			pd.MasterKey = keyOld;
 			pd.MasterKeyChanged = dtOld;
-			return ex is DatabaseChangedException ? "The file was changed somewhere else just now. Try again." : ex.Message;
+			return ex is DatabaseChangedException ? T("The file was changed somewhere else just now. Try again.") : ex.Message;
 		}
 		finally { vm.PauseAutoSave(false); SetBusy(false); }
 	}
@@ -395,9 +394,11 @@ public partial class MainWindow : Window
 		bool bLostEdit = vm.IsEditing && m_view?.HasUnsavedEdit == true;
 		CloseDatabase();
 		cover.EndCover();
-		cover.ShowNotice($"Changes that couldn't be saved are in “{Path.GetFileName(strCopy)}” next to the database, " +
-			"locked with the same master password. Open it to bring them back." +
-			(bLostEdit ? " The entry that was being edited isn't in it." : string.Empty));
+		cover.ShowNotice(bLostEdit
+			? T("Changes that couldn't be saved are in “{0}” next to the database, locked with the same master password. Open it to bring them back. The entry that was being edited isn't in it.",
+				Path.GetFileName(strCopy))
+			: T("Changes that couldn't be saved are in “{0}” next to the database, locked with the same master password. Open it to bring them back.",
+				Path.GetFileName(strCopy)));
 	}
 
 	/// <summary>Closes the database behind the lock screen once everything is saved.</summary>
@@ -423,6 +424,7 @@ public partial class MainWindow : Window
 	/// the user chose to let the changes go.</summary>
 	private async Task<bool> ConfirmUnsavedAsync(string strAction)
 	{
+		bool bLock = strAction == "lock"; // Else "close"
 		bool bAutoSaveFailed = false;
 		while(m_vm != null)
 		{
@@ -430,10 +432,12 @@ public partial class MainWindow : Window
 			{
 				if(m_view?.HasUnsavedEdit == true)
 				{
-					string? strEdit = await Dialogs.AskAsync(this, "Discard your edits?",
-						$"You are editing an entry. If you {strAction} now, the changes to it are lost.",
-						"Discard", "Keep editing");
-					if(strEdit != "Discard") return false;
+					string strDiscard = T("Discard");
+					string? strEdit = await Dialogs.AskAsync(this, T("Discard your edits?"),
+						bLock ? T("You are editing an entry. If you lock now, the changes to it are lost.")
+							: T("You are editing an entry. If you close now, the changes to it are lost."),
+						strDiscard, T("Keep editing"));
+					if(strEdit != strDiscard) return false;
 				}
 				m_view?.CancelEdit();
 			}
@@ -442,11 +446,13 @@ public partial class MainWindow : Window
 			// Auto-save: write what's pending now; only ask if that fails
 			if(!m_vm.AutoSave || bAutoSaveFailed)
 			{
-				string? strChoice = await Dialogs.AskAsync(this, "Save changes?",
-					$"{m_vm.FileName} has unsaved changes. Save them before you {strAction}?",
-					"Save", "Don't save", "Cancel");
-				if(strChoice == "Don't save") return true;
-				if(strChoice != "Save") return false;
+				string strSave = T("Save"), strDontSave = T("Don't save");
+				string? strChoice = await Dialogs.AskAsync(this, T("Save changes?"),
+					bLock ? T("{0} has unsaved changes. Save them before you lock?", m_vm.FileName)
+						: T("{0} has unsaved changes. Save them before you close?", m_vm.FileName),
+					strSave, strDontSave, T("Cancel"));
+				if(strChoice == strDontSave) return true;
+				if(strChoice != strSave) return false;
 			}
 
 			try { await m_vm.SaveAsync(); } // Then round again, in case something changed meanwhile
@@ -458,7 +464,7 @@ public partial class MainWindow : Window
 			{
 				if(!m_vm.AutoSave || bAutoSaveFailed)
 				{
-					await Dialogs.ShowErrorAsync(this, "Couldn't save", ex.Message);
+					await Dialogs.ShowErrorAsync(this, T("Couldn't save"), ex.Message);
 					return false;
 				}
 				bAutoSaveFailed = true;
@@ -489,11 +495,12 @@ public partial class MainWindow : Window
 			e.Cancel = true;
 			if(m_bAskingToQuit) return;
 			m_bAskingToQuit = true;
-			string? strQuit = await Dialogs.AskAsync(this, "Quit while Lockwren is busy?",
-				"Lockwren is still working, for example opening or merging a file. Quit anyway? Changes that aren't saved yet are lost.",
-				"Keep working", "Quit");
+			string strQuitAnyway = T("Quit");
+			string? strQuit = await Dialogs.AskAsync(this, T("Quit while Lockwren is busy?"),
+				T("Lockwren is still working, for example opening or merging a file. Quit anyway? Changes that aren't saved yet are lost."),
+				T("Keep working"), strQuitAnyway);
 			m_bAskingToQuit = false;
-			if(strQuit != "Quit" || m_vm?.IsSaving == true) return;
+			if(strQuit != strQuitAnyway || m_vm?.IsSaving == true) return;
 			await SecureClipboard.Instance.ClearNowAsync();
 			m_bCloseConfirmed = true;
 			Close();
@@ -538,38 +545,39 @@ public partial class MainWindow : Window
 		SetBusy(true);
 		try
 		{
+			string strMerge = T("Merge"), strOverwrite = T("Overwrite");
 			while(m_vm == vm)
 			{
-				string? strChoice = await Dialogs.AskAsync(this, "This file was changed somewhere else",
-					$"Another program or device has saved {vm.FileName} since you opened it. " +
-					"Merging keeps the changes from both. Overwriting replaces the file with what you have here, and what was changed elsewhere is lost.",
-					"Merge", "Overwrite", "Not now");
+				string? strChoice = await Dialogs.AskAsync(this, T("This file was changed somewhere else"),
+					T("Another program or device has saved {0} since you opened it. Merging keeps the changes from both. Overwriting replaces the file with what you have here, and what was changed elsewhere is lost.",
+						vm.FileName),
+					strMerge, strOverwrite, T("Not now"));
 				try
 				{
-					if(strChoice == "Merge")
+					if(strChoice == strMerge)
 					{
 						// The other version's settings may have been changed to
 						// hold Lockwren for hours while it's opened
 						if(!await AcceptKdfCostAsync(vm.Database.IOConnectionInfo.Path, vm.Database) || m_vm != vm) return false;
 						await vm.MergeFromDiskAsync();
 					}
-					else if(strChoice == "Overwrite") await vm.IgnoreDiskChangesAsync();
+					else if(strChoice == strOverwrite) await vm.IgnoreDiskChangesAsync();
 					else return false;
 
 					await vm.SaveAsync();
-					vm.StatusMessage = strChoice == "Merge" ? "Merged and saved." : "Saved.";
+					vm.StatusMessage = strChoice == strMerge ? T("Merged and saved.") : T("Saved.");
 					return true;
 				}
 				catch(DatabaseChangedException) { } // Changed again meanwhile: ask again
 				catch(InvalidCompositeKeyException)
 				{
-					await Dialogs.ShowErrorAsync(this, "Couldn't merge",
-						"The other version uses a different master password or key file. Nothing has been changed.");
+					await Dialogs.ShowErrorAsync(this, T("Couldn't merge"),
+						T("The other version uses a different master password or key file. Nothing has been changed."));
 					return false;
 				}
 				catch(Exception ex)
 				{
-					await Dialogs.ShowErrorAsync(this, strChoice == "Merge" ? "Couldn't merge" : "Couldn't save", ex.Message);
+					await Dialogs.ShowErrorAsync(this, strChoice == strMerge ? T("Couldn't merge") : T("Couldn't save"), ex.Message);
 					return false;
 				}
 			}

@@ -18,6 +18,10 @@ there are no NuGet packages.
   clears itself (`SecureClipboard`, `WinClipboard`), auto-lock on Windows
   session events (`WinSession`), password strength, icons, and the checks on
   which native libraries are loaded (`SystemLibraries`).
+- `Translations/`: one file per language, and `Services/Lang.cs`, which
+  loads one. Every piece of English the user sees goes through `T("...")`
+  (or `N(...)` when it has a count, `{l:T '...'}` in XAML). The rules are
+  in [Translations/README.md](Translations/README.md).
 - `Assets/lockwren.ico`: the app and window icon. It's copied from
   `../branding/lockwren/`, where `make-icons.ps1` draws it along with the macOS
   `.icns` and the PNG sizes. To change the icon, run the script, then copy the
@@ -32,6 +36,8 @@ once, and the next save writes the new file.
 
 Most can be changed in Database > Settings:
 
+- `Language`: a language code such as `de`, or empty to follow the
+  system. `--lang=de` on the command line overrides it for one run.
 - `AutoLockMinutes`: lock after this many minutes without input (default 5;
   0 never locks).
 - `LockWithSystem`: on Windows, also lock when Windows locks, the computer

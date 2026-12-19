@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using Avalonia.Threading;
 using Lockwren.Services;
 using KeePassLib;
+using static Lockwren.Services.Lang;
 
 namespace Lockwren.ViewModels;
 
@@ -22,7 +23,7 @@ public sealed class DatabaseViewModel : ObservableObject
 
 	public ObservableCollection<NavItem> Nav { get; } = new ObservableCollection<NavItem>();
 	public ObservableCollection<EntryItem> Entries { get; } = new ObservableCollection<EntryItem>();
-	public IReadOnlyList<string> SortOptions { get; } = new[] { "Sort: Name", "Sort: Recently modified" };
+	public IReadOnlyList<string> SortOptions { get; } = new[] { T("Sort: Name"), T("Sort: Recently modified") };
 
 	public string DatabaseName => string.IsNullOrEmpty(Database.Name) ? Path.GetFileNameWithoutExtension(FilePath) : Database.Name;
 	public string FileName => Path.GetFileName(FilePath);
@@ -84,14 +85,14 @@ public sealed class DatabaseViewModel : ObservableObject
 	/// <summary>The toolbar's save button: "Save" when saving by hand; with
 	/// auto-save it reports the state instead.</summary>
 	public string SaveLabel =>
-		!m_bAutoSave ? "Save" :
-		m_strSaveError != null ? "Retry save" :
-		m_bModified ? "Saving…" : "Saved";
+		!m_bAutoSave ? T("Save") :
+		m_strSaveError != null ? T("Retry save") :
+		m_bModified ? T("Saving…") : T("Saved");
 	public bool CanSave => m_bModified || m_strSaveError != null;
 	public bool ShowSavedTick => m_bAutoSave && !m_bModified && m_strSaveError == null;
 	public string SaveTip =>
-		m_strSaveError != null ? "Couldn't save: " + m_strSaveError :
-		m_bAutoSave ? "Changes are saved automatically (Ctrl+S saves now)" : "Save changes (Ctrl+S)";
+		m_strSaveError != null ? T("Couldn't save: {0}", m_strSaveError) :
+		m_bAutoSave ? T("Changes are saved automatically (Ctrl+S saves now)") : T("Save changes (Ctrl+S)");
 
 	private void RaiseSaveState()
 	{
@@ -171,7 +172,7 @@ public sealed class DatabaseViewModel : ObservableObject
 		catch(DatabaseChangedException) { ConflictFound?.Invoke(); }
 		catch(Exception ex)
 		{
-			if(ex.Message != strErrorBefore) StatusMessage = "Couldn't save: " + ex.Message;
+			if(ex.Message != strErrorBefore) StatusMessage = T("Couldn't save: {0}", ex.Message);
 			if(!m_bClosed) m_retryTimer.Start(); // E.g. a network drive that comes back
 		}
 	}
@@ -258,7 +259,7 @@ public sealed class DatabaseViewModel : ObservableObject
 		a();
 		IsModified = true;
 		Reload();
-		StatusMessage = "Undone.";
+		StatusMessage = T("Undone.");
 		return true;
 	}
 
@@ -356,10 +357,10 @@ public sealed class DatabaseViewModel : ObservableObject
 		}
 	}
 
-	public string ListTitle { get; private set; } = "All entries";
+	public string ListTitle { get; private set; } = T("All entries");
 	public string ListCountText { get; private set; } = string.Empty;
 	public bool IsListEmpty => Entries.Count == 0;
-	public string EmptyText => m_strSearch.Length > 0 ? $"Nothing matches “{m_strSearch}”." : "No entries here yet.";
+	public string EmptyText => m_strSearch.Length > 0 ? T("Nothing matches “{0}”.", m_strSearch) : T("No entries here yet.");
 
 	public string? StatusMessage
 	{
@@ -418,23 +419,23 @@ public sealed class DatabaseViewModel : ObservableObject
 
 		Nav.Clear();
 		var live = m_lAll.Where(e => !e.IsRecycled).ToList();
-		Nav.Add(new NavItem(NavKind.All, "All entries", Icons.All) { Count = live.Count });
+		Nav.Add(new NavItem(NavKind.All, T("All entries"), Icons.All) { Count = live.Count });
 
-		Nav.Add(new NavItem(NavKind.Header, "Groups"));
+		Nav.Add(new NavItem(NavKind.Header, T("Groups")));
 		PwGroup pgRoot = Database.RootGroup;
 		Nav.Add(new NavItem(NavKind.Group, string.IsNullOrEmpty(pgRoot.Name) ? DatabaseName : pgRoot.Name, Icons.Folder, pgRoot)
 			{ Count = (int)pgRoot.Entries.UCount });
 		AddGroups(pgRoot, 1, pgBin);
 
-		Nav.Add(new NavItem(NavKind.Header, "Needs attention"));
-		Nav.Add(new NavItem(NavKind.Expiring, "Expiring soon", Icons.Clock) { Count = live.Count(e => e.NeedsAttention) });
-		Nav.Add(new NavItem(NavKind.Weak, "Weak passwords", Icons.Warning) { Count = live.Count(e => e.IsWeak) });
-		Nav.Add(new NavItem(NavKind.Reused, "Reused passwords", Icons.Reused) { Count = live.Count(e => e.IsReused) });
+		Nav.Add(new NavItem(NavKind.Header, T("Needs attention")));
+		Nav.Add(new NavItem(NavKind.Expiring, T("Expiring soon"), Icons.Clock) { Count = live.Count(e => e.NeedsAttention) });
+		Nav.Add(new NavItem(NavKind.Weak, T("Weak passwords"), Icons.Warning) { Count = live.Count(e => e.IsWeak) });
+		Nav.Add(new NavItem(NavKind.Reused, T("Reused passwords"), Icons.Reused) { Count = live.Count(e => e.IsReused) });
 
 		if(pgBin != null)
 		{
 			Nav.Add(new NavItem(NavKind.Header, string.Empty));
-			Nav.Add(new NavItem(NavKind.RecycleBin, "Recycle bin", Icons.Trash, pgBin) { Count = m_lAll.Count(e => e.IsRecycled) });
+			Nav.Add(new NavItem(NavKind.RecycleBin, T("Recycle bin"), Icons.Trash, pgBin) { Count = m_lAll.Count(e => e.IsRecycled) });
 		}
 
 		NavItem? navRestore = Nav.FirstOrDefault(n => n.Kind == kSelected &&
@@ -469,7 +470,7 @@ public sealed class DatabaseViewModel : ObservableObject
 		if(m_strSearch.Length > 0)
 		{
 			q = m_lAll.Where(e => !e.IsRecycled && e.Matches(m_strSearch.Trim()));
-			ListTitle = "Search results";
+			ListTitle = T("Search results");
 		}
 		else
 		{
@@ -493,7 +494,7 @@ public sealed class DatabaseViewModel : ObservableObject
 		Entries.Clear();
 		foreach(EntryItem e in q) Entries.Add(e);
 
-		ListCountText = Entries.Count == 1 ? "1 item" : $"{Entries.Count} items";
+		ListCountText = N(Entries.Count, "{0} item", "{0} items");
 		Raise(nameof(ListTitle));
 		Raise(nameof(ListCountText));
 		Raise(nameof(IsListEmpty));
@@ -714,7 +715,7 @@ public sealed class DatabaseViewModel : ObservableObject
 		PwGroup? pg = RecycleBin;
 		if(pg != null) return pg;
 
-		pg = new PwGroup(true, true, "Recycle Bin", PwIcon.TrashBin)
+		pg = new PwGroup(true, true, T("Recycle Bin"), PwIcon.TrashBin) // Named in the user's language, as KeePass does; found by its UUID
 		{
 			EnableAutoType = false,
 			EnableSearching = false,

@@ -65,6 +65,8 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
+      - name: Check the translations
+        run: dotnet run --project Tools/Lockwren.Strings -c Release -- --check
       - name: Run the tests
         run: dotnet run --project Lockwren.Tests -c Release
 

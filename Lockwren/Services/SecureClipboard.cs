@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Threading;
+using static Lockwren.Services.Lang;
 
 namespace Lockwren.Services;
 
@@ -52,7 +53,7 @@ public sealed class SecureClipboard
 		{
 			e.Handled = true;
 			if(TopLevel.GetTopLevel(tb) is TopLevel top && !string.IsNullOrEmpty(tb.SelectedText))
-				_ = Instance.CopyAsync(top, tb.SelectedText, "Text");
+				_ = Instance.CopyAsync(top, tb.SelectedText, T("Text"));
 		});
 	}
 
@@ -62,7 +63,7 @@ public sealed class SecureClipboard
 		string str = tb.SelectedText;
 		if(string.IsNullOrEmpty(str)) return;
 		// Cut removes the text only once it is safely on the clipboard
-		if(await Instance.CopyAsync(top, str, "Text") && bCut && !tb.IsReadOnly) tb.SelectedText = string.Empty;
+		if(await Instance.CopyAsync(top, str, T("Text")) && bCut && !tb.IsReadOnly) tb.SelectedText = string.Empty;
 	}
 
 	/// <summary>Returns false, with nothing copied, if the clipboard can't be
@@ -103,7 +104,7 @@ public sealed class SecureClipboard
 
 	private bool Failed(string strWhat)
 	{
-		StatusChanged?.Invoke($"{strWhat} not copied: another program is using the clipboard. Try again.");
+		StatusChanged?.Invoke(T("{0} not copied: another program is using the clipboard. Try again.", strWhat));
 		return false;
 	}
 
@@ -176,5 +177,5 @@ public sealed class SecureClipboard
 	}
 
 	private void Report() =>
-		StatusChanged?.Invoke($"{m_strWhat} copied · clipboard clears in {m_nSecondsLeft} s");
+		StatusChanged?.Invoke(T("{0} copied · clipboard clears in {1} s", m_strWhat, m_nSecondsLeft));
 }

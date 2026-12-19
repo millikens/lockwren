@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using static Lockwren.Services.Lang;
 
 namespace Lockwren.Views;
 
@@ -90,7 +91,7 @@ public static class Dialogs
 		var tb = new TextBox { Text = strInitial };
 		var ok = new Button { Content = strOk, MinWidth = 96, HorizontalContentAlignment = HorizontalAlignment.Center, IsDefault = true };
 		ok.Classes.Add("accent");
-		var cancel = new Button { Content = "Cancel", MinWidth = 96, HorizontalContentAlignment = HorizontalAlignment.Center };
+		var cancel = new Button { Content = T("Cancel"), MinWidth = 96, HorizontalContentAlignment = HorizontalAlignment.Center };
 
 		void UpdateOk() => ok.IsEnabled = !string.IsNullOrWhiteSpace(tb.Text);
 		tb.TextChanged += (_, _) => UpdateOk();
@@ -122,5 +123,5 @@ public static class Dialogs
 	}
 
 	public static Task ShowErrorAsync(Window owner, string strTitle, string strMessage) =>
-		AskAsync(owner, strTitle, strMessage, "OK");
+		AskAsync(owner, strTitle, strMessage, T("OK"));
 }

@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using KeePassLib;
 using KeePassLib.Security;
+using static Lockwren.Services.Lang;
 
 namespace Lockwren.Services;
 
@@ -130,28 +131,28 @@ public static class Totp
 	{
 		strError = null;
 		string s = strInput.Trim();
-		if(s.Length == 0) { strError = "Paste the setup key or otpauth:// link."; return null; }
+		if(s.Length == 0) { strError = T("Paste the setup key or otpauth:// link."); return null; }
 
 		if(s.StartsWith("key=", StringComparison.OrdinalIgnoreCase)) return ParseKeeOtp(s, out strError);
 		if(!s.StartsWith("otpauth:", StringComparison.OrdinalIgnoreCase))
 		{
 			byte[]? pb = DecodeBase32(s);
-			if(pb == null || pb.Length == 0) { strError = "That isn't a setup key. It should be letters A–Z and digits 2–7."; return null; }
+			if(pb == null || pb.Length == 0) { strError = T("That isn't a setup key. It should be letters A–Z and digits 2–7."); return null; }
 			if(pb.Length < 10) // 80 bits, the shortest sites use; shorter is likely a partial paste
 			{
 				CryptographicOperations.ZeroMemory(pb);
-				strError = "That key is too short. Setup keys are at least 16 characters long.";
+				strError = T("That key is too short. Setup keys are at least 16 characters long.");
 				return null;
 			}
 			return new TotpSettings { Secret = pb };
 		}
 
-		if(!Uri.TryCreate(s, UriKind.Absolute, out Uri? u)) { strError = "That otpauth:// link can't be read."; return null; }
+		if(!Uri.TryCreate(s, UriKind.Absolute, out Uri? u)) { strError = T("That otpauth:// link can't be read."); return null; }
 		if(!u.Host.Equals("totp", StringComparison.OrdinalIgnoreCase))
 		{
 			strError = u.Host.Equals("hotp", StringComparison.OrdinalIgnoreCase)
-				? "This is a counter-based (HOTP) code. Only time-based codes are supported."
-				: "That otpauth:// link isn't for a time-based code.";
+				? T("This is a counter-based (HOTP) code. Only time-based codes are supported.")
+				: T("That otpauth:// link isn't for a time-based code.");
 			return null;
 		}
 
@@ -166,7 +167,7 @@ public static class Totp
 		var t = new TotpSettings();
 		if(!d.TryGetValue("secret", out string? strSecret) || DecodeBase32(strSecret) is not byte[] pbSecret || pbSecret.Length == 0)
 		{
-			strError = "The link has no valid secret.";
+			strError = T("The link has no valid secret.");
 			return null;
 		}
 		t.Secret = pbSecret;
@@ -179,13 +180,13 @@ public static class Totp
 				case "SHA1": break;
 				case "SHA256": t.Algorithm = TotpAlgorithm.Sha256; break;
 				case "SHA512": t.Algorithm = TotpAlgorithm.Sha512; break;
-				default: t.Clear(); strError = $"The algorithm “{strAlg}” isn't supported."; return null;
+				default: t.Clear(); strError = T("The algorithm “{0}” isn't supported.", strAlg); return null;
 			}
 		}
 		// Steam codes are 5 characters, whatever the digits say
 		if(d.TryGetValue("encoder", out string? strEnc) && strEnc.Equals("steam", StringComparison.OrdinalIgnoreCase)) { t.Steam = true; t.Digits = 5; }
 
-		if(Valid(t) == null) { strError = "The link asks for a code length or period that isn't supported."; return null; }
+		if(Valid(t) == null) { strError = T("The link asks for a code length or period that isn't supported."); return null; }
 		return t;
 	}
 
@@ -265,7 +266,7 @@ public static class Totp
 	/// import write it: key=BASE32&amp;size=6&amp;step=30&amp;otpHashMode=Sha256.</summary>
 	private static TotpSettings? ParseKeeOtp(string s, out string? strError)
 	{
-		strError = "That KeeOtp setting can't be read.";
+		strError = T("That KeeOtp setting can't be read.");
 		var d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 		foreach(string strPart in s.Split('&', StringSplitOptions.RemoveEmptyEntries))
 		{

@@ -44,6 +44,9 @@ public sealed class AppSettings
 	/// <summary>System (follow the OS), Light or Dark.</summary>
 	public string Theme { get; set; } = "System";
 
+	/// <summary>A code from Lang.Languages, or empty to follow the system.</summary>
+	public string Language { get; set; } = string.Empty;
+
 	private static readonly string g_strDefaultPath = Path.Combine(
 		Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
 		"Lockwren", "settings.json");
@@ -74,6 +77,7 @@ public sealed class AppSettings
 				s.TrustedAutoTypeSequences ??= new List<string>();
 				s.AutoTypeHotkey ??= string.Empty;
 				s.Theme ??= "System";
+				s.Language ??= string.Empty;
 				s.AutoLockMinutes = Math.Clamp(s.AutoLockMinutes, 0, 24 * 60);
 				return s;
 			}

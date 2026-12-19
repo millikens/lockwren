@@ -1,6 +1,7 @@
 using KeePassLib;
 using Lockwren.Services;
 using Lockwren.Views;
+using static Lockwren.Services.Lang;
 
 namespace Lockwren;
 
@@ -119,15 +120,18 @@ public partial class MainWindow : IBrowserHost
 		BringForBrowser();
 	}
 
-	Task<string?> IBrowserHost.AskConnectionNameAsync() => AskForBrowserAsync(() => Dialogs.PromptAsync(this, "Connect a browser?",
-		$"A program on this computer, presenting itself as the KeePassXC-Browser extension, wants to connect to {m_vm?.FileName}. " +
-		"If you just chose Connect in the extension, give it a name you'll recognise, such as the browser and computer. Otherwise, cancel.",
-		string.Empty, "Connect"), null);
+	Task<string?> IBrowserHost.AskConnectionNameAsync() => AskForBrowserAsync(() => Dialogs.PromptAsync(this, T("Connect a browser?"),
+		T("A program on this computer, presenting itself as the KeePassXC-Browser extension, wants to connect to {0}. If you just chose Connect in the extension, give it a name you'll recognise, such as the browser and computer. Otherwise, cancel.",
+			m_vm?.FileName),
+		string.Empty, T("Connect")), null);
 
 	Task<bool> IBrowserHost.ConfirmReplaceConnectionAsync(string strName) => AskForBrowserAsync(async () =>
-		await Dialogs.AskCarefullyAsync(this, "Replace a connection?",
-			$"A browser named “{strName}” is already connected. Replacing it disconnects that browser. Replace it with this one?",
-			"Replace", "Cancel") == "Replace", false);
+	{
+		string strReplace = T("Replace");
+		return await Dialogs.AskCarefullyAsync(this, T("Replace a connection?"),
+			T("A browser named “{0}” is already connected. Replacing it disconnects that browser. Replace it with this one?", strName),
+			strReplace, T("Cancel")) == strReplace;
+	}, false);
 
 	Task<(IReadOnlyList<PwEntry> Allowed, bool Remember)> IBrowserHost.AskAccessAsync(string strHost, string? strFormHost, IReadOnlyList<PwEntry> l) =>
 		AskForBrowserAsync(() => BrowserDialogs.AskAccessAsync(this, strHost, strFormHost, l), ((IReadOnlyList<PwEntry>)Array.Empty<PwEntry>(), false));
@@ -140,49 +144,60 @@ public partial class MainWindow : IBrowserHost
 	}
 
 	Task<bool> IBrowserHost.ConfirmUpdateAsync(PwEntry pe, string strHost) => AskForBrowserAsync(async () =>
-		await Dialogs.AskCarefullyAsync(this, "Update this login?",
-			$"{strHost} wants to save a new username and password in “{Quote(pe.Strings.ReadSafe(PwDefs.TitleField))}”. The old ones stay in its history.",
-			"Update", "Cancel") == "Update", false);
+	{
+		string strUpdate = T("Update");
+		return await Dialogs.AskCarefullyAsync(this, T("Update this login?"),
+			T("{0} wants to save a new username and password in “{1}”. The old ones stay in its history.", strHost, Quote(pe.Strings.ReadSafe(PwDefs.TitleField))),
+			strUpdate, T("Cancel")) == strUpdate;
+	}, false);
 
 	Task<bool> IBrowserHost.ConfirmCreateGroupAsync(string strPath) => AskForBrowserAsync(async () =>
-		await Dialogs.AskCarefullyAsync(this, "Create a group?", $"The browser wants to save logins in a new group, “{Quote(strPath)}”.",
-			"Create", "Cancel") == "Create", false);
+	{
+		string strCreate = T("Create");
+		return await Dialogs.AskCarefullyAsync(this, T("Create a group?"), T("The browser wants to save logins in a new group, “{0}”.", Quote(strPath)),
+			strCreate, T("Cancel")) == strCreate;
+	}, false);
 
 	Task<bool> IBrowserHost.ConfirmDeleteAsync(PwEntry pe, bool bPermanent) => AskForBrowserAsync(async () =>
-		await Dialogs.AskCarefullyAsync(this, "Delete this entry?",
-			$"The browser wants to delete “{Quote(pe.Strings.ReadSafe(PwDefs.TitleField))}”. " +
-			(bPermanent ? "This database has no recycle bin, so it's deleted for good." : "It goes to the recycle bin."),
-			"Delete", "Cancel") == "Delete", false);
+	{
+		string strDelete = T("Delete");
+		string strTitle = Quote(pe.Strings.ReadSafe(PwDefs.TitleField));
+		return await Dialogs.AskCarefullyAsync(this, T("Delete this entry?"),
+			bPermanent ? T("The browser wants to delete “{0}”. This database has no recycle bin, so it's deleted for good.", strTitle)
+				: T("The browser wants to delete “{0}”. It goes to the recycle bin.", strTitle),
+			strDelete, T("Cancel")) == strDelete;
+	}, false);
 
 	/// <summary>"for example.com", or "for example.com (asked by login.example.com)"
 	/// when a page asks for the domain above it.</summary>
 	private static string Site(string strRpId, string strHost) =>
-		strHost == strRpId ? strRpId : $"{strRpId} (asked by {strHost})";
+		strHost == strRpId ? strRpId : T("{0} (asked by {1})", strRpId, strHost);
 
 	Task<(bool Ok, PwEntry? Update)> IBrowserHost.ConfirmPasskeyAsync(string strRpId, string strHost, string strUserName, IReadOnlyList<Passkey> sameAccount) =>
 		AskForBrowserAsync(async () =>
 		{
-			string strWho = strUserName.Length > 0 ? $"“{Quote(strUserName)}”" : "you";
+			string strSite = Site(strRpId, strHost);
 			Passkey? same = sameAccount.FirstOrDefault();
 			if(same == null)
 			{
-				string? s = await Dialogs.AskCarefullyAsync(this, "Save a passkey?",
-					$"{Site(strRpId, strHost)} wants to create a passkey for {strWho}. Lockwren keeps it in this database, so it signs you in wherever the database is.",
-					"Cancel", "Save passkey");
-				return (s == "Save passkey", (PwEntry?)null);
+				string strSave = T("Save passkey");
+				string? s = await Dialogs.AskCarefullyAsync(this, T("Save a passkey?"),
+					strUserName.Length > 0
+						? T("{0} wants to create a passkey for “{1}”. Lockwren keeps it in this database, so it signs you in wherever the database is.", strSite, Quote(strUserName))
+						: T("{0} wants to create a passkey for you. Lockwren keeps it in this database, so it signs you in wherever the database is.", strSite),
+					T("Cancel"), strSave);
+				return (s == strSave, (PwEntry?)null);
 			}
-			string? strChoice = await Dialogs.AskCarefullyAsync(this, "You already have a passkey here",
-				$"{Site(strRpId, strHost)} wants a new passkey for {strWho}, and this database already has one for that account, " +
-				$"in “{Quote(same.Entry.Strings.ReadSafe(PwDefs.TitleField))}”.\n\n" +
-				"Keep both, or replace the old one? Replacing deletes the old passkey from this database (its entry's history keeps a copy). " +
-				"The site may still list it, but you won't be able to sign in with it.",
-				"Cancel", "Replace", "Keep both");
-			return strChoice switch
-			{
-				"Replace" => (true, same.Entry),
-				"Keep both" => (true, null),
-				_ => (false, null)
-			};
+			string strTitle = Quote(same.Entry.Strings.ReadSafe(PwDefs.TitleField));
+			string strReplace = T("Replace"), strKeepBoth = T("Keep both");
+			string? strChoice = await Dialogs.AskCarefullyAsync(this, T("You already have a passkey here"),
+				(strUserName.Length > 0
+					? T("{0} wants a new passkey for “{1}”, and this database already has one for that account, in “{2}”.", strSite, Quote(strUserName), strTitle)
+					: T("{0} wants a new passkey for you, and this database already has one for that account, in “{1}”.", strSite, strTitle)) +
+				"\n\n" + T("Keep both, or replace the old one? Replacing deletes the old passkey from this database (its entry's history keeps a copy). The site may still list it, but you won't be able to sign in with it."),
+				T("Cancel"), strReplace, strKeepBoth);
+			if(strChoice == strReplace) return (true, same.Entry);
+			return (strChoice == strKeepBoth, (PwEntry?)null);
 		}, (false, null));
 
 	Task<Passkey?> IBrowserHost.ChoosePasskeyAsync(string strRpId, string strHost, IReadOnlyList<Passkey> l) =>
@@ -191,9 +206,9 @@ public partial class MainWindow : IBrowserHost
 	Task IBrowserHost.ShowPasskeyExistsAsync(string strRpId, string strHost) =>
 		AskForBrowserAsync(async () =>
 		{
-			await Dialogs.AskCarefullyAsync(this, "You already have a passkey here",
-				$"{Site(strRpId, strHost)} wanted to create a passkey, but you already have one for it in this database. Use that one to sign in.",
-				"OK");
+			await Dialogs.AskCarefullyAsync(this, T("You already have a passkey here"),
+				T("{0} wanted to create a passkey, but you already have one for it in this database. Use that one to sign in.", Site(strRpId, strHost)),
+				T("OK"));
 			return true;
 		}, false);
 

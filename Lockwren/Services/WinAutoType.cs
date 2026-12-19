@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Text;
 using KeePassLib;
+using static Lockwren.Services.Lang;
 
 namespace Lockwren.Services;
 
@@ -76,13 +77,13 @@ internal static class WinAutoType
 	public static void Cancel() => g_bCancel = true;
 
 	private static volatile bool g_bCancel;
-	private const string Stopped = "Stopped: another window came to the front.";
-	private const string Cancelled = "Stopped: Lockwren locked.";
-	private const string Blocked = "Windows didn't let Lockwren type there. Programs running as administrator can't be typed into from Lockwren.";
+	private static string Stopped => T("Stopped: another window came to the front.");
+	private static string Cancelled => T("Stopped: Lockwren locked.");
+	private static string Blocked => T("Windows didn't let Lockwren type there. Programs running as administrator can't be typed into from Lockwren.");
 
 	public static async Task<string?> TypeAsync(IntPtr hTarget, PwEntry pe, List<AtAction> l)
 	{
-		if(IsTyping) return "Lockwren is already typing.";
+		if(IsTyping) return T("Lockwren is already typing.");
 		IsTyping = true;
 		g_bCancel = false;
 		try { return await TypeCoreAsync(hTarget, pe, l); }
@@ -158,7 +159,7 @@ internal static class WinAutoType
 
 	private static async Task<string?> TypeCoreAsync(IntPtr hTarget, PwEntry pe, List<AtAction> l)
 	{
-		if(!IsWindow(hTarget)) return "The window to type into has closed.";
+		if(!IsWindow(hTarget)) return T("The window to type into has closed.");
 		if(IsIconic(hTarget)) ShowWindow(hTarget, SW_RESTORE);
 		SetForegroundWindow(hTarget);
 
@@ -170,7 +171,7 @@ internal static class WinAutoType
 			while(GetForegroundWindow() != hTarget || ModifiersDown())
 			{
 				if(sw.ElapsedMilliseconds > 3000)
-					return GetForegroundWindow() != hTarget ? "Couldn't bring the window to the front." : "Let go of Ctrl, Shift and Alt, then try again.";
+					return GetForegroundWindow() != hTarget ? T("Couldn't bring the window to the front.") : T("Let go of Ctrl, Shift and Alt, then try again.");
 				Thread.Sleep(20);
 			}
 			Thread.Sleep(50);
@@ -197,7 +198,7 @@ internal static class WinAutoType
 						try
 						{
 							if(AutoTypeSequence.IsSingleLineField(a.Text) && v.Any(char.IsControl))
-								return $"Stopped: the {FieldName(a.Text)} has a line break or tab in it, which would be typed as Enter or Tab.";
+								return LineBreakIn(a.Text);
 							if(TypeChars(v, hTarget, nDelay) is string s2) return s2;
 						}
 						finally { Array.Clear(v); }
@@ -218,9 +219,13 @@ internal static class WinAutoType
 		});
 	}
 
-	private static string FieldName(string strField) => strField switch
+	/// <summary>Why typing stopped at a single-line field with a line break or tab in it.</summary>
+	private static string LineBreakIn(string strField) => strField switch
 	{
-		PwDefs.UserNameField => "username", PwDefs.PasswordField => "password", PwDefs.UrlField => "website", _ => "title"
+		PwDefs.UserNameField => T("Stopped: the username has a line break or tab in it, which would be typed as Enter or Tab."),
+		PwDefs.PasswordField => T("Stopped: the password has a line break or tab in it, which would be typed as Enter or Tab."),
+		PwDefs.UrlField => T("Stopped: the website has a line break or tab in it, which would be typed as Enter or Tab."),
+		_ => T("Stopped: the title has a line break or tab in it, which would be typed as Enter or Tab.")
 	};
 
 	/// <summary>Null when typed, else why it stopped.</summary>

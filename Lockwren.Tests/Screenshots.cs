@@ -94,7 +94,7 @@ internal static partial class Program
 		yield return ("weak-passwords", async () =>
 		{
 			(MainWindow w, DatabaseViewModel vm) = await OpenSample();
-			vm.SelectedNav = vm.Nav.First(n => n.Label == "Weak passwords");
+			vm.SelectedNav = vm.Nav.First(n => n.Label == Lang.T("Weak passwords"));
 			await Settle();
 			await Render(w, "weak-passwords");
 		});
@@ -204,11 +204,11 @@ internal static partial class Program
 	private static async Task ShotWeak()
 	{
 		(MainWindow w, DatabaseViewModel vm) = await OpenSample();
-		vm.SelectedNav = vm.Nav.First(n => n.Label == "Weak passwords");
+		vm.SelectedNav = vm.Nav.First(n => n.Label == Lang.T("Weak passwords"));
 		await Settle();
 		var v = (Control)Host(w)!;
 		var nav = Find<ListBox>(v, "NavList");
-		var item = (Control)nav.ContainerFromIndex(vm.Nav.ToList().FindIndex(n => n.Label == "Weak passwords"))!;
+		var item = (Control)nav.ContainerFromIndex(vm.Nav.ToList().FindIndex(n => n.Label == Lang.T("Weak passwords")))!;
 		await Render(w, "weak-passwords", new[] { new Mark(item, 1, Pad: 2) });
 	}
 
@@ -338,12 +338,16 @@ internal static partial class Program
 
 	private static Mark M(Control root, string strName, int n) => new(Find<Control>(root, strName), n);
 
-	/// <summary>The button or label showing exactly this text.</summary>
-	private static Control Text(Control root, string str) =>
-		root.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.IsEffectivelyVisible &&
+	/// <summary>The button or label showing exactly this text, in the
+	/// language the screenshots are taken in.</summary>
+	private static Control Text(Control root, string strEnglish)
+	{
+		string str = Lang.T(strEnglish);
+		return root.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.IsEffectivelyVisible &&
 			(b.Content as string == str || b.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == str)))
 		?? (Control?)root.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(t => t.IsEffectivelyVisible && t.Text == str)
 		?? throw new TestException("no \"" + str + "\"");
+	}
 
 	private static PwEntry Entry(DatabaseViewModel vm, string strTitle) =>
 		vm.Database.RootGroup.GetEntries(true).First(e => e.Strings.ReadSafe(PwDefs.TitleField) == strTitle);
@@ -358,7 +362,7 @@ internal static partial class Program
 	{
 		var w = new MainWindow(s, strPath)
 		{
-			ShowActivated = false, ShowInTaskbar = false, Width = 1180, Height = dHeight,
+			ShowActivated = false, ShowInTaskbar = false, Width = 1280, Height = dHeight, // The width MainWindow opens at
 			WindowStartupLocation = WindowStartupLocation.Manual, Position = new PixelPoint(-4000, -4000)
 		};
 		w.Show();
@@ -393,6 +397,33 @@ internal static partial class Program
 		return new Point((a.X - b.X) / tl.RenderScaling, (a.Y - b.Y) / tl.RenderScaling);
 	}
 
+	/// <summary>Prints each line of text that doesn't fit the room it was
+	/// given, so a long translation that gets cut off shows up.</summary>
+	private static void ReportClipped(TopLevel tl, string strShot)
+	{
+		var seen = new HashSet<string>();
+		foreach(TextBlock t in tl.GetVisualDescendants().OfType<TextBlock>())
+		{
+			string str = t.Text ?? string.Empty;
+			if(str.Length == 0 || !t.IsEffectivelyVisible || t.TextWrapping != TextWrapping.NoWrap || !seen.Add(str)) continue;
+			var ft = new FormattedText(str, System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
+				new Typeface(t.FontFamily, t.FontStyle, t.FontWeight, t.FontStretch), t.FontSize, null);
+			double dNeed = ft.WidthIncludingTrailingWhitespace + t.Padding.Left + t.Padding.Right;
+			if(dNeed > t.Bounds.Width + 1)
+				Console.WriteLine($"      clipped in {strShot}: \"{str.Replace("\n", " / ")}\" needs {dNeed:0}, has {t.Bounds.Width:0}");
+			// Or given the room, but cut off by what it's in, such as a text box's hint
+			else if(t.GetVisualAncestors().OfType<Control>().FirstOrDefault(c => c.ClipToBounds || c is Avalonia.Controls.Presenters.ScrollContentPresenter) is Control clip &&
+				t.TranslatePoint(new Point(), clip) is Point p && p.X + dNeed > clip.Bounds.Width + 1)
+				Console.WriteLine($"      cut off in {strShot}: \"{str.Replace("\n", " / ")}\" needs {p.X + dNeed:0}, has {clip.Bounds.Width:0}");
+		}
+		foreach(Control c in tl.GetVisualDescendants().OfType<Control>().Where(c => c is Button or TextBox or ComboBox && c.IsEffectivelyVisible))
+		{
+			if(c.GetVisualAncestors().Any(a => a is ScrollViewer)) continue;
+			if(c.TranslatePoint(new Point(c.Bounds.Width, 0), tl) is Point pRight && pRight.X > tl.ClientSize.Width + 1)
+				Console.WriteLine($"      off the window in {strShot}: {c.GetType().Name} {c.Name} {(c as ContentControl)?.Content as string}");
+		}
+	}
+
 	/// <summary>Saves the window at twice its size, with any open popups drawn
 	/// where they are, numbered marks, and cut down to one control if asked.</summary>
 	private static async Task Render(TopLevel tl, string strName, Mark[]? vMarks = null, TopLevel[]? vPopups = null, Control? crop = null,
@@ -401,6 +432,8 @@ internal static partial class Program
 		await Settle();
 		foreach(Control t in tl.GetVisualDescendants().OfType<Control>().Where(c => c.Name == "Toast")) t.IsVisible = false; // Status notices
 		await Settle();
+		ReportClipped(tl, strName);
+		foreach(TopLevel pop in vPopups ?? Array.Empty<TopLevel>()) ReportClipped(pop, strName);
 		const double Scale = 2;
 		var dpi = new Vector(96 * Scale, 96 * Scale);
 		Size size = tl.ClientSize;

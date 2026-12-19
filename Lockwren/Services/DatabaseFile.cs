@@ -1,13 +1,14 @@
 using System.Security.Cryptography;
 using KeePassLib;
 using KeePassLib.Serialization;
+using static Lockwren.Services.Lang;
 
 namespace Lockwren.Services;
 
 /// <summary>The file on disk is not the one this app last read or wrote.</summary>
 public sealed class DatabaseChangedException : IOException
 {
-	public DatabaseChangedException() : base("The file was changed by another program or device.") { }
+	public DatabaseChangedException() : base(T("The file was changed by another program or device.")) { }
 }
 
 /// <summary>Writes database files so that a crash, a full disk or a change
@@ -86,7 +87,7 @@ public static class DatabaseFile
 		catch(Exception ex) when(strCopy != null)
 		{
 			try { File.Copy(strCopy, strPath, true); }
-			catch(Exception) { throw new IOException($"{ex.Message} The previous version is kept in {strCopy}.", ex); }
+			catch(Exception) { throw new IOException(T("{0} The previous version is kept in {1}.", ex.Message, strCopy), ex); }
 			try { File.Delete(strCopy); } catch(Exception) { }
 			throw;
 		}
@@ -95,9 +96,10 @@ public static class DatabaseFile
 		// file is in place by now, so say so: this isn't "nothing was saved"
 		byte[]? pbWritten = Hash(strPath);
 		if(pbWritten == null || !pbWritten.AsSpan().SequenceEqual(pd.HashOfFileOnDisk))
-			throw new IOException("The file was saved, but reading it back gave something different: it may be damaged, " +
-				"or a sync program changed it at once. Keep Lockwren open and save again." +
-				(strCopy != null ? $" The previous version is kept in {strCopy}." : string.Empty));
+		{
+			string strMessage = T("The file was saved, but reading it back gave something different: it may be damaged, or a sync program changed it at once. Keep Lockwren open and save again.");
+			throw new IOException(strCopy != null ? T("{0} The previous version is kept in {1}.", strMessage, strCopy) : strMessage);
+		}
 		if(strCopy != null) { try { File.Delete(strCopy); } catch(Exception) { } }
 		return pbWritten;
 	}

@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using Avalonia.Controls;
+using static Lockwren.Services.Lang;
 
 namespace Lockwren.Services;
 
@@ -21,16 +22,17 @@ internal static class WinHotkey
 		{
 			switch(strPart.ToUpperInvariant())
 			{
-				case "CTRL" or "CONTROL": uMods |= MOD_CONTROL; continue;
+				// German keyboards say Strg and Umschalt, and so do Lockwren's German texts
+				case "CTRL" or "CONTROL" or "STRG": uMods |= MOD_CONTROL; continue;
 				case "ALT": uMods |= MOD_ALT; continue;
-				case "SHIFT": uMods |= MOD_SHIFT; continue;
+				case "SHIFT" or "UMSCHALT": uMods |= MOD_SHIFT; continue;
 				case "WIN": uMods |= MOD_WIN; continue;
 			}
 			if(uVk != 0) return null; // Two keys
 			string s = strPart.ToUpperInvariant();
 			if(s.Length == 1 && s[0] is (>= 'A' and <= 'Z') or (>= '0' and <= '9')) uVk = s[0];
 			else if(s.Length is 2 or 3 && s[0] == 'F' && int.TryParse(s[1..], out int n) && n is >= 1 and <= 24) uVk = (uint)(0x70 + n - 1);
-			else if(s is "INSERT" or "INS") uVk = 0x2D;
+			else if(s is "INSERT" or "INS" or "EINFG") uVk = 0x2D;
 			else if(s is "PAUSE") uVk = 0x13;
 			else return null;
 		}
@@ -43,11 +45,11 @@ internal static class WinHotkey
 	public static string? Register(Window w, string strHotkey, Action<IntPtr> aPressed)
 	{
 		IntPtr hWnd = w.TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
-		if(hWnd == IntPtr.Zero) return "The window isn't ready.";
-		if(Parse(strHotkey) is not var (uMods, uVk)) return $"“{strHotkey}” isn't a shortcut Lockwren can use. It needs Ctrl or Alt and a letter, digit or F-key.";
+		if(hWnd == IntPtr.Zero) return T("The window isn't ready.");
+		if(Parse(strHotkey) is not var (uMods, uVk)) return T("“{0}” isn't a shortcut Lockwren can use. It needs Ctrl or Alt and a letter, digit or F-key.", strHotkey);
 
 		if(TypedCharacter(uMods, uVk) is string strChar)
-			return $"{strHotkey} isn't used: on your keyboard it types “{strChar}” (AltGr is Ctrl+Alt). Choose another auto-type shortcut in Settings.";
+			return T("{0} isn't used: on your keyboard it types “{1}” (AltGr is Ctrl+Alt). Choose another auto-type shortcut in Settings.", strHotkey, strChar);
 
 		Win32Properties.AddWndProcHookCallback(w, (IntPtr _, uint uMsg, IntPtr wParam, IntPtr _, ref bool bHandled) =>
 		{
@@ -61,7 +63,7 @@ internal static class WinHotkey
 			return IntPtr.Zero;
 		});
 		if(!RegisterHotKey(hWnd, HotkeyId, uMods | MOD_NOREPEAT, uVk))
-			return $"Another program already uses {strHotkey}. Close it (classic KeePass uses the same shortcut), or choose another in Settings.";
+			return T("Another program already uses {0}. Close it (classic KeePass uses the same shortcut), or choose another in Settings.", strHotkey);
 		w.Closed += (_, _) => UnregisterHotKey(hWnd, HotkeyId);
 		StartHook(uMods, uVk);
 		return null;

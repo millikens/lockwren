@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:Lockwren.Services"
              x:Class="Lockwren.Views.UnlockView">
   <UserControl.Styles>
     <Style Selector="TextBlock.brandPoint">
@@ -62,7 +63,7 @@
         <StackPanel VerticalAlignment="Top" Spacing="20">
           <!-- Lockwren mark: the wren from the app icon, with the eye and keyhole cut through -->
           <Path Width="72" Height="66" Stretch="Uniform" Fill="White" HorizontalAlignment="Left"
-                AutomationProperties.Name="Lockwren logo">
+                AutomationProperties.Name="{l:T 'Lockwren logo'}">
             <Path.Data>
               <CombinedGeometry GeometryCombineMode="Exclude">
                 <CombinedGeometry.Geometry1>
@@ -84,7 +85,7 @@
                        AutomationProperties.Name="Lockwren">
               <Run Text="Lock" /><Run Text="wren" Foreground="#A9D1F7" />
             </TextBlock>
-            <TextBlock Text="Your passwords, encrypted and kept only where you choose."
+            <TextBlock Text="{l:T 'Your passwords, encrypted and kept only where you choose.'}"
                        FontSize="15" Foreground="#E6FFFFFF" TextWrapping="Wrap" MaxWidth="280"
                        HorizontalAlignment="Left" LineHeight="22" />
           </StackPanel>
@@ -93,15 +94,15 @@
         <StackPanel VerticalAlignment="Bottom" Spacing="12">
           <StackPanel Orientation="Horizontal">
             <Path x:Name="Check1" Classes="brandCheck" />
-            <TextBlock Classes="brandPoint" Text="AES-256 or ChaCha20 encryption" />
+            <TextBlock Classes="brandPoint" Text="{l:T 'AES-256 or ChaCha20 encryption'}" />
           </StackPanel>
           <StackPanel Orientation="Horizontal">
             <Path x:Name="Check2" Classes="brandCheck" />
-            <TextBlock Classes="brandPoint" Text="Argon2 protects your master password" />
+            <TextBlock Classes="brandPoint" Text="{l:T 'Argon2 protects your master password'}" />
           </StackPanel>
           <StackPanel Orientation="Horizontal">
             <Path x:Name="Check3" Classes="brandCheck" />
-            <TextBlock Classes="brandPoint" Text="Works offline, no account needed" />
+            <TextBlock Classes="brandPoint" Text="{l:T 'Works offline, no account needed'}" />
           </StackPanel>
           <!-- Filled in from the app and KeePassLib versions -->
           <TextBlock x:Name="VersionText" FontSize="12" LineHeight="18"
@@ -115,13 +116,13 @@
       <ScrollViewer>
         <StackPanel Width="400" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,40" Spacing="22">
           <StackPanel Spacing="6">
-            <TextBlock x:Name="Heading" Text="Welcome back" FontSize="28" FontWeight="SemiBold" />
+            <TextBlock x:Name="Heading" Text="{l:T 'Welcome back'}" FontSize="28" FontWeight="SemiBold" />
             <TextBlock x:Name="Subheading" Foreground="{DynamicResource KpSubtle}" FontSize="14" TextWrapping="Wrap" />
           </StackPanel>
 
           <!-- Database -->
           <StackPanel>
-            <TextBlock x:Name="DatabaseLabel" Text="Database" Classes="fieldLabel" />
+            <TextBlock x:Name="DatabaseLabel" Text="{l:T 'Database'}" Classes="fieldLabel" />
             <Button x:Name="DatabaseButton" Classes="databasePicker" Click="OnDatabaseButton">
               <Grid ColumnDefinitions="Auto,*,Auto">
                 <Path x:Name="DatabaseIcon" Classes="icon" Width="22" Height="22" Margin="0,0,12,0" />
@@ -136,14 +137,14 @@
 
           <!-- Master password -->
           <StackPanel>
-            <TextBlock Text="Master password" Classes="fieldLabel" />
+            <TextBlock Text="{l:T 'Master password'}" Classes="fieldLabel" />
             <TextBox x:Name="PasswordBox" Classes="large secret" PasswordChar="•" IsUndoEnabled="False">
               <TextBox.InnerLeftContent>
                 <Path x:Name="KeyIcon" Classes="icon" Margin="12,0,2,0" Opacity="0.7" />
               </TextBox.InnerLeftContent>
               <TextBox.InnerRightContent>
                 <ToggleButton x:Name="RevealToggle" Classes="iconButton" IsCheckedChanged="OnRevealChanged"
-                              ToolTip.Tip="Show password">
+                              ToolTip.Tip="{l:T 'Show password'}">
                   <Path x:Name="RevealIcon" Classes="icon" />
                 </ToggleButton>
               </TextBox.InnerRightContent>
@@ -155,7 +156,7 @@
 
           <!-- New database: confirm password -->
           <StackPanel x:Name="ConfirmPanel" IsVisible="False">
-            <TextBlock Text="Repeat master password" Classes="fieldLabel" />
+            <TextBlock Text="{l:T 'Repeat master password'}" Classes="fieldLabel" />
             <TextBox x:Name="ConfirmBox" Classes="large secret" PasswordChar="•" IsUndoEnabled="False" />
             <ProgressBar x:Name="NewStrengthBar" Minimum="0" Maximum="1" Height="4" MinHeight="4" Margin="0,10,0,4" />
             <TextBlock x:Name="NewStrengthText" Classes="caption" />
@@ -163,17 +164,17 @@
 
           <!-- Optional key file -->
           <StackPanel>
-            <Button x:Name="AddKeyFileButton" Content="Use a key file as well" Classes="link" Click="OnChooseKeyFile" />
+            <Button x:Name="AddKeyFileButton" Content="{l:T 'Use a key file as well'}" Classes="link" Click="OnChooseKeyFile" />
             <Border x:Name="KeyFileRow" IsVisible="False" Background="{DynamicResource KpChipBg}" CornerRadius="6" Padding="12,8">
               <Grid ColumnDefinitions="Auto,*,Auto">
                 <Path x:Name="KeyFileIcon" Classes="icon" Margin="0,0,10,0" />
                 <TextBlock x:Name="KeyFileText" Grid.Column="1" VerticalAlignment="Center" TextTrimming="PathSegmentEllipsis" />
-                <Button Grid.Column="2" Content="Remove" Classes="link" Margin="12,0,0,0" Click="OnRemoveKeyFile" />
+                <Button Grid.Column="2" Content="{l:T 'Remove'}" Classes="link" Margin="12,0,0,0" Click="OnRemoveKeyFile" />
               </Grid>
             </Border>
           </StackPanel>
 
-          <Button x:Name="PrimaryButton" Classes="accent" Content="Unlock" IsDefault="True"
+          <Button x:Name="PrimaryButton" Classes="accent" Content="{l:T 'Unlock'}" IsDefault="True"
                   HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                   MinHeight="42" FontSize="15" FontWeight="SemiBold" Click="OnPrimary" />
 

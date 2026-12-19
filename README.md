@@ -121,6 +121,11 @@ Lockwren 26.1.0 is built on **KeePass 2.62** by Dominik Reichl.
 - Passkeys, through the same extension: sites can create them in Lockwren
   and sign you in with them, and they're kept in the database the way
   KeePassXC keeps them.
+- 28 languages: most of Europe's, plus Swahili, Japanese, Chinese,
+  Esperanto and Klingon. Lockwren follows the system's language or the one
+  chosen in Settings. Where KeePass and KeePassXC have the language, the
+  wording was checked against their own translations, so terms match what
+  their users already know.
 - Also there, as in classic KeePass: one-time codes, auto-type with a global
   shortcut, attachments and custom fields, changing the master key or key
   file, importing from CSV or another KeePass database, and exporting to CSV.
@@ -157,8 +162,11 @@ Lockwren is new, so set your expectations accordingly:
   KeePass's, but the app around it is new code. An in-house review in
   December 2026 found 52 problems, now fixed or explained:
   [docs/security-review-2026-12.md](docs/security-review-2026-12.md).
-- **Not there yet:** auto-type outside Windows, plugins, translations, and
-  code-signed installers.
+- **The translations are new.** Native speakers haven't reviewed them yet.
+  If something reads wrong in your language, please
+  [open an issue](https://github.com/millikens/lockwren/issues).
+- **Not there yet:** auto-type outside Windows and code-signed installers.
+  Plugins are left out on purpose.
 
 Keep a backup of your database, and keep classic KeePass at hand while
 Lockwren matures.
@@ -206,6 +214,7 @@ dotnet run --project Tools\Lockwren.SampleDb -c Release -- test.kdbx <password>
 | `Lockwren/` | `Lockwren.csproj` | The app: views, view models and services. Developer notes are in [Lockwren/README.md](Lockwren/README.md). |
 | `Lockwren.Tests/` | `Lockwren.Tests.csproj` | Security and data-safety tests |
 | `KeePassLib/` | `Lockwren.KeePassLib.csproj` | KeePass 2.62's core library source, built for .NET 11 without Windows Forms |
+| `Tools/Lockwren.Strings/` | `Lockwren.Strings.csproj` | Collects the app's English text into `Lockwren/Translations/en.json` and checks every translation. See [Lockwren/Translations/README.md](Lockwren/Translations/README.md) |
 | `Tools/Lockwren.SampleDb/` | `Lockwren.SampleDb.csproj` | Writes a sample database |
 | `ThirdParty/` | | Avalonia and its dependencies, built from source |
 | `branding/lockwren/` | | The app icon in every size, and `make-icons.ps1`, which draws it |

@@ -5,6 +5,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using KeePassLib;
 using Lockwren.Services;
+using static Lockwren.Services.Lang;
 
 namespace Lockwren.Views;
 
@@ -17,7 +18,7 @@ public static class BrowserDialogs
 	internal static async Task<(IReadOnlyList<PwEntry> Allowed, bool Remember)> AskAccessAsync(Window owner, string strHost, string? strFormHost,
 		IReadOnlyList<PwEntry> l)
 	{
-		var w = NewWindow("Allow access?", 480);
+		var w = NewWindow(T("Allow access?"), 480);
 		var checks = new List<(CheckBox Box, PwEntry Entry)>();
 		var list = new StackPanel { Spacing = 6 };
 		foreach(PwEntry pe in l)
@@ -28,16 +29,16 @@ public static class BrowserDialogs
 			var text = new StackPanel();
 			text.Children.Add(new TextBlock { Text = strUser.Length > 0 ? $"{strTitle} · {strUser}" : strTitle, TextTrimming = TextTrimming.CharacterEllipsis });
 			if(strEntryHost != null && strEntryHost != strHost)
-				text.Children.Add(new TextBlock { Text = "Saved for " + strEntryHost, Opacity = 0.7, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis });
+				text.Children.Add(new TextBlock { Text = T("Saved for {0}", strEntryHost), Opacity = 0.7, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis });
 			var cb = new CheckBox { IsChecked = l.Count == 1, Content = text };
 			checks.Add((cb, pe));
 			list.Children.Add(cb);
 		}
-		var remember = new CheckBox { IsChecked = false, Content = $"Remember my answer for {strHost}" };
+		var remember = new CheckBox { IsChecked = false, Content = T("Remember my answer for {0}", strHost) };
 
-		var allow = Button("Allow", false);
+		var allow = Button(T("Allow"), false);
 		allow.Classes.Add("accent");
-		var deny = Button("Deny", false);
+		var deny = Button(T("Deny"), false);
 		IReadOnlyList<PwEntry> Chosen() => checks.Where(c => c.Box.IsChecked == true).Select(c => c.Entry).ToList();
 		DateTime dtOpened = DateTime.MaxValue;
 		w.Opened += (_, _) => dtOpened = DateTime.UtcNow;
@@ -47,11 +48,11 @@ public static class BrowserDialogs
 		w.KeyDown += (_, e) => { if(e.Key == Key.Escape) { w.Close(null); e.Handled = true; } };
 
 		w.Content = Panel(
-			Heading("Allow access?"),
-			Text($"{strHost} wants to fill in a login from this database. Choose which it may use:"),
+			Heading(T("Allow access?")),
+			Text(T("{0} wants to fill in a login from this database. Choose which it may use:", strHost)),
 			new TextBlock
 			{
-				Text = $"Its login form sends what you type to {strFormHost}, another website.",
+				Text = T("Its login form sends what you type to {0}, another website.", strFormHost),
 				TextWrapping = TextWrapping.Wrap, Foreground = Brushes.DarkOrange, IsVisible = strFormHost != null
 			},
 			new ScrollViewer { Content = list, MaxHeight = 260 },
@@ -66,19 +67,19 @@ public static class BrowserDialogs
 	/// <summary>Which passkey to sign in with; null if cancelled.</summary>
 	internal static Task<Passkey?> PickPasskeyAsync(Window owner, string strSite, IReadOnlyList<Passkey> l)
 	{
-		var w = NewWindow("Sign in with a passkey", 460);
+		var w = NewWindow(T("Sign in with a passkey"), 460);
 		var list = new ListBox { MaxHeight = 280 };
 		foreach(Passkey k in l)
 		{
 			var item = new StackPanel { Spacing = 2, Margin = new Thickness(2, 4), Tag = k };
-			item.Children.Add(new TextBlock { Text = k.UserName.Length > 0 ? k.UserName : "(no username)", FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+			item.Children.Add(new TextBlock { Text = k.UserName.Length > 0 ? k.UserName : T("(no username)"), FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
 			item.Children.Add(new TextBlock { Text = k.Entry.Strings.ReadSafe(PwDefs.TitleField), Opacity = 0.7, TextTrimming = TextTrimming.CharacterEllipsis });
 			list.Items.Add(item);
 		}
 		list.SelectedIndex = 0;
-		var ok = Button("Sign in", false);
+		var ok = Button(T("Sign in"), false);
 		ok.Classes.Add("accent");
-		var cancel = Button("Cancel", false);
+		var cancel = Button(T("Cancel"), false);
 		DateTime dtOpened = DateTime.MaxValue;
 		void Choose() { if(DateTime.UtcNow - dtOpened >= Dialogs.InputGrace && list.SelectedItem is StackPanel { Tag: Passkey k }) w.Close(k); }
 		ok.Click += (_, _) => Choose();
@@ -91,8 +92,8 @@ public static class BrowserDialogs
 		};
 		w.Opened += (_, _) => { dtOpened = DateTime.UtcNow; list.Focus(); (list.ContainerFromIndex(0) as Control)?.Focus(); };
 		w.Content = Panel(
-			Heading("Sign in with a passkey?"),
-			Text(l.Count == 1 ? $"{strSite} wants to sign you in with your passkey." : $"{strSite} wants to sign you in. Choose the passkey to use:"),
+			Heading(T("Sign in with a passkey?")),
+			Text(l.Count == 1 ? T("{0} wants to sign you in with your passkey.", strSite) : T("{0} wants to sign you in. Choose the passkey to use:", strSite)),
 			list,
 			Buttons(cancel, ok));
 		return w.ShowDialog<Passkey?>(owner);
@@ -105,9 +106,9 @@ public static class BrowserDialogs
 	internal static Task ShowSettingsAsync(Window owner, AppSettings s, PwDatabase? pd, Func<bool, string?> setEnabled, Action changed,
 		string? strProblem, Action disconnected)
 	{
-		var w = NewWindow("Browser integration", 520);
+		var w = NewWindow(T("Browser integration"), 520);
 
-		var enable = new CheckBox { IsChecked = s.BrowserIntegration, Content = "Let browsers fill in logins from Lockwren" };
+		var enable = new CheckBox { IsChecked = s.BrowserIntegration, Content = T("Let browsers fill in logins from Lockwren") };
 		var status = Text(string.Empty);
 		status.Opacity = 0.8;
 		var problem = Text(strProblem ?? string.Empty);
@@ -118,10 +119,10 @@ public static class BrowserDialogs
 		{
 			bool bOther = !s.BrowserIntegration && BrowserRegistration.OtherAppRegistered();
 			status.Text = s.BrowserIntegration
-				? "On. In Chrome, Edge, Brave, Vivaldi or Firefox, install the KeePassXC-Browser extension, open it and choose Connect."
+				? T("On. In Chrome, Edge, Brave, Vivaldi or Firefox, install the KeePassXC-Browser extension, open it and choose Connect.")
 				: bOther
-					? "KeePassXC is set up for your browsers now. Switching this on lets Lockwren answer the extension instead; switching it off again gives it back to KeePassXC."
-					: "Uses the KeePassXC-Browser extension, with Lockwren answering it in KeePassXC's place.";
+					? T("KeePassXC is set up for your browsers now. Switching this on lets Lockwren answer the extension instead; switching it off again gives it back to KeePassXC.")
+					: T("Uses the KeePassXC-Browser extension, with Lockwren answering it in KeePassXC's place.");
 		}
 		ShowStatus();
 		enable.IsCheckedChanged += (_, _) =>
@@ -143,12 +144,12 @@ public static class BrowserDialogs
 			var names = pd.CustomData.Select(kv => kv.Key)
 				.Where(k => k.StartsWith(BrowserProtocol.KeyPrefix, StringComparison.Ordinal))
 				.Select(k => k[BrowserProtocol.KeyPrefix.Length..]).OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase).ToList();
-			connected.Children.Add(new TextBlock { Text = "Browsers connected to this database", FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 12, 0, 0) });
-			if(names.Count == 0) { connected.Children.Add(Text("None yet.")); return; }
+			connected.Children.Add(new TextBlock { Text = T("Browsers connected to this database"), FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 12, 0, 0) });
+			if(names.Count == 0) { connected.Children.Add(Text(T("None yet."))); return; }
 			foreach(string strName in names)
 			{
 				string strWhen = pd.CustomData.Get(BrowserProtocol.CreatedPrefix + strName) ?? string.Empty;
-				var remove = new Button { Content = "Disconnect", VerticalAlignment = VerticalAlignment.Center };
+				var remove = new Button { Content = T("Disconnect"), VerticalAlignment = VerticalAlignment.Center };
 				remove.Click += (_, _) =>
 				{
 					pd.CustomData.Remove(BrowserProtocol.KeyPrefix + strName);
@@ -166,7 +167,7 @@ public static class BrowserDialogs
 					Children =
 					{
 						new TextBlock { Text = strName, TextTrimming = TextTrimming.CharacterEllipsis },
-						new TextBlock { Text = strWhen.Length > 0 ? "Connected " + strWhen : string.Empty, Opacity = 0.7, IsVisible = strWhen.Length > 0 }
+						new TextBlock { Text = strWhen.Length > 0 ? T("Connected {0}", strWhen) : string.Empty, Opacity = 0.7, IsVisible = strWhen.Length > 0 }
 					}
 				});
 				connected.Children.Add(row);
@@ -181,9 +182,9 @@ public static class BrowserDialogs
 			sites.Children.Clear();
 			if(pd == null) return;
 			int n = pd.RootGroup.GetEntries(true).Count(pe => pe.CustomData.Exists(BrowserProtocol.EntrySettings));
-			sites.Children.Add(new TextBlock { Text = "Remembered answers", FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 12, 0, 0) });
-			if(n == 0) { sites.Children.Add(Text("None. Lockwren asks each time a site wants a login.")); return; }
-			var forget = new Button { Content = "Forget all", VerticalAlignment = VerticalAlignment.Center };
+			sites.Children.Add(new TextBlock { Text = T("Remembered answers"), FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 12, 0, 0) });
+			if(n == 0) { sites.Children.Add(Text(T("None. Lockwren asks each time a site wants a login."))); return; }
+			var forget = new Button { Content = T("Forget all"), VerticalAlignment = VerticalAlignment.Center };
 			forget.Click += (_, _) =>
 			{
 				foreach(PwEntry pe in pd.RootGroup.GetEntries(true)) pe.CustomData.Remove(BrowserProtocol.EntrySettings);
@@ -193,16 +194,16 @@ public static class BrowserDialogs
 			var row = new DockPanel();
 			DockPanel.SetDock(forget, Dock.Right);
 			row.Children.Add(forget);
-			row.Children.Add(Text($"{(n == 1 ? "1 entry has" : $"{n} entries have")} sites it may or may not be filled in on. " +
-				"Forgetting them makes Lockwren ask again."));
+			row.Children.Add(Text(N(n, "{0} entry has sites it may or may not be filled in on. Forgetting them makes Lockwren ask again.",
+				"{0} entries have sites it may or may not be filled in on. Forgetting them makes Lockwren ask again.")));
 			sites.Children.Add(row);
 		}
 		ShowSites();
 
-		var close = Button("Close", true);
+		var close = Button(T("Close"), true);
 		close.Click += (_, _) => w.Close();
 		w.KeyDown += (_, e) => { if(e.Key == Key.Escape) { w.Close(); e.Handled = true; } };
-		w.Content = Panel(Heading("Browser integration"), enable, status, problem, connected, sites, Buttons(close));
+		w.Content = Panel(Heading(T("Browser integration")), enable, status, problem, connected, sites, Buttons(close));
 		return w.ShowDialog(owner);
 	}
 

@@ -9,6 +9,34 @@ this computer and work for every database you open.
   <img src="images/settings.png" width="500" alt="The Settings window">
 </p>
 
+## Language
+
+**Language**: the language Lockwren's windows and messages use. At first
+it's **Same as the system**: Lockwren uses your computer's language if it
+has it, and English if it doesn't. To pick one yourself, choose it from the
+list. Lockwren switches to it the next time you start it.
+
+Lockwren comes in 28 languages: English, Bulgarian, Chinese (Simplified),
+Croatian, Czech, Danish, Dutch, Esperanto, Finnish, French, German, Greek,
+Hungarian, Italian, Japanese, Klingon (the language from Star Trek),
+Norwegian, Polish, Portuguese (Brazil), Portuguese (Portugal), Romanian,
+Russian, Slovak, Spanish, Swahili, Swedish, Turkish and Ukrainian.
+
+A few things don't change with the language:
+
+- **Your own data**, such as entry titles and group names, stays as you
+  typed it. A new database gets its first groups and its recycle bin in the
+  language you use when you create it. Picking another language later
+  doesn't rename them.
+- **Key names** in shortcuts, such as Ctrl, Alt and Enter, stay in English,
+  except in German, which uses the names on German keyboards: Strg for Ctrl
+  and Umschalt for Shift.
+- **Auto-type codes**, such as `{USERNAME}` and `{TAB}`, stay in English.
+
+Spotted a translation that reads wrong? Please
+[open an issue](https://github.com/millikens/lockwren/issues) and tell us
+the language, the words you saw and what they should say.
+
 ## Locking
 
 **Lock after no use for**: how long Lockwren waits, with no typing or clicking,

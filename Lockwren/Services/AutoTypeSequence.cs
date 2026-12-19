@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using KeePassLib;
+using static Lockwren.Services.Lang;
 
 namespace Lockwren.Services;
 
@@ -102,15 +103,15 @@ public static class AutoTypeSequence
 				case '%': FlushText(); mods |= AtMods.Alt; continue;
 				case '~': FlushText(); l.Add(new AtAction(AtKind.Key, Key: AtKey.Enter, Mods: mods)); mods = AtMods.None; continue;
 				case '(' or ')' or '[' or ']':
-					strError = $"The sequence uses “{c}”, which Lockwren can't type yet. Write {{{c}}} to type it as a character.";
+					strError = T("The sequence uses “{0}”, which Lockwren can't type yet. Write {1} to type it as a character.", c, "{" + c + "}");
 					return null;
-				case '}': strError = "The sequence has a “}” without a matching “{”. Write {}} to type it."; return null;
+				case '}': strError = T("The sequence has a “{0}” without a matching “{1}”. Write {2} to type it.", "}", "{", "{}}"); return null;
 				case '{': break;
 				default: AddChar(c); continue;
 			}
 
 			int iEnd = strSeq.IndexOf('}', i + 2); // {}} is a literal }
-			if(iEnd < 0) { strError = "The sequence has a “{” that isn't closed."; return null; }
+			if(iEnd < 0) { strError = T("The sequence has a “{0}” that isn't closed.", "{"); return null; }
 			string strInner = strSeq.Substring(i + 1, iEnd - i - 1);
 			i = iEnd;
 
@@ -119,16 +120,16 @@ public static class AutoTypeSequence
 			FlushText();
 			if(strInner.StartsWith("S:", StringComparison.OrdinalIgnoreCase))
 			{
-				if(mods != AtMods.None) { strError = "Modifiers can't be used with a field."; return null; }
+				if(mods != AtMods.None) { strError = T("Modifiers can't be used with a field."); return null; }
 				// A passkey's private key and ids are never typed anywhere
-				if(Passkey.IsPasskeyField(strInner[2..].Trim())) { strError = "A passkey can't be typed."; return null; }
+				if(Passkey.IsPasskeyField(strInner[2..].Trim())) { strError = T("A passkey can't be typed."); return null; }
 				l.Add(new AtAction(AtKind.Field, strInner[2..]));
 				continue;
 			}
 			if(g_dFields.TryGetValue(strInner, out string? strField) || strInner.Equals("TOTP", StringComparison.OrdinalIgnoreCase) ||
 				strInner.Equals("TIMEOTP", StringComparison.OrdinalIgnoreCase))
 			{
-				if(mods != AtMods.None) { strError = "Modifiers can't be used with a field."; return null; }
+				if(mods != AtMods.None) { strError = T("Modifiers can't be used with a field."); return null; }
 				l.Add(new AtAction(AtKind.Field, strField ?? "{TOTP}"));
 				continue;
 			}
@@ -145,18 +146,20 @@ public static class AutoTypeSequence
 			{
 				if(v.Length < 2 || !int.TryParse(v[1], NumberStyles.None, CultureInfo.InvariantCulture, out int ms) || ms > 60000)
 				{
-					strError = $"“{{{strInner}}}” needs a delay in milliseconds, up to 60000.";
+					strError = T("“{0}” needs a delay in milliseconds, up to 60000.", "{" + strInner + "}");
 					return null;
 				}
 				bool bSet = strInner.Contains('=');
 				if(bSet && ms > MaxKeyDelayMs)
 				{
-					strError = $"“{{{strInner}}}” sets a pause between keys longer than {MaxKeyDelayMs} milliseconds.";
+					strError = N(MaxKeyDelayMs, "“{1}” sets a pause between keys longer than {0} millisecond.",
+						"“{1}” sets a pause between keys longer than {0} milliseconds.", "{" + strInner + "}");
 					return null;
 				}
 				if(!bSet && (nTotalDelay += ms) > MaxTotalDelayMs)
 				{
-					strError = $"The sequence's delays add up to more than {MaxTotalDelayMs / 1000} seconds.";
+					strError = N(MaxTotalDelayMs / 1000, "The sequence's delays add up to more than {0} second.",
+						"The sequence's delays add up to more than {0} seconds.");
 					return null;
 				}
 				l.Add(new AtAction(bSet ? AtKind.SetDelay : AtKind.Delay, Value: ms));
@@ -168,7 +171,7 @@ public static class AutoTypeSequence
 			{
 				if(!int.TryParse(v[1], NumberStyles.None, CultureInfo.InvariantCulture, out nRepeat) || nRepeat < 1 || nRepeat > 100)
 				{
-					strError = $"“{{{strInner}}}” has a count that isn't between 1 and 100.";
+					strError = T("“{0}” has a count that isn't between 1 and 100.", "{" + strInner + "}");
 					return null;
 				}
 			}
@@ -177,15 +180,15 @@ public static class AutoTypeSequence
 					? AtKey.F1 + (nF - 1) : null;
 			if(key == null)
 			{
-				strError = $"The sequence uses {{{strInner}}}, which Lockwren can't type yet.";
+				strError = T("The sequence uses {0}, which Lockwren can't type yet.", "{" + strInner + "}");
 				return null;
 			}
 			for(int r = 0; r < nRepeat; ++r) l.Add(new AtAction(AtKind.Key, Key: key.Value, Mods: mods));
 			mods = AtMods.None;
 		}
 		FlushText();
-		if(mods != AtMods.None) { strError = "The sequence ends with a modifier (+, ^ or %) that has nothing to apply to."; return null; }
-		if(l.Count > MaxSteps) { strError = "The sequence is too long."; return null; }
+		if(mods != AtMods.None) { strError = T("The sequence ends with a modifier (+, ^ or %) that has nothing to apply to."); return null; }
+		if(l.Count > MaxSteps) { strError = T("The sequence is too long."); return null; }
 		return l;
 	}
 

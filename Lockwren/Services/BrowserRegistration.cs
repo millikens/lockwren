@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Win32;
+using static Lockwren.Services.Lang;
 
 namespace Lockwren.Services;
 
@@ -91,7 +92,7 @@ internal static class BrowserRegistration
 	/// null, or what went wrong.</summary>
 	public static string? Enable(AppSettings s)
 	{
-		if(!File.Exists(ShippedProxy)) return "lockwren-proxy is missing from Lockwren's folder.";
+		if(!File.Exists(ShippedProxy)) return T("lockwren-proxy is missing from Lockwren's folder.");
 		try
 		{
 			g_strProxyCopy = CopyProxy();
@@ -126,7 +127,7 @@ internal static class BrowserRegistration
 		}
 		catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
 		{
-			return "Couldn't register with the browsers: " + ex.Message;
+			return T("Couldn't register with the browsers: {0}", ex.Message);
 		}
 		return null;
 	}
@@ -142,7 +143,7 @@ internal static class BrowserRegistration
 		foreach(string f in vFiles)
 		{
 			string strSrc = Path.Combine(AppContext.BaseDirectory, f);
-			if(!File.Exists(strSrc)) throw new IOException("lockwren-proxy is incomplete in Lockwren's folder: " + f + " is missing.");
+			if(!File.Exists(strSrc)) throw new IOException(T("lockwren-proxy is incomplete in Lockwren's folder: {0} is missing.", f));
 			sha.AppendData(System.Text.Encoding.UTF8.GetBytes(f));
 			sha.AppendData(File.ReadAllBytes(strSrc));
 		}

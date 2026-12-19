@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using KeePassLib;
 using KeePassLib.Cryptography.KeyDerivation;
+using static Lockwren.Services.Lang;
 
 namespace Lockwren.Services;
 
@@ -86,10 +87,15 @@ internal static class KdfCost
 		}
 		if(!bExtreme && !bFarAbove) return null;
 
-		string strWhat = c.AesRounds > 0
-			? $"{c.AesRounds:N0} rounds of key derivation"
-			: $"{c.Memory / (1024 * 1024):N0} MB of memory, {c.Iterations:N0} times over,";
-		return $"{Path.GetFileName(strPath)} asks for {strWhat} to check the key. That could take a long time, or more memory " +
-			"than this computer has, and Lockwren can't stop it once it starts. A file made by someone else could do this on purpose.";
+		string strFile = Path.GetFileName(strPath);
+		return c.AesRounds > 0
+			? N((long)Math.Min(c.AesRounds, (ulong)long.MaxValue),
+				"{1} asks for {0:N0} round of key derivation to check the key. That could take a long time, or more memory than this computer has, and Lockwren can't stop it once it starts. A file made by someone else could do this on purpose.",
+				"{1} asks for {0:N0} rounds of key derivation to check the key. That could take a long time, or more memory than this computer has, and Lockwren can't stop it once it starts. A file made by someone else could do this on purpose.",
+				strFile)
+			: N((long)Math.Min(c.Iterations, (ulong)long.MaxValue),
+				"{1} asks for {2:N0} MB of memory, {0:N0} time over, to check the key. That could take a long time, or more memory than this computer has, and Lockwren can't stop it once it starts. A file made by someone else could do this on purpose.",
+				"{1} asks for {2:N0} MB of memory, {0:N0} times over, to check the key. That could take a long time, or more memory than this computer has, and Lockwren can't stop it once it starts. A file made by someone else could do this on purpose.",
+				strFile, c.Memory / (1024 * 1024));
 	}
 }

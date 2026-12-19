@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
@@ -16,15 +17,19 @@ public partial class App : Application
 		{
 			SecureClipboard.RouteTextBoxes();
 
-			// Command line: [database.kdbx] [--theme=system|light|dark]
+			// Command line: [database.kdbx] [--theme=system|light|dark] [--lang=de]
 			AppSettings s = AppSettings.Load();
 			string? strTheme = s.Theme;
+			string? strLang = s.Language;
 			string? strPath = null;
 			foreach(string strArg in desktop.Args ?? Array.Empty<string>())
 			{
 				if(strArg.StartsWith("--theme=", StringComparison.OrdinalIgnoreCase)) strTheme = strArg[8..];
+				else if(strArg.StartsWith("--lang=", StringComparison.OrdinalIgnoreCase)) strLang = strArg[7..];
 				else if(!strArg.StartsWith("-")) strPath = strArg;
 			}
+			// Before any window: text is looked up as it's made
+			Lang.Load(Lang.Resolve(strLang, CultureInfo.CurrentUICulture));
 
 			RequestedThemeVariant = strTheme?.ToLowerInvariant() switch
 			{

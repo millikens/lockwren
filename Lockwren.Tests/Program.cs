@@ -42,6 +42,9 @@ internal static partial class Program
 		{
 			string? strShots = args.FirstOrDefault(a => a.StartsWith("--screenshots=", StringComparison.Ordinal))?[14..];
 			string? strReadme = args.FirstOrDefault(a => a.StartsWith("--readme-screenshots=", StringComparison.Ordinal))?[21..];
+			// Screenshots in another language: --lang=de (the tests themselves run in English)
+			string? strLang = args.FirstOrDefault(a => a.StartsWith("--lang=", StringComparison.Ordinal))?[7..];
+			if(strLang != null && (strShots != null || strReadme != null)) Lang.Load(strLang);
 			if(strShots != null) await TakeScreenshots(strShots, Shots());
 			else if(strReadme != null) await TakeScreenshots(strReadme, ReadmeShots());
 			else await RunAll(bPrivate);
@@ -251,10 +254,19 @@ internal static partial class Program
 
 	private static Task ImportBounds()
 	{
-		// Text that isn't UTF-8 is read as Windows Western European
-		Check(CsvTransfer.Decode(Encoding.UTF8.GetBytes("pässword€"), out bool b1) == "pässword€" && !b1, "UTF-8 read as is");
-		Check(CsvTransfer.Decode(new byte[] { 0xEF, 0xBB, 0xBF, 0x61 }, out bool b2) == "a" && !b2, "byte order mark dropped");
-		Check(CsvTransfer.Decode(new byte[] { 0x70, 0xE4, 0x80 }, out bool b3) == "pä€" && b3, "Windows-1252 recognised");
+		// Text that isn't UTF-8 is read in the older encoding of the computer's
+		// language: Western European in English, Cyrillic in Russian
+		var ciWas = System.Globalization.CultureInfo.CurrentCulture;
+		try
+		{
+			System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("en-US");
+			Check(CsvTransfer.Decode(Encoding.UTF8.GetBytes("pässword€"), out bool b1) == "pässword€" && !b1, "UTF-8 read as is");
+			Check(CsvTransfer.Decode(new byte[] { 0xEF, 0xBB, 0xBF, 0x61 }, out bool b2) == "a" && !b2, "byte order mark dropped");
+			Check(CsvTransfer.Decode(new byte[] { 0x70, 0xE4, 0x80 }, out bool b3) == "pä€" && b3, "Windows-1252 recognised");
+			System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("ru-RU");
+			Check(CsvTransfer.Decode(new byte[] { 0xCF, 0xE0, 0xF0, 0xEE, 0xEB, 0xFC }, out bool b4) == "Пароль" && b4, "Windows-1251 not used in Russian");
+		}
+		finally { System.Globalization.CultureInfo.CurrentCulture = ciWas; }
 
 		// A CSV group path can't nest without end
 		var pd = new PwDatabase();
@@ -1195,6 +1207,7 @@ internal static partial class Program
 		if(OperatingSystem.IsWindows())
 		{
 			Check(WinHotkey.Parse("Ctrl+Alt+A") == (0x3u, (uint)'A') && WinHotkey.Parse("ctrl + shift + f9") == (0x6u, 0x78u), "shortcuts read");
+			Check(WinHotkey.Parse("Strg+Umschalt+A") == (0x6u, (uint)'A'), "German key names not read");
 			foreach(string s in new[] { "A", "Shift+A", "Ctrl+Alt", "Ctrl+A+B", "Ctrl+Space", "" })
 				Check(WinHotkey.Parse(s) == null, s + " accepted");
 		}
@@ -1363,8 +1376,14 @@ internal static partial class Program
 		var tShow = (Task)Call(w, "ShowSettingsAsync")!;
 		Window d = await Dialog(w);
 		Check(Affinity(d) == Expect(0x11), "the Settings window itself can be captured");
-		var combo = d.GetVisualDescendants().OfType<ComboBox>().Single();
-		combo.SelectedIndex = 3; // 10 minutes
+		ComboBox Combo(string strName) => d.GetVisualDescendants().OfType<ComboBox>().Single(c => c.Name == strName);
+		Combo("AutoLockBox").SelectedIndex = 3; // 10 minutes
+		// The language takes effect from the next start, and says so
+		int iGerman = Array.FindIndex(Lang.Languages, l => l.Code == "de") + 1;
+		Combo("LanguageBox").SelectedIndex = iGerman;
+		await Task.Delay(50);
+		Check(d.GetVisualDescendants().OfType<TextBlock>().Any(t => t.IsVisible && (t.Text ?? "").Contains("next start")),
+			"no note that the language changes at the next start");
 		CheckBox Box(string strStart) => d.GetVisualDescendants().OfType<CheckBox>().Single(c => (c.Content as string)!.StartsWith(strStart));
 		Box("Hide Lockwren").IsChecked = false;
 		TextBox tbHotkey = d.GetVisualDescendants().OfType<TextBox>().Single(t => t.PlaceholderText == "None");
@@ -1378,7 +1397,8 @@ internal static partial class Program
 		Btn("OK").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
 		await tShow;
 		var s = AppSettings.Load();
-		Check(s.AutoLockMinutes == 10 && !s.ProtectFromCapture && s.AutoTypeHotkey == "Ctrl+Alt+K", "settings not saved");
+		Check(s.AutoLockMinutes == 10 && !s.ProtectFromCapture && s.AutoTypeHotkey == "Ctrl+Alt+K" && s.Language == "de", "settings not saved");
+		Check(Lang.Code == "en", "the language changed before the next start");
 		Check(Affinity(w) == Expect(0), "still kept out of screenshots after switching it off");
 
 		// And back on
@@ -1386,9 +1406,12 @@ internal static partial class Program
 		d = await Dialog(w);
 		Check(Affinity(d) == Expect(0), "a new window kept out of screenshots while switched off");
 		Box("Hide Lockwren").IsChecked = true;
+		Check(Combo("LanguageBox").SelectedIndex == iGerman, "the chosen language isn't shown");
+		Combo("LanguageBox").SelectedIndex = 0; // Same as the system
 		Btn("OK").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
 		await tShow;
 		Check(Affinity(w) == Expect(0x11), "not kept out of screenshots after switching it back on");
+		Check(AppSettings.Load().Language == "", "following the system language not saved");
 		await CloseWindow(w);
 	}
 

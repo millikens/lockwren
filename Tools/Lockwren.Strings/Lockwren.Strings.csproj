@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Dev tool: collects every text in the app into Lockwren/Translations/en.json
+       and checks the language files beside it (see Translations/README.md).
+       Usage: dotnet run with the project Tools/Lockwren.Strings, adding check to change nothing -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <NuGetAudit>false</NuGetAudit>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The plural rules, from the app itself -->
+    <Compile Include="..\..\Lockwren\Services\Lang.Plurals.cs" Link="Lang.Plurals.cs" />
+  </ItemGroup>
+</Project>
