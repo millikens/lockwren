@@ -524,6 +524,14 @@ internal static partial class Program
 			"CBOR lengths and negative numbers");
 	}
 
+	/// <summary>Why a proxy didn't answer, for the failure message.</summary>
+	private static async Task<string> ProxyState(Process p, Task<string> errors)
+	{
+		if(!p.WaitForExit(2000)) return " (the proxy is still running)";
+		string strErr = await Task.WhenAny(errors, Task.Delay(2000)) == errors ? errors.Result.Trim() : string.Empty;
+		return $" (the proxy exited with code 0x{p.ExitCode:X8}{(strErr.Length > 0 ? ": " + strErr : string.Empty)})";
+	}
+
 	/// <summary>The real proxy between a pretend browser and Lockwren's pipe.</summary>
 	private static async Task BrowserThroughProxy()
 	{
@@ -539,9 +547,10 @@ internal static partial class Program
 
 		var psi = new ProcessStartInfo(strProxy, "chrome-extension://pdffhmdngciaglkoonimfcmckehcpafo/")
 		{
-			RedirectStandardInput = true, RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true
+			RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true
 		};
 		using Process proxy = Process.Start(psi)!;
+		Task<string> proxyErrors = proxy.StandardError.ReadToEndAsync();
 		try
 		{
 			Stream toProxy = proxy.StandardInput.BaseStream, fromProxy = proxy.StandardOutput.BaseStream;
@@ -553,7 +562,8 @@ internal static partial class Program
 			};
 			await BrowserPipe.WriteAsync(toProxy, Encoding.UTF8.GetBytes(req.ToJsonString()));
 			var read = BrowserPipe.ReadAsync(fromProxy);
-			Check(await Task.WhenAny(read, Task.Delay(10000)) == read && read.Result != null, "reply through the proxy");
+			if(!(await Task.WhenAny(read, Task.Delay(10000)) == read && read.Result != null))
+				throw new TestException("no reply through the proxy" + await ProxyState(proxy, proxyErrors));
 			var r = (JsonObject)JsonNode.Parse(read.Result!)!;
 			Check(r["action"]!.GetValue<string>() == "change-public-keys" && r["publicKey"] != null, "the key exchange answered");
 
@@ -599,8 +609,9 @@ internal static partial class Program
 			Check(Call(w, "StartBrowserServer") == null, "the window's server starts");
 			proxy = Process.Start(new ProcessStartInfo(strProxy, "chrome-extension://pdffhmdngciaglkoonimfcmckehcpafo/")
 			{
-				RedirectStandardInput = true, RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true
+				RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true
 			})!;
+			Task<string> proxyErrors = proxy.StandardError.ReadToEndAsync();
 			Stream toProxy = proxy.StandardInput.BaseStream, fromProxy = proxy.StandardOutput.BaseStream;
 			var notices = new List<string>();
 			var gate = new SemaphoreSlim(1, 1);
@@ -613,7 +624,7 @@ internal static partial class Program
 					while(true)
 					{
 						var read = BrowserPipe.ReadAsync(fromProxy);
-						if(await Task.WhenAny(read, Task.Delay(30000)) != read || read.Result == null) throw new TestException("no reply through the proxy");
+						if(await Task.WhenAny(read, Task.Delay(30000)) != read || read.Result == null) throw new TestException("no reply through the proxy" + await ProxyState(proxy!, proxyErrors));
 						var r = (JsonObject)JsonNode.Parse(read.Result)!;
 						string strAction = r["action"]?.GetValue<string>() ?? string.Empty;
 						if(strAction is "database-locked" or "database-unlocked" && !r.ContainsKey("nonce")) { notices.Add(strAction); continue; }
