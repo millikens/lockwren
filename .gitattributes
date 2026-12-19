@@ -1,0 +1,2 @@
+# Shell scripts run in bash on every platform, Windows included
+*.sh text eol=lf
