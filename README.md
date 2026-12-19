@@ -17,6 +17,7 @@
 </p>
 
 <p align="center">
+  <b><a href="https://lockwren.org">🌐 lockwren.org</a></b>: the website, with downloads for every platform.<br>
   <b><a href="docs/user-guide/README.md">📖 Read the user guide</a></b>: how to use every feature, step by step, with pictures.
 </p>
 
@@ -162,7 +163,8 @@ Lockwren matures.
 
 ## Download
 
-Installers for Windows, macOS and Linux (x64 and arm64) are on the
+Installers for Windows, macOS and Linux (x64 and arm64) are on
+[lockwren.org](https://lockwren.org) and the
 [Releases page](https://github.com/millikens/lockwren/releases). See
 [Installing Lockwren](docs/user-guide/installing.md) for which file to pick,
 and [installer/README.md](installer/README.md) for how they're built. The
