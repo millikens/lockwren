@@ -155,6 +155,10 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: installer/release-notes.md
+          sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@v8
         with:
           path: dist
@@ -165,6 +169,10 @@ jobs:
       - name: Create a draft release
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
         run: |
+          # Our notes (which file to pick, the unsigned warnings) go above
+          # GitHub's list of changes
+          sed "s/@VERSION@/$VERSION/g" installer/release-notes.md > "$RUNNER_TEMP/notes.md"
           gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --draft \
-            --title "Lockwren ${{ needs.version.outputs.version }}" --generate-notes
+            --title "Lockwren $VERSION" --notes-file "$RUNNER_TEMP/notes.md" --generate-notes

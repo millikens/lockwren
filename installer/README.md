@@ -41,6 +41,7 @@ runners.
 | `windows/lockwren.iss` | The Inno Setup script. It installs for the current user without admin rights, or for everyone if chosen. |
 | `macos/make-dmg.sh` | Wraps the folder in `Lockwren.app`, signs it ad hoc and makes the `.dmg`. macOS only. |
 | `linux/make-packages.sh` | Makes the `.deb` (installs to `/opt/lockwren`, starts as `lockwren`) and the `.tar.gz`. Linux only. |
+| `release-notes.md` | The notes at the top of each release: which file to pick, and the unsigned warnings. `@VERSION@` becomes the version. |
 
 ### The browser proxy
 
