@@ -226,7 +226,7 @@ public partial class MainWindow
 				async x => await MasterKeyChange.CheckCurrentPasswordAsync(key, x.Password) ? null : T("The master password is wrong."));
 			if(r == null || m_vm != vm) return;
 		}
-		else if(key.GetUserKey(typeof(KcpKeyFile)) != null)
+		else if(MasterKeyChange.HasKeyFile(key))
 		{
 			// No password to ask for: the key file then
 			KeyPromptResult? r = await KeyPromptDialog.ShowAsync(this, T("Confirm it's you"),

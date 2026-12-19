@@ -38,6 +38,10 @@ public sealed class AppSettings
 	/// sharing (Windows). On unless switched off in Settings.</summary>
 	public bool ProtectFromCapture { get; set; } = true;
 
+	/// <summary>Unlock with Windows Hello or Touch ID once the master password
+	/// has opened a database (see QuickUnlock). Off until switched on in Settings.</summary>
+	public bool QuickUnlock { get; set; }
+
 	/// <summary>Write the file a moment after each change.</summary>
 	public bool AutoSave { get; set; } = true;
 

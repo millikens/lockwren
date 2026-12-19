@@ -21,6 +21,7 @@ only on Windows so far.
 |---|---|---|---|
 | Locks after a time without use, counting time asleep | Yes | Yes | Yes |
 | Locks when the computer locks, sleeps or turns off its screen | Yes | Not yet | Not yet |
+| Unlocks with your face or finger, if you turn it on | Yes: [Windows Hello](#unlock-with-windows-hello-or-touch-id) | Yes: [Touch ID](#unlock-with-windows-hello-or-touch-id) | No |
 | Clears copied passwords after 12 seconds, and when it locks | Yes | Yes | Yes |
 | Keeps copied passwords out of clipboard history | Yes | Only in apps that respect it | Only in KDE's clipboard |
 | Keeps copied passwords from going to your other devices | Yes | No: see [the clipboard](#the-clipboard) | Depends on your apps |
@@ -68,6 +69,86 @@ To unlock, type your master password and press **Enter**.
 After a few wrong tries, Lockwren makes you wait before the next one: 1
 second, then 2, then 4, and so on, up to 30 seconds. A thief would need a
 very long time to guess, but it barely slows you down.
+
+### Unlock with Windows Hello or Touch ID
+
+Typing a long master password many times a day gets tiring. Lockwren can
+unlock with **Windows Hello** (your face, fingerprint or Windows PIN) on
+Windows, or with **Touch ID** on a Mac that has it. Linux has no common
+way to do this, so Lockwren doesn't offer it there.
+
+To turn it on:
+
+1. Click **Database › Settings…**.
+2. Tick **Unlock with Windows Hello** (or **Unlock with Touch ID**) and click
+   **OK**. Windows or macOS may ask for your face, finger or PIN to set it up.
+
+The database you have open can then be unlocked this way. So can each
+database your master password opens from then on, on this computer. The
+lock screen shows **Unlock with Windows Hello** (or **Touch ID**) under the
+**Unlock** button. Click it, then look at the camera or touch the sensor.
+
+<p align="center">
+  <img src="images/quick-unlock.png" width="720" alt="The lock screen with an Unlock with Windows Hello button">
+</p>
+
+1. Click here to unlock with Windows Hello.
+
+The master password box works as always. If you cancel, or click **Enter
+Master Password** in the Touch ID window, type the master password instead.
+
+You still need the master password:
+
+- **every two weeks.** Lockwren asks for it 14 days after you last typed
+  it, so you don't forget it. Typing it starts the two weeks over;
+- **after the master key is changed** on another computer or in another app.
+  (If you change it in Lockwren, Windows Hello or Touch ID gets the new
+  one);
+- **after Windows Hello is reset** or set up again, or **after fingerprints
+  are added or removed** on a Mac;
+- **on any other computer.** Nothing goes into your database file, and
+  nothing is synced.
+
+#### What's kept, and how safe it is
+
+Lockwren never keeps your master password. It keeps the key that KeePass
+makes from your master password and key file. That key opens only that one
+database. It's encrypted, and only Windows Hello or Touch ID can give it back:
+
+- **Windows:** the key that decrypts it is in Windows Hello, in the
+  computer's security chip (TPM) if it has one, and can't be copied out.
+  Windows asks for your face, finger or PIN each time and remembers nothing
+  in between.
+- **Mac:** it's in your login keychain. Other apps can't read it without
+  your Mac password. Lockwren reads it only after Touch ID recognises your
+  finger, and not if the fingerprints have changed since.
+
+The encrypted keys are in `%LOCALAPPDATA%\Lockwren\quick-unlock.json` on
+Windows and in `~/Library/Application Support/Lockwren/quick-unlock.json` on
+a Mac. On a Mac, what decrypts them is in the keychain, named **Lockwren
+quick unlock**.
+
+Easy unlocking is easier for others too. Think about who else might use your
+computer:
+
+- **Your Windows PIN unlocks Lockwren too.** Windows Hello always takes the
+  PIN instead of a face or finger. Anyone who knows your PIN and sits at
+  your computer can open your database. Don't share your PIN. On a Mac,
+  only Touch ID works, not your Mac's password.
+- **On a Mac, the protection is weaker than on Windows.** macOS can tie a
+  keychain item to your fingerprints itself, but only for apps signed by
+  Apple, and Lockwren isn't yet. Here Lockwren does that check itself.
+- **Your database file is as safe as before.** Someone who copies it to
+  another computer still needs your master password.
+
+To remove every key Lockwren kept, untick the setting in **Settings**.
+
+After an update on a Mac, macOS may ask once whether Lockwren can use its
+keychain item. Enter your Mac password and click **Always Allow**.
+
+This is new. The tests check all of it automatically except the Windows
+Hello and Touch ID windows themselves, which need a person. Touch ID hasn't
+been tried on a real Mac yet.
 
 ### Unsaved changes when Lockwren locks
 

@@ -355,6 +355,10 @@ fail, so it does exercise the dialogs.
 - **The reviewers worked from code and targeted experiments.** There was no
   fuzzing, no dynamic analysis tooling and no review of the cryptography.
 - **Severities are the reviewers' judgement**, not CVSS scores.
+- **Unlocking with Windows Hello or Touch ID came after this review** and
+  wasn't part of it. What it keeps, and where, is described in
+  [Locking and security](user-guide/locking-and-security.md#unlock-with-windows-hello-or-touch-id)
+  and in `Lockwren/Services/QuickUnlock.cs`.
 
 ## Tests added
 

@@ -9,16 +9,29 @@ namespace Lockwren.Services;
 /// screen builds one: a password, a key file, or both.</summary>
 public static class MasterKeyChange
 {
-	public static bool HasPassword(CompositeKey key) => key.ContainsType(typeof(KcpPassword));
+	// A key given back by Windows Hello or Touch ID holds the same parts under
+	// types of its own (see QuickUnlock): they're checked the same way
+
+	private static IUserKey? PasswordPart(CompositeKey key) => key.UserKeys.FirstOrDefault(k => k is KcpPassword or KeptPassword);
+	private static IUserKey? KeyFilePart(CompositeKey key) => key.UserKeys.FirstOrDefault(k => k is KcpKeyFile or KeptKeyFile);
+
+	public static bool HasPassword(CompositeKey key) => PasswordPart(key) != null;
+
+	public static bool HasKeyFile(CompositeKey key) => KeyFilePart(key) != null;
 
 	/// <summary>The key file the key uses, if any.</summary>
-	public static string? KeyFilePath(CompositeKey key) => (key.GetUserKey(typeof(KcpKeyFile)) as KcpKeyFile)?.Path;
+	public static string? KeyFilePath(CompositeKey key) => KeyFilePart(key) switch
+	{
+		KcpKeyFile kf => kf.Path,
+		KeptKeyFile kf => kf.Path,
+		_ => null
+	};
 
 	/// <summary>True if the typed password is the key's current one. A key
 	/// with no password has nothing to check.</summary>
 	public static bool IsCurrentPassword(CompositeKey key, string strPassword)
 	{
-		if(key.GetUserKey(typeof(KcpPassword)) is not KcpPassword kpOld) return true;
+		if(PasswordPart(key) is not IUserKey kpOld) return true;
 		KcpPassword kpNew = MakePassword(strPassword);
 		return kpOld.KeyData.Equals(kpNew.KeyData, false);
 	}
@@ -27,7 +40,7 @@ public static class MasterKeyChange
 	/// none to compare with).</summary>
 	public static bool IsCurrentKeyFile(CompositeKey key, string? strKeyFile)
 	{
-		if(key.GetUserKey(typeof(KcpKeyFile)) is not KcpKeyFile kfOld) return true;
+		if(KeyFilePart(key) is not IUserKey kfOld) return true;
 		if(strKeyFile == null) return false;
 		try { return kfOld.KeyData.Equals(new KcpKeyFile(strKeyFile).KeyData, false); }
 		catch(Exception) { return false; } // Not a key file at all

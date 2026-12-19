@@ -51,6 +51,14 @@ on at first. We suggest you leave it on. On a Mac or Linux this setting
 isn't there yet, so lock Lockwren yourself before you step away. See
 [Locking and security](locking-and-security.md#on-a-mac-or-linux).
 
+**Unlock with Windows Hello** (Windows) or **Unlock with Touch ID** (a Mac
+with Touch ID): unlocks with your face, finger or PIN instead of the master
+password. It works for a database once the master password has opened it
+on this computer. This is off at first. You'll still need the master
+password every two weeks, and after it changes. Turning it off removes
+every key it kept. See
+[Locking and security](locking-and-security.md#unlock-with-windows-hello-or-touch-id).
+
 ## Privacy
 
 **Hide Lockwren from screenshots, screen recording and screen sharing**

@@ -36,6 +36,7 @@ internal static partial class Program
 		bool bPrivate = args.Contains("--child");
 		g_strDir = Directory.CreateTempSubdirectory("kptests_").FullName;
 		AppSettings.FilePath = Path.Combine(g_strDir, "settings.json");
+		QuickUnlock.FilePath = Path.Combine(g_strDir, "quick-unlock.json");
 		Lockwren.Program.BuildAvaloniaApp().SetupWithoutStarting();
 		SecureClipboard.RouteTextBoxes();
 		Announcer.Start();
@@ -100,6 +101,10 @@ internal static partial class Program
 		await Test("A new master key is checked before it's used", MasterKeyChecks);
 		await Test("Changing the master key saves with it, and locking asks for it", MasterKeyApply);
 		await Test("A master key change that can't be saved is undone", MasterKeyFailedSave);
+		await Test("Quick unlock keeps keys encrypted, bound to their database, for two weeks", QuickUnlockStore);
+		await Test("The lock screen offers Windows Hello or Touch ID once the master password has been used", QuickUnlockScreen);
+		await Test("Quick unlock is switched on and off in Settings, and follows a new master key", QuickUnlockSettings);
+		await Test("Windows Hello and Touch ID are found where the system has them", QuickUnlockSystem);
 		await Test("CSV: quotes, line breaks, delimiters and byte order marks", CsvParsing);
 		await Test("CSV exports from browsers and password managers import", CsvImportFormats);
 		await Test("CSV export imports back the same, without the recycle bin", CsvRoundTrip);

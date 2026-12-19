@@ -97,6 +97,7 @@ internal static partial class Program
 		yield return ("passkey sign-in", ShotPasskeySignIn);
 		yield return ("master key", ShotMasterKey);
 		yield return ("lock screen", ShotLockScreen);
+		yield return ("quick unlock", ShotQuickUnlock);
 		yield return ("save conflict", ShotConflict);
 	}
 
@@ -376,6 +377,27 @@ internal static partial class Program
 		Unlock(v, "not the password");
 		await Task.Delay(1500);
 		await Render(w, "lock-screen", new[] { M(v, "PasswordBox", 1), M(v, "ErrorText", 2) });
+	}
+
+	/// <summary>The lock screen offering Windows Hello (played by FakeHello).</summary>
+	private static async Task ShotQuickUnlock()
+	{
+		FakeHello f = UseFakeHello();
+		f.Name = "Windows Hello";
+		try
+		{
+			(MainWindow w, DatabaseViewModel vm) = await OpenSample();
+			var s = (AppSettings)Field(w, "m_settings")!;
+			s.QuickUnlock = true;
+			s.AddRecent(vm.FilePath); // As opening it from the unlock screen does
+			QuickUnlock.Remember(vm.FilePath, vm.Database.MasterKey);
+			await w.LockAsync();
+			await Settle();
+			var v = (UnlockView)Host(w)!;
+			HideFolder(v);
+			await Render(w, "quick-unlock", new[] { M(v, "QuickUnlockButton", 1) });
+		}
+		finally { EndFakeHello(); }
 	}
 
 	private static async Task ShotConflict()

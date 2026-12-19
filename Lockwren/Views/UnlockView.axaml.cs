@@ -76,6 +76,7 @@ public partial class UnlockView : UserControl
 		KeyIcon.Data = Icons.Key;
 		KeyFileIcon.Data = Icons.Key;
 		RevealIcon.Data = Icons.Eye;
+		QuickUnlockIcon.Data = OperatingSystem.IsMacOS() ? Icons.Fingerprint : Icons.FaceScan;
 
 		// A password typed and then left there (the user called away) is
 		// cleared after a minute, rather than waiting for anyone to press Enter
@@ -123,6 +124,24 @@ public partial class UnlockView : UserControl
 		AddKeyFileButton.IsVisible = m_strKeyFile == null;
 		KeyFileText.Text = m_strKeyFile != null ? Path.GetFileName(m_strKeyFile) : string.Empty;
 		UpdateNewStrength();
+		UpdateQuickUnlock();
+	}
+
+	/// <summary>Offers Windows Hello or Touch ID if a key is kept for this
+	/// database; says why not if it has expired.</summary>
+	private void UpdateQuickUnlock()
+	{
+		QuickUnlock.KeptState st = QuickUnlock.KeptState.None;
+		if(!m_bCreate && m_strPath != null && QuickUnlock.IsOn(m_settings))
+		{
+			try { st = QuickUnlock.State(m_strPath); }
+			catch(Exception) { } // Never in the way of the master password
+		}
+		QuickUnlockButton.IsVisible = st == QuickUnlock.KeptState.Ready;
+		QuickUnlockText.Text = T("Unlock with {0}", QuickUnlock.Name);
+		// Over unsaved changes, that's still said first
+		if(st == QuickUnlock.KeptState.Expired)
+			Subheading.Text = m_fResume != null ? Subheading.Text + "\n" + QuickUnlock.ExpiredMessage : QuickUnlock.ExpiredMessage;
 	}
 
 	private void UpdateNewStrength()
@@ -266,19 +285,57 @@ public partial class UnlockView : UserControl
 		try { key = BuildKey(strPassword); }
 		catch(Exception ex) { ShowError(T("Couldn't read the key file: {0}", ex.Message)); return; }
 
+		await UnlockWithAsync(m_strPath, key, true);
+	}
+
+	/// <summary>Windows Hello or Touch ID gives back the key kept for this
+	/// database, which then opens as with the master password.</summary>
+	private async void OnQuickUnlock(object? sender, RoutedEventArgs e)
+	{
+		if(m_bBusy || m_bCreate || m_strPath == null) return;
+		string strPath = m_strPath;
+		HideError();
+		nint hWnd = TopLevel.GetTopLevel(this)?.TryGetPlatformHandle()?.Handle ?? 0;
+		SetBusy(true);
+		CompositeKey key;
+		try { key = await QuickUnlock.UnlockAsync(strPath, hWnd); }
+		catch(Exception ex)
+		{
+			SetBusy(false);
+			UpdateUi(); // What was kept may be gone now
+			if(ex is not QuickUnlockCancelledException)
+				ShowError(ex is QuickUnlockException ? ex.Message : T("{0} didn't work: {1}", QuickUnlock.Name, ex.Message));
+			PasswordBox.Focus();
+			return;
+		}
+		SetBusy(false);
+		if(m_strPath != strPath) return; // Another database was chosen meanwhile
+		await UnlockWithAsync(strPath, key, false);
+	}
+
+	/// <param name="bTyped">The master password (or key file) was entered,
+	/// rather than given back by Windows Hello or Touch ID.</param>
+	private async Task UnlockWithAsync(string strPath, CompositeKey key, bool bTyped)
+	{
 		if(m_fResume != null)
 		{
 			if(m_fResume(key))
 			{
 				m_nWrong = 0;
 				PasswordBox.Text = string.Empty;
+				if(bTyped && QuickUnlock.IsOn(m_settings))
+				{
+					SetBusy(true);
+					await KeepForQuickUnlockAsync(strPath, key);
+					SetBusy(false);
+				}
 				Resumed?.Invoke();
 			}
-			else await WrongKeyAsync();
+			else if(bTyped) await WrongKeyAsync();
+			else KeptKeyIsOld(strPath);
 			return;
 		}
 
-		string strPath = m_strPath;
 		if(!m_bCreate && TopLevel.GetTopLevel(this) is Window wOwner)
 		{
 			// A file asking for hours of key derivation, or more memory than there is
@@ -301,7 +358,8 @@ public partial class UnlockView : UserControl
 		catch(InvalidCompositeKeyException)
 		{
 			SetBusy(false);
-			await WrongKeyAsync();
+			if(bTyped) await WrongKeyAsync();
+			else KeptKeyIsOld(strPath);
 			return;
 		}
 		catch(Exception ex)
@@ -312,14 +370,35 @@ public partial class UnlockView : UserControl
 		}
 
 		m_settings.AddRecent(strPath);
-		m_settings.LastKeyFilePath = m_strKeyFile;
+		if(bTyped) m_settings.LastKeyFilePath = m_strKeyFile;
 		m_settings.Save();
+		if(bTyped) await KeepForQuickUnlockAsync(strPath, key);
 
 		m_nWrong = 0;
 		PasswordBox.Text = string.Empty;
 		ConfirmBox.Text = string.Empty;
 		SetBusy(false);
 		Unlocked?.Invoke(pd, strPath);
+	}
+
+	/// <summary>With quick unlock on, keeps the key that just opened the
+	/// database, so Windows Hello or Touch ID can open it next time. Starts
+	/// its two weeks over. It's only a convenience: failing changes nothing.</summary>
+	private async Task KeepForQuickUnlockAsync(string strPath, CompositeKey key)
+	{
+		if(!QuickUnlock.IsOn(m_settings)) return;
+		try { await Task.Run(() => QuickUnlock.Remember(strPath, key)); }
+		catch(Exception) { }
+	}
+
+	/// <summary>The kept key didn't open the database: its master key was
+	/// changed since, here or elsewhere. Forgotten; the password is needed.</summary>
+	private void KeptKeyIsOld(string strPath)
+	{
+		try { QuickUnlock.Forget(strPath); } catch(Exception) { }
+		UpdateUi();
+		ShowError(T("The master key has changed since {0} last opened this database. Enter the master password.", QuickUnlock.Name));
+		PasswordBox.Focus();
 	}
 
 	private int m_nWrong;

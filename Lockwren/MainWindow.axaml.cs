@@ -98,7 +98,18 @@ public partial class MainWindow : Window
 	private async Task ShowSettingsAsync()
 	{
 		if(m_vm == null || m_nBusy > 0) return;
+		bool bQuickWasOn = m_settings.QuickUnlock;
 		if(!await SettingsDialog.ShowAsync(this, m_settings)) return;
+		// Quick unlock just switched on: this database can use it from now
+		if(!bQuickWasOn && m_settings.QuickUnlock && m_vm is DatabaseViewModel vm && m_cover == null)
+		{
+			try
+			{
+				await Task.Run(() => QuickUnlock.Remember(vm.FilePath, vm.Database.MasterKey));
+				vm.StatusMessage = T("{0} can unlock this database from now on.", QuickUnlock.Name);
+			}
+			catch(Exception ex) { vm.StatusMessage = T("{0} didn't work: {1}", QuickUnlock.Name, ex.Message); }
+		}
 		g_bExcludeOthers = m_settings.ProtectFromCapture;
 		if(OperatingSystem.IsWindows())
 		{
@@ -282,7 +293,6 @@ public partial class MainWindow : Window
 			pd.MasterKeyChanged = DateTime.UtcNow;
 			vm.IsModified = true;
 			await vm.SaveAsync();
-			return null;
 		}
 		catch(Exception ex)
 		{
@@ -291,6 +301,14 @@ public partial class MainWindow : Window
 			return ex is DatabaseChangedException ? T("The file was changed somewhere else just now. Try again.") : ex.Message;
 		}
 		finally { vm.PauseAutoSave(false); SetBusy(false); }
+
+		// Windows Hello or Touch ID gets the new key; the old one is no use now
+		if(QuickUnlock.IsOn(m_settings))
+		{
+			try { await Task.Run(() => QuickUnlock.Remember(vm.FilePath, key)); }
+			catch(Exception) { try { QuickUnlock.Forget(vm.FilePath); } catch(Exception) { } }
+		}
+		return null;
 	}
 
 	// ---- Locking and closing -------------------------------------------

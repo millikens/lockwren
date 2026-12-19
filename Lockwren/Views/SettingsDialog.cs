@@ -56,6 +56,14 @@ public static class SettingsDialog
 
 		var lockWithSystem = new CheckBox { IsChecked = s.LockWithSystem, Content = T("Lock when the computer is locked, goes to sleep or its screen turns off") };
 		var capture = new CheckBox { IsChecked = s.ProtectFromCapture, Content = T("Hide Lockwren from screenshots, screen recording and screen sharing") };
+		// Windows Hello or Touch ID, where there is one
+		bool bQuick = QuickUnlock.IsAvailable;
+		var quick = new CheckBox { Name = "QuickUnlockBox", IsChecked = bQuick && s.QuickUnlock, Content = T("Unlock with {0}", QuickUnlock.Name) };
+		var quickNote = new TextBlock
+		{
+			TextWrapping = TextWrapping.Wrap, Opacity = 0.8, Margin = new Thickness(28, -6, 0, 0),
+			Text = T("Once the master password has opened a database, {0} can unlock it on this computer. You'll still need the master password every two weeks, and after it changes.", QuickUnlock.Name)
+		};
 		var weak = new CheckBox { IsChecked = s.WarnWeakKeySettings, Content = T("Offer to strengthen databases whose key settings are weak") };
 		var hotkey = new TextBox { Text = s.AutoTypeHotkey, Width = 160, HorizontalAlignment = HorizontalAlignment.Left, PlaceholderText = T("None") };
 		var hotkeyNote = new TextBlock { TextWrapping = TextWrapping.Wrap, Opacity = 0.8, Text = T("Such as Ctrl+Alt+A. Empty switches it off. A new shortcut works from the next start.") };
@@ -113,6 +121,14 @@ public static class SettingsDialog
 		{
 			panel.Children.Add(lockWithSystem);
 			panel.Children.Add(capture);
+		}
+		if(bQuick)
+		{
+			panel.Children.Add(quick);
+			panel.Children.Add(quickNote);
+		}
+		if(bWindows)
+		{
 			panel.Children.Add(hotkeyLabel);
 			panel.Children.Add(hotkey);
 			panel.Children.Add(hotkeyNote);
@@ -126,9 +142,10 @@ public static class SettingsDialog
 		panel.Children.Add(buttons);
 		w.Content = panel;
 
-		bool bChanged = false;
-		ok.Click += (_, _) =>
+		bool bChanged = false, bWorking = false;
+		ok.Click += async (_, _) =>
 		{
+			if(bWorking) return;
 			string strHotkey = (hotkey.Text ?? string.Empty).Trim();
 			if(OperatingSystem.IsWindows() && strHotkey.Length > 0 && WinHotkey.Parse(strHotkey) == null)
 			{
@@ -136,6 +153,33 @@ public static class SettingsDialog
 				error.IsVisible = true;
 				hotkey.Focus();
 				return;
+			}
+
+			// Switching quick unlock on: Windows Hello or Touch ID gets ready
+			// first, and may ask for a face or finger to do it
+			bool bQuickOn = bQuick && quick.IsChecked == true;
+			if(bQuickOn && !s.QuickUnlock)
+			{
+				bWorking = true;
+				ok.IsEnabled = false;
+				error.IsVisible = false;
+				try { await QuickUnlock.SetUpAsync(w.TryGetPlatformHandle()?.Handle ?? 0); }
+				catch(Exception ex)
+				{
+					quick.IsChecked = false;
+					error.Text = ex is QuickUnlockCancelledException ? T("{0} wasn't set up, so it stays off.", QuickUnlock.Name)
+						: ex is QuickUnlockException ? ex.Message : T("{0} didn't work: {1}", QuickUnlock.Name, ex.Message);
+					error.IsVisible = true;
+					return;
+				}
+				finally { bWorking = false; ok.IsEnabled = true; }
+				if(!w.IsVisible) return; // Closed meanwhile (locked): nothing is changed
+			}
+			if(bQuick && s.QuickUnlock != bQuickOn)
+			{
+				s.QuickUnlock = bQuickOn;
+				// Off: nothing kept is left behind
+				if(!bQuickOn) { try { QuickUnlock.ForgetAll(); } catch(Exception) { } }
 			}
 			s.Language = (language.SelectedIndex > 0) ? Languages[language.SelectedIndex - 1].Code : string.Empty;
 			s.AutoLockMinutes = g_vAutoLock[Math.Max(0, autoLock.SelectedIndex)];
@@ -151,8 +195,9 @@ public static class SettingsDialog
 			bChanged = true;
 			w.Close();
 		};
-		cancel.Click += (_, _) => w.Close();
-		w.KeyDown += (_, e) => { if(e.Key == Key.Escape) w.Close(); };
+		// Not while Windows Hello or Touch ID is being set up: OK carries on after it
+		cancel.Click += (_, _) => { if(!bWorking) w.Close(); };
+		w.KeyDown += (_, e) => { if(e.Key == Key.Escape && !bWorking) w.Close(); };
 
 		await w.ShowDialog(owner);
 		return bChanged;

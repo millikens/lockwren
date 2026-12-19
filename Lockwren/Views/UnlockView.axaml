@@ -181,6 +181,16 @@
                   HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                   MinHeight="42" FontSize="15" FontWeight="SemiBold" Click="OnPrimary" />
 
+          <!-- Windows Hello or Touch ID, once the master password has opened this database -->
+          <Button x:Name="QuickUnlockButton" IsVisible="False" Margin="0,-12,0,0" Click="OnQuickUnlock"
+                  HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                  MinHeight="42" FontSize="15">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Path x:Name="QuickUnlockIcon" Classes="icon" VerticalAlignment="Center" />
+              <TextBlock x:Name="QuickUnlockText" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+
           <Rectangle x:Name="SwitchModeLine" Height="1" Fill="{DynamicResource KpBorder}" />
 
           <StackPanel x:Name="SwitchModeRow" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="6">
