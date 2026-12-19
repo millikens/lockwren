@@ -18,7 +18,7 @@
 
 <p align="center">
   <b><a href="https://lockwren.org">🌐 lockwren.org</a></b>: the website, with downloads for every platform.<br>
-  <b><a href="docs/user-guide/README.md">📖 Read the user guide</a></b>: how to use every feature, step by step, with pictures.
+  <b><a href="https://lockwren.org/guide/">📖 Read the user guide</a></b>: how to use every feature, step by step, with pictures.
 </p>
 
 ---
@@ -127,23 +127,25 @@ Lockwren 26.1.0 is built on **KeePass 2.62** by Dominik Reichl.
 
 ## User guide
 
-The [user guide](docs/user-guide/README.md) covers every feature in plain
+The [user guide](https://lockwren.org/guide/) covers every feature in plain
 language, with pictures:
 
-- [Installing Lockwren](docs/user-guide/installing.md) ·
-  [Getting started](docs/user-guide/getting-started.md) ·
-  [A tour of the main window](docs/user-guide/main-window.md) ·
-  [Working with entries](docs/user-guide/entries.md)
-- [Groups, search and Needs attention](docs/user-guide/groups-and-search.md) ·
-  [One-time codes](docs/user-guide/one-time-codes.md) ·
-  [Auto-type](docs/user-guide/auto-type.md) ·
-  [Browsers and passkeys](docs/user-guide/browsers-and-passkeys.md)
-- [Locking and security](docs/user-guide/locking-and-security.md) ·
-  [Importing and exporting](docs/user-guide/import-export.md) ·
-  [Saving and syncing](docs/user-guide/saving-and-sync.md) ·
-  [Settings](docs/user-guide/settings.md)
-- [Keyboard shortcuts](docs/user-guide/keyboard-shortcuts.md) ·
-  [Questions and problems](docs/user-guide/troubleshooting.md)
+- [Installing Lockwren](https://lockwren.org/guide/installing.html) ·
+  [Getting started](https://lockwren.org/guide/getting-started.html) ·
+  [A tour of the main window](https://lockwren.org/guide/main-window.html) ·
+  [Working with entries](https://lockwren.org/guide/entries.html)
+- [Groups, search and Needs attention](https://lockwren.org/guide/groups-and-search.html) ·
+  [One-time codes](https://lockwren.org/guide/one-time-codes.html) ·
+  [Auto-type](https://lockwren.org/guide/auto-type.html) ·
+  [Browsers and passkeys](https://lockwren.org/guide/browsers-and-passkeys.html)
+- [Locking and security](https://lockwren.org/guide/locking-and-security.html) ·
+  [Importing and exporting](https://lockwren.org/guide/import-export.html) ·
+  [Saving and syncing](https://lockwren.org/guide/saving-and-sync.html) ·
+  [Settings](https://lockwren.org/guide/settings.html)
+- [Keyboard shortcuts](https://lockwren.org/guide/keyboard-shortcuts.html) ·
+  [Questions and problems](https://lockwren.org/guide/troubleshooting.html)
+
+You can also read it here on GitHub, in [docs/user-guide](docs/user-guide/README.md).
 
 ## Status
 
@@ -166,7 +168,7 @@ Lockwren matures.
 Installers for Windows, macOS and Linux (x64 and arm64) are on
 [lockwren.org](https://lockwren.org) and the
 [Releases page](https://github.com/millikens/lockwren/releases). See
-[Installing Lockwren](docs/user-guide/installing.md) for which file to pick,
+[Installing Lockwren](https://lockwren.org/guide/installing.html) for which file to pick,
 and [installer/README.md](installer/README.md) for how they're built. The
 [Code signing policy](docs/code-signing-policy.md) explains how releases are
 built and signed, who approves them, and what Lockwren does with your data
