@@ -3,7 +3,8 @@
 [← Back to the guide](README.md)
 
 To open Settings, click **Database › Settings…**. Your settings are kept on
-this computer and work for every database you open.
+this computer and work for every database you open. See
+[Where your settings are kept](#where-your-settings-are-kept).
 
 <p align="center">
   <img src="images/settings.png" width="500" alt="The Settings window">
@@ -88,14 +89,37 @@ you leave this on.
 
 ## Light or dark theme
 
-Lockwren follows your Windows light or dark setting. There's no switch for
-this in the Settings window yet. If you'd like Lockwren to always use one
-theme:
+Lockwren follows your computer's light or dark setting:
 
-1. Close Lockwren.
-2. Open the file `%APPDATA%\Lockwren\settings.json` in Notepad. (Paste that
-   path into the File Explorer address bar to find it.)
+- **Windows:** **Settings › Personalization › Colors**, under **Choose your
+  mode**.
+- **Mac:** **System Settings › Appearance**.
+- **Linux:** the light or dark style your desktop tells apps about. GNOME and
+  KDE Plasma do this. On desktops that don't, Lockwren stays light. (This
+  hasn't been checked on a real Linux desktop yet.)
+
+There's no switch for this in the Settings window yet. If you'd like Lockwren
+to always use one theme:
+
+1. Quit Lockwren.
+2. Open its `settings.json` file in a text editor such as Notepad, TextEdit
+   or gedit. See [Where your settings are kept](#where-your-settings-are-kept).
 3. Find the line `"Theme": "System"` and change `System` to `Light` or `Dark`.
+   Keep the quote marks as they are.
 4. Save the file and start Lockwren.
 
-To go back to following Windows, change it back to `System`.
+To go back to following your computer, change it back to `System`.
+
+## Where your settings are kept
+
+Your settings are in a file called `settings.json`. It doesn't hold any
+passwords. Lockwren makes it the first time it saves a setting, such as the
+database you opened last.
+
+| System | Where |
+|---|---|
+| Windows | `%APPDATA%\Lockwren\settings.json`. Paste `%APPDATA%\Lockwren` into the File Explorer address bar to open the folder. |
+| Mac | `~/Library/Application Support/Lockwren/settings.json`. In Finder, click **Go › Go to Folder…** (⇧⌘G) and paste `~/Library/Application Support/Lockwren`. |
+| Linux | `~/.config/Lockwren/settings.json`, or in `$XDG_CONFIG_HOME/Lockwren` if you've set that. Folders starting with a dot are hidden: press **Ctrl+H** in most file managers to show them. |
+
+The folder is checked automatically on all three systems.

@@ -25,7 +25,8 @@ Between them are buttons that act on the entry you've selected:
   clears the clipboard 12 seconds later.
 - **Open website** opens the entry's website in your web browser.
 - **Auto-type** types the login into the window you used last. See
-  [Auto-type](auto-type.md).
+  [Auto-type](auto-type.md). It's on Windows only, so Macs and Linux don't
+  show this button.
 - **Saved** shows whether your changes are saved. The small arrow next to it
   has the **Save changes automatically** switch. See
   [Saving and syncing](saving-and-sync.md).

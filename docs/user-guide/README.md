@@ -51,5 +51,6 @@ If you're new to Lockwren, read these pages first:
 Many pictures have red boxes with numbers. The text under each picture
 explains what each number points to.
 
-<sub>Lockwren has been tested on Windows. Some features, such as auto-type,
-work only on Windows for now.</sub>
+The pictures are from Windows. Lockwren looks almost the same on a Mac and on
+Linux. **On a Mac**, press **⌘ Command** where this guide says Ctrl. Some
+features, such as auto-type, work only on Windows for now.

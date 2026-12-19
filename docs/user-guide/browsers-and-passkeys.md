@@ -46,6 +46,12 @@ You only need to do this once for each browser.
 > question pops up when you didn't ask for it, click **Cancel**. Another
 > program could be trying to get at your passwords.
 
+**On Linux,** a browser installed as a Snap or a Flatpak (Ubuntu's own Firefox
+is a Snap) is kept apart from other programs, and may not be able to reach
+Lockwren. A browser installed from your system's own packages, or from the
+browser maker's website, can. Browser integration hasn't been checked by a
+person on a Mac or on Linux yet.
+
 ## Fill in a login
 
 Go to a site's sign-in page. The extension asks Lockwren for a login.

@@ -26,10 +26,10 @@ only on Windows so far.
 | Keeps copied passwords from going to your other devices | Yes | No: see [the clipboard](#the-clipboard) | Depends on your apps |
 | Hides its windows from screenshots and screen sharing | Yes | No | No |
 
-Lockwren is tested automatically on Windows after every change. On a Mac,
-locking after a time without use is tested automatically too, but the
-clipboard hasn't been checked on a real Mac yet. Linux has had the least
-testing.
+Lockwren's tests run automatically on Windows, Mac and Linux after every
+change. Locking after a time without use is tested on all three. The
+clipboard protections can only be tested that way on Windows: on a real Mac
+or Linux desktop, a person hasn't checked them yet.
 
 ## Locking
 

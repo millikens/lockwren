@@ -23,13 +23,18 @@ folder such as OneDrive or Dropbox. See [Saving and syncing](saving-and-sync.md)
 
 ### Where are my settings stored?
 
-In `%APPDATA%\Lockwren\settings.json` on your computer. They don't hold any
-passwords.
+In a `settings.json` file on your computer. They don't hold any passwords.
+[Where your settings are kept](settings.md#where-your-settings-are-kept) gives
+the folder on Windows, Mac and Linux.
 
 ### Does Lockwren work on Mac or Linux?
 
-Lockwren is built to run on Windows, macOS and Linux, but so far it has only
-been tested on Windows. Auto-type works on Windows only.
+Yes, on Intel and AMD (x64) and on Arm processors. Its tests run
+automatically on Windows, on both kinds of Mac and on Linux after every
+change, and each Mac and Linux download is installed and started. A person
+hasn't yet checked everything on a real Mac or Linux desktop, such as copying
+passwords and browser integration. Auto-type works on Windows only. See
+[What's protected on your computer](locking-and-security.md#whats-protected-on-your-computer).
 
 ## Problems
 

@@ -21,6 +21,9 @@ Not sure which you have?
   means x64. "ARM-based processor" means Arm.
 - **Mac:** open the Apple menu › **About This Mac**. "Chip: Apple M…" means
   Apple silicon. "Processor: Intel" means Intel.
+- **Linux:** open a terminal and type `uname -m`. `x86_64` means x64 (Debian
+  and Ubuntu call it amd64). `aarch64` means Arm, as in a Raspberry Pi 4 or 5
+  with a 64-bit system.
 
 You don't need to install anything else first. Lockwren brings everything it
 needs.
@@ -64,39 +67,79 @@ before.
    if asked.
 5. Lockwren opens. From now on, it opens like any other app.
 
+To update, drag the newer Lockwren onto Applications and choose **Replace**.
+Your settings and databases stay as they are.
+
 To uninstall, first turn off browser integration if you turned it on: click
 **Database › Browser integration…** and untick **Let browsers fill in logins
 from Lockwren**. That puts KeePassXC back if you used it before. Then drag
 Lockwren from Applications to the Trash.
 
-> Lockwren has had less testing on Mac than on Windows so far. Please report
-> any problems on the
+> Each Mac disk image is opened and started automatically on both kinds of
+> Mac before it's published. The first-start steps above can't be checked
+> that way, and Lockwren has had less use on Macs than on Windows. Please
+> report any problems on the
 > [Issues page](https://github.com/millikens/lockwren/issues).
 
 ## Linux
 
-**Ubuntu, Debian and Linux Mint:** open the `.deb` file with your software
-installer, or run:
+### Ubuntu, Debian and Linux Mint
+
+Open the `.deb` file with your software installer. Or open a terminal in the
+folder you downloaded it to and type the line for your computer:
 
 ```
 sudo apt install ./lockwren_*_amd64.deb
 ```
 
-Then start Lockwren from your app menu, or type `lockwren` in a terminal.
+```
+sudo apt install ./lockwren_*_arm64.deb
+```
 
-**Other Linux:** unpack the `.tar.gz` file anywhere you like and run
-`Lockwren` inside the folder. The folder also has a `lockwren.desktop` file
-and an icon, if you want to add Lockwren to your app menu.
+The first is for x64, the second for Arm. Keep the `./` at the start: it
+tells apt to install the file you downloaded.
 
-To uninstall, first turn off browser integration if you turned it on: click
-**Database › Browser integration…** and untick **Let browsers fill in logins
-from Lockwren**. Then run `sudo apt remove lockwren`, or delete the folder
-you unpacked.
+Then start Lockwren from your app menu, or type `lockwren` in a terminal. To
+update, install the newer `.deb` the same way.
+
+### Other Linux
+
+1. Open a terminal in the folder you downloaded the `.tar.gz` file to, and
+   unpack it. For x64:
+
+   ```
+   tar -xzf lockwren-*-linux-x64.tar.gz
+   ```
+
+   For Arm, the file ends in `-linux-arm64.tar.gz` instead.
+2. Start Lockwren from the folder it made (on Arm, it ends in `-linux-arm64`):
+
+   ```
+   ./lockwren-*-linux-x64/Lockwren
+   ```
+
+3. To add Lockwren to your app menu, open `lockwren.desktop` from that
+   folder in a text editor. Change the `Exec=` line to the full path of
+   `Lockwren`, such as `Exec=/home/alex/lockwren-26.2.0-linux-x64/Lockwren %f`,
+   and the `Icon=` line to the full path of `lockwren.png` in the same folder.
+   Then save a copy of it in `~/.local/share/applications`.
+
+To update, unpack the newer file and start that one instead.
+
+### Uninstalling on Linux
+
+First turn off browser integration if you turned it on: click **Database ›
+Browser integration…** and untick **Let browsers fill in logins from
+Lockwren**. Then type `sudo apt remove lockwren`, or delete the folder you
+unpacked (and the `lockwren.desktop` you copied).
 
 Auto-type isn't available on Linux yet.
 
-> Lockwren has had less testing on Linux than on Windows so far. Please report
-> any problems on the
+> Before each version is published, the `.deb` is installed, started and
+> removed, and the `.tar.gz` unpacked and started, on Ubuntu 24.04 (x64 and
+> Arm).
+> Other Linux systems, and real desktops such as GNOME and KDE, haven't been
+> checked yet. Please report any problems on the
 > [Issues page](https://github.com/millikens/lockwren/issues).
 
 ## Next step

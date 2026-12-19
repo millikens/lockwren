@@ -44,6 +44,7 @@ runners.
 | `macos/make-dmg.sh` | Wraps the folder in `Lockwren.app`, signs it ad hoc and makes the `.dmg`. macOS only. |
 | `macos/smoke-test.sh <dmg> <arch>` | Opens a `.dmg`, checks the app in it and starts it with a made-up home folder. macOS only. [macos/TESTING.md](macos/TESTING.md) has the checks a person still makes on a real Mac. |
 | `linux/make-packages.sh` | Makes the `.deb` (installs to `/opt/lockwren`, starts as `lockwren`) and the `.tar.gz`. Linux only. |
+| `linux/smoke-test.sh <folder> <x64\|arm64>` | Installs the `.deb`, checks its files, starts Lockwren and removes it again, then unpacks and starts the `.tar.gz`. Needs a display (CI uses Xvfb) and sudo. Linux only. |
 | `release-notes.md` | The notes at the top of each release: which file to pick, and the unsigned warnings. `@VERSION@` becomes the version. |
 
 ### The browser proxy

@@ -2,6 +2,10 @@
 
 [← Back to the guide](README.md)
 
+**On a Mac**, press **⌘ Command** where this page says Ctrl: **⌘F** instead of
+Ctrl+F, for example. Ctrl works too, and Lockwren's own hints show ⌘. On
+Linux, the shortcuts are the same as on Windows.
+
 ## In the main window
 
 | Keys | What it does |
@@ -12,12 +16,12 @@
 | **Ctrl+C** | Copy the selected entry's password |
 | **Ctrl+T** | Copy the selected entry's one-time code |
 | **Ctrl+U** | Open the selected entry's website |
-| **Ctrl+V** | Auto-type the selected entry into the window you used last |
+| **Ctrl+V** | Auto-type the selected entry into the window you used last (Windows only) |
 | **Ctrl+S** | Save |
 | **Ctrl+Z** | Undo the last move or delete |
 | **Ctrl+L** | Lock Lockwren |
 | **Enter** | Change (edit) the selected entry |
-| **Delete** | Delete the selected entry |
+| **Delete** | Delete the selected entry (on a Mac, **⌘Delete**) |
 | **Down arrow** | Jump from the search box to the results |
 | **Esc** | Clear the search |
 
@@ -32,6 +36,8 @@ Ctrl+C and Ctrl+V copy and paste text as usual when you're typing in a box.
 | **Ctrl+L** | Lock Lockwren |
 
 ## Anywhere in Windows
+
+Windows only, like auto-type.
 
 | Keys | What it does |
 |---|---|
