@@ -54,7 +54,10 @@ public sealed class DatabaseViewModel : ObservableObject
 	private bool m_bConflict;
 	private bool m_bClosed;
 	private ulong m_uChange; // Bumped by every change, so a save knows if it caught them all
-	private Task? m_tSaving;
+	private Task? m_tSaving; // The file being written
+	// Done once the save has also taken in the result, which can come after
+	// m_tSaving is done: the UI thread may run other work first
+	private Task m_tSaved = Task.CompletedTask;
 	private bool m_bAutoSave;
 	private string? m_strSaveError;
 
@@ -109,10 +112,9 @@ public sealed class DatabaseViewModel : ObservableObject
 	{
 		m_saveTimer.Stop();
 		m_retryTimer.Stop();
-		while(m_tSaving is { IsCompleted: false } tRunning)
-		{
-			try { await tRunning; } catch(Exception) { }
-		}
+		// The one before has to finish first: this one checks the file against
+		// what that one wrote
+		while(!m_tSaved.IsCompleted) await m_tSaved;
 		if(m_bClosed || (!m_bModified && m_strSaveError == null)) return;
 
 		ulong uChange = m_uChange;
@@ -122,7 +124,9 @@ public sealed class DatabaseViewModel : ObservableObject
 
 		byte[]? pbExpected = m_pbFileHash;
 		Task<byte[]?> t = Task.Run(() => DatabaseFile.Write(pd, pgSnapshot, pbExpected));
+		var tcsSaved = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 		m_tSaving = t;
+		m_tSaved = tcsSaved.Task;
 		RaiseSaveState();
 		try
 		{
@@ -141,6 +145,7 @@ public sealed class DatabaseViewModel : ObservableObject
 		{
 			if(m_tSaving == t) m_tSaving = null;
 			RaiseSaveState();
+			tcsSaved.SetResult();
 		}
 	}
 
@@ -158,10 +163,9 @@ public sealed class DatabaseViewModel : ObservableObject
 	/// <summary>Waits for a save under way, if any; its outcome is the save's business.</summary>
 	public async Task WhenSavedAsync()
 	{
-		while(m_tSaving is { IsCompleted: false } t)
-		{
-			try { await t; } catch(Exception) { }
-		}
+		// Until IsSaving is false, and not just until the file is written:
+		// waiting less let closing find it still saving, and try again forever
+		while(!m_tSaved.IsCompleted) await m_tSaved;
 	}
 
 	private async Task AutoSaveAsync()

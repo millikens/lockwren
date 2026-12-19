@@ -62,6 +62,7 @@ internal static partial class Program
 	private static async Task RunAll(bool bClipboard)
 	{
 		await Test("A failed save leaves the old file as it was", FailedSave);
+		await Test("Waiting for an automatic save waits for all of it", SaveFinishesFirst);
 		await Test("Key files aren't replaced, a late change stops a save, costly files are caught", DataSafety);
 		await Test("Imports, attachment names and settings are kept in bounds", ImportBounds);
 		await Test("A save cut off half-way leaves the old file as it was", CutOffSave);
@@ -161,6 +162,39 @@ internal static partial class Program
 	private struct PROCESS_INFORMATION { public nint hProcess, hThread; public int dwProcessId, dwThreadId; }
 
 	// ---- File ----------------------------------------------------------
+
+	/// <summary>The automatic save starts from a timer, at a low priority, so
+	/// the end of a save can wait behind other work. Closing once took the
+	/// file being written for the whole save, found it still saving, and
+	/// tried again until the stack ran out; and a save straight after another
+	/// took the file the first one wrote for a change made elsewhere.</summary>
+	private static async Task SaveFinishesFirst()
+	{
+		DatabaseViewModel vm = OpenVm(Create("save-order"));
+		for(int i = 0; i < 10; ++i)
+		{
+			vm.Database.RootGroup.AddEntry(NewEntry("First " + i), true);
+			vm.IsModified = true;
+			Task tSave = await Dispatcher.UIThread.InvokeAsync<Task>(() => vm.SaveAsync(), DispatcherPriority.Background);
+			await Dispatcher.UIThread.InvokeAsync(async () =>
+			{
+				Check(vm.IsSaving, "not saving");
+				await vm.WhenSavedAsync();
+				Check(!vm.IsSaving && !vm.IsModified, "still saving once the save was waited for");
+			}, DispatcherPriority.Normal);
+			await tSave;
+
+			vm.Database.RootGroup.AddEntry(NewEntry("Second " + i), true);
+			vm.IsModified = true;
+			tSave = await Dispatcher.UIThread.InvokeAsync<Task>(() => vm.SaveAsync(), DispatcherPriority.Background);
+			vm.Database.RootGroup.AddEntry(NewEntry("Third " + i), true);
+			vm.IsModified = true;
+			await Dispatcher.UIThread.InvokeAsync(() => vm.SaveAsync(), DispatcherPriority.Normal); // Saw a conflict
+			await tSave;
+		}
+		Check(!vm.IsModified && Open(vm.FilePath).RootGroup.GetEntries(true).UCount == 31, "not all saved");
+		vm.Close();
+	}
 
 	private static async Task FailedSave()
 	{
