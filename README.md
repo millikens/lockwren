@@ -12,7 +12,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/main-dark.png">
-    <img src="docs/screenshots/main-light.png" width="860" alt="Lockwren's main window: groups and smart views in a sidebar, the entry list, and the selected GitHub entry with its username, a very strong password, website, tags and notes">
+    <img src="docs/screenshots/main-light.png" width="860" alt="Lockwren's main window: groups and smart views in a sidebar, the entry list, and the selected First Example Bank entry with its username, a strong password, website, expiry date, tags, notes and a hidden PIN field">
   </picture>
 </p>
 
@@ -53,7 +53,7 @@ building it. I hope someone else finds it useful too.
 <table>
   <tr>
     <td width="50%"><img src="docs/screenshots/unlock.png" alt="The unlock screen: the Lockwren logo on a blue panel beside the database picker and master password field"></td>
-    <td width="50%"><img src="docs/screenshots/weak-passwords.png" alt="The Weak passwords view listing three entries, with the selected one rated very weak"></td>
+    <td width="50%"><img src="docs/screenshots/weak-passwords.png" alt="The Weak passwords view listing three entries, with the selected one rated weak"></td>
   </tr>
   <tr>
     <td><b>Unlock</b> with your master password, a key file or both. Recent databases are one click away.</td>
@@ -194,7 +194,7 @@ dotnet run --project Tools\Lockwren.SampleDb -c Release -- test.kdbx <password>
 | `Tools/Lockwren.SampleDb/` | `Lockwren.SampleDb.csproj` | Writes a sample database |
 | `ThirdParty/` | | Avalonia and its dependencies, built from source |
 | `branding/lockwren/` | | The app icon in every size, and `make-icons.ps1`, which draws it |
-| `docs/screenshots/` | | The screenshots in this README, taken with a sample database |
+| `docs/screenshots/` | | The screenshots in this README, taken with a sample database by `dotnet run --project Lockwren.Tests -c Release -- --readme-screenshots=docs\screenshots` |
 | `docs/user-guide/` | | The user guide. Its pictures are made by `dotnet run --project Lockwren.Tests -c Release -- --screenshots=docs\user-guide\images` |
 | `KeePass-2.62/` | | The rest of the original KeePass 2.62 source, kept for reference and not built |
 

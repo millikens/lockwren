@@ -31,13 +31,13 @@ internal static partial class Program
 	/// (Region) just the number in its corner.</summary>
 	private sealed record Mark(Control Target, int Number, bool Region = false, double Pad = 4);
 
-	private static async Task TakeScreenshots(string strDir)
+	private static async Task TakeScreenshots(string strDir, IEnumerable<(string, Func<Task>)> shots)
 	{
 		g_strShots = Directory.CreateDirectory(strDir).FullName;
 		Application.Current!.RequestedThemeVariant = ThemeVariant.Light;
 		MenuBase.OpenedEvent.AddClassHandler<ContextMenu>((m, _) => g_lastMenu = m);
 		var lFailed = new List<string>();
-		foreach((string strName, Func<Task> f) in Shots())
+		foreach((string strName, Func<Task> f) in shots)
 		{
 			try { await f(); Console.WriteLine("ok    " + strName); }
 			catch(Exception ex) { lFailed.Add(strName); Console.WriteLine($"FAIL  {strName}: {ex}"); }
@@ -76,6 +76,36 @@ internal static partial class Program
 		yield return ("master key", ShotMasterKey);
 		yield return ("lock screen", ShotLockScreen);
 		yield return ("save conflict", ShotConflict);
+	}
+
+	/// <summary>The four pictures in the README, without marks:
+	/// `Lockwren.Tests --readme-screenshots=docs\screenshots`.</summary>
+	private static IEnumerable<(string, Func<Task>)> ReadmeShots()
+	{
+		yield return ("main-light", () => ReadmeMain(ThemeVariant.Light, "main-light"));
+		yield return ("main-dark", () => ReadmeMain(ThemeVariant.Dark, "main-dark"));
+		yield return ("unlock", async () =>
+		{
+			string strPath = SampleDatabase();
+			MainWindow w = await ShowMain(new AppSettings { WarnWeakKeySettings = false, RecentDatabases = { strPath } }, strPath);
+			HideFolder((Control)Host(w)!);
+			await Render(w, "unlock");
+		});
+		yield return ("weak-passwords", async () =>
+		{
+			(MainWindow w, DatabaseViewModel vm) = await OpenSample();
+			vm.SelectedNav = vm.Nav.First(n => n.Label == "Weak passwords");
+			await Settle();
+			await Render(w, "weak-passwords");
+		});
+	}
+
+	private static async Task ReadmeMain(ThemeVariant theme, string strName)
+	{
+		Application.Current!.RequestedThemeVariant = theme;
+		(MainWindow w, DatabaseViewModel vm) = await OpenSample(880);
+		Select(vm, "First Example Bank");
+		await Render(w, strName);
 	}
 
 	// ---- Shots ----------------------------------------------------------

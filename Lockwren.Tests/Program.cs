@@ -41,7 +41,9 @@ internal static partial class Program
 		Dispatcher.UIThread.Post(async () =>
 		{
 			string? strShots = args.FirstOrDefault(a => a.StartsWith("--screenshots=", StringComparison.Ordinal))?[14..];
-			if(strShots != null) await TakeScreenshots(strShots);
+			string? strReadme = args.FirstOrDefault(a => a.StartsWith("--readme-screenshots=", StringComparison.Ordinal))?[21..];
+			if(strShots != null) await TakeScreenshots(strShots, Shots());
+			else if(strReadme != null) await TakeScreenshots(strReadme, ReadmeShots());
 			else await RunAll(bPrivate);
 			cts.Cancel();
 		});
