@@ -82,9 +82,12 @@ nuget.org: they're the .NET runtime itself, as `dotnet` installs it. On
 Windows, Inno Setup comes from the runner image, or Chocolatey if it isn't
 there.
 
-## Not signed yet
+## Signing
 
-The installers aren't code-signed, so:
+Nothing is signed with a publisher's certificate yet. The Mac app is signed
+ad hoc by `macos/make-dmg.sh` (Apple silicon won't run an unsigned app), with
+no Developer ID and no notarization. The Windows and Linux files aren't
+signed at all. So:
 
 - **Windows** SmartScreen says "Windows protected your PC" until the
   installer has a reputation. Click **More info** › **Run anyway**.
@@ -111,7 +114,9 @@ Lockwren stands:
   uninstaller runs `Lockwren.exe --unregister-browsers`, and the build
   checks it (the "Install and uninstall" step).
 - A [Code signing policy](../docs/code-signing-policy.md), linked from the
-  README and each release, with the team's roles and a privacy statement.
+  home page and the download and release pages (lockwren.org's home page
+  and download section, the README and each release), with the team's roles
+  (authors, reviewers, approvers) and a privacy statement.
 - Two-step verification on GitHub and SignPath for everyone with a role.
   Check it's on before applying.
 - Each release approved for signing by hand.
@@ -122,7 +127,8 @@ libraries ship unsigned, as the terms allow. KeePassLib is a modified copy of
 KeePass's, and Avalonia is built here from source, so ask SignPath to confirm
 this when applying.
 
-Once Lockwren is accepted:
+Until it's accepted, nothing may say Windows files are signed: the policy
+page describes SignPath as planned. Once Lockwren is accepted:
 
 1. Add SignPath's line to the policy page and to `release-notes.md`: "Free
    code signing provided by [SignPath.io](https://about.signpath.io),
@@ -130,6 +136,11 @@ Once Lockwren is accepted:
 2. Add signing to the `windows` job, for version tags: the staged program
    files go to SignPath before Inno Setup packs them, then the installer
    itself. Each waits for the approval.
+3. Once a signed release is out, move SignPath from "Planned" to "Today" in
+   the policy page, and reword everything that says the Windows downloads
+   aren't signed: the warning sections of `release-notes.md`, this page and
+   the user guide's `installing.md`, the troubleshooting page, the README,
+   and on lockwren.org the download note, the FAQ and the comparison page.
 
 ### Signing on macOS
 

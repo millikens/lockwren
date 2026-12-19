@@ -30,12 +30,13 @@ needs.
 
 ## Why you see a warning
 
-Lockwren is new, and its installers aren't signed with a paid certificate
-yet. Your computer can't tell who made the file, so it warns you. This is
+Lockwren is new, and its downloads aren't signed with a publisher's
+certificate yet. (The Mac app has only an "ad hoc" signature, with no name
+in it.) Your computer can't tell who made the file, so it warns you. This is
 normal for new free apps. Only download Lockwren from the
 [official Releases page](https://github.com/millikens/lockwren/releases).
-Lockwren's [Code signing policy](../code-signing-policy.md) explains its
-plans for signing.
+Lockwren's [Code signing policy](../code-signing-policy.md) explains what's
+signed today and what's planned.
 
 ## Windows
 

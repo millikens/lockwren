@@ -3,20 +3,46 @@
 Code signing lets your computer check who made a program, and that nobody
 changed it after it was built.
 
-## Status
+## Today: no publisher signature
 
-Lockwren's installers aren't signed yet. Lockwren plans to sign its Windows
-files through [SignPath Foundation](https://signpath.org), which signs
-open-source software for free. Until then, Windows and macOS show a warning
-the first time you install Lockwren.
+Lockwren's downloads aren't signed with a publisher's certificate yet, so
+your computer can't tell who made them and warns you the first time.
 [Installing Lockwren](user-guide/installing.md#why-you-see-a-warning)
-explains what to do.
+explains what to click.
 
-## What gets signed
+| Download | Signed today? |
+|---|---|
+| Windows installers (`.exe`) | No. Windows SmartScreen says "Windows protected your PC". |
+| Mac disk images (`.dmg`) | Only ad hoc: the build signs the app without a name, because Apple silicon Macs won't run an app with no signature at all. That isn't an Apple Developer ID signature, and Apple hasn't notarized it, so macOS asks before opening it the first time. |
+| Linux packages (`.deb`, `.tar.gz`) | No. |
 
-Only files that this repository's
-[GitHub Actions build](../.github/workflows/build.yml) makes from a version
-tag. Nothing built on anyone's own computer is signed.
+What every release has today:
+
+- It's built from that version's source code by this repository's
+  [GitHub Actions build](../.github/workflows/build.yml), never on anyone's
+  own computer.
+- The build runs the tests on Windows, both kinds of Mac and Linux, and
+  installs and starts each Mac and Linux download, before it makes a
+  **draft** release.
+- The release page lists every file's SHA-256 checksum in `SHA256SUMS.txt`,
+  so you can check that the file you got is the one that was built.
+- The maintainer checks the draft and publishes it by hand.
+
+## Planned: Windows signing through SignPath Foundation
+
+Lockwren plans to sign its Windows files through
+[SignPath Foundation](https://signpath.org), which signs open-source
+software for free. Lockwren hasn't been accepted yet, so nothing below
+happens yet. This page will say so when it does, and each signed release
+will then say:
+
+> Free code signing provided by [SignPath.io](https://about.signpath.io),
+> certificate by [SignPath Foundation](https://signpath.org)
+
+### What will be signed
+
+Only files that this repository's GitHub Actions build makes from a version
+tag:
 
 - The Windows installers: `Lockwren-<version>-win-x64-setup.exe` and
   `Lockwren-<version>-win-arm64-setup.exe`
@@ -26,14 +52,10 @@ tag. Nothing built on anyone's own computer is signed.
 
 The installers also hold libraries from other open-source projects, such as
 KeePassLib from KeePass, and Avalonia and SkiaSharp
-([ThirdParty/README.md](../ThirdParty/README.md) lists them). Lockwren
-doesn't sign those. The .NET files come already signed by Microsoft.
+([ThirdParty/README.md](../ThirdParty/README.md) lists them). Lockwren won't
+sign those. The .NET files come already signed by Microsoft.
 
-The Mac and Linux downloads aren't signed. For every download, on every
-system, the release page lists its SHA-256 checksum in `SHA256SUMS.txt`, so
-you can check that the file you got is the one that was built.
-
-## How a release is signed
+### How a release will be signed
 
 1. The maintainer tags a new version in this repository.
 2. GitHub Actions builds every installer from that version's source code and
@@ -45,6 +67,13 @@ you can check that the file you got is the one that was built.
 5. The signed files are attached to the release on the
    [Releases page](https://github.com/millikens/lockwren/releases).
 
+### Mac and Linux
+
+There's no plan yet to sign the Mac app with an Apple Developer ID or to
+have it notarized: both need a paid Apple Developer Program membership.
+There's no plan yet to sign the Linux packages either. Until then, compare
+their checksums with `SHA256SUMS.txt`.
+
 ## Team and roles
 
 Lockwren has one maintainer, [millikens](https://github.com/millikens), who
@@ -52,12 +81,12 @@ holds every role:
 
 | Role | Who | What it means |
 |---|---|---|
-| Committer | [millikens](https://github.com/millikens) | Can change the source code in this repository. |
+| Author (committer) | [millikens](https://github.com/millikens) | Can change the source code in this repository. |
 | Reviewer | [millikens](https://github.com/millikens) | Reviews every change from anyone else (a pull request) before it goes in. |
-| Approver | [millikens](https://github.com/millikens) | Approves each release before it's signed. |
+| Approver | [millikens](https://github.com/millikens) | Publishes each release, and will approve each one before it's signed. |
 
-Everyone with a role signs in to GitHub and SignPath with two-step
-verification.
+Everyone with a role uses two-step verification (multi-factor
+authentication) on GitHub, and will on SignPath too.
 
 ## Privacy policy
 
@@ -68,7 +97,8 @@ operating it.
 What that means for Lockwren:
 
 - It has no accounts, ads, tracking or usage statistics, and it doesn't
-  check for updates.
+  check for updates. (To hear about new versions, see
+  [Hear about new versions](user-guide/installing.md#hear-about-new-versions).)
 - Your databases stay in the files and folders you choose. If you keep one on
   a network drive, it's read and saved over that network, because you put it
   there.
@@ -82,6 +112,6 @@ What that means for Lockwren:
 
 ## Report a problem
 
-If you think a signed Lockwren file wasn't built from this repository, or
+If you think a Lockwren download wasn't built from this repository, or
 anything about a release looks wrong, please tell us on the
 [Issues page](https://github.com/millikens/lockwren/issues).

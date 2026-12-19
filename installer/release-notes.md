@@ -18,7 +18,8 @@ computer you have, see
 
 ## You'll see a warning
 
-These installers aren't signed with a paid certificate yet, so your computer
+These downloads aren't signed with a publisher's certificate yet (the Mac
+app is signed only ad hoc, without an Apple Developer ID), so your computer
 can't tell who made them. That's normal for a new free app.
 
 - **Windows** says "Windows protected your PC". Click **More info**, then
