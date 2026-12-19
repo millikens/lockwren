@@ -51,6 +51,7 @@ public partial class DatabaseView : UserControl
 		SearchIcon.Data = Icons.Search;
 		NewGroupIcon.Data = Icons.Plus;
 		CommandBar.SizeChanged += (_, _) => FitCommandBar();
+		AutoTypeButton.IsVisible = OperatingSystem.IsWindows(); // Windows only so far
 
 		AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
 
@@ -419,6 +420,8 @@ public partial class DatabaseView : UserControl
 				case Key.S: await SaveAsync(); break;
 				case Key.Z when !bInText: if(m_vm == null || !m_vm.Undo()) return; break;
 				case Key.L: if(LockRequested != null) await LockRequested(); break;
+				// ⌘Delete, as in the Finder: a Mac's Delete key is Backspace
+				case Key.Back when OperatingSystem.IsMacOS() && !bInText && Selected != null: OnDelete(this, e); break;
 				default: return;
 			}
 			e.Handled = true;

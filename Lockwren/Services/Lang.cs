@@ -18,8 +18,24 @@ public static partial class Lang
 	public static string Code { get; private set; } = "en";
 
 	/// <summary>The translation of an English text, or the text itself.</summary>
-	public static string T(string strEnglish) =>
+	public static string T(string strEnglish) => MacKeys ? ForMac(Lookup(strEnglish)) : Lookup(strEnglish);
+
+	private static string Lookup(string strEnglish) =>
 		g_dText.TryGetValue(strEnglish, out string? str) ? str : strEnglish;
+
+	/// <summary>Shortcuts shown the Mac way, with ⌘ (Command) for Ctrl: on a
+	/// Mac both work. Tests turn it on elsewhere.</summary>
+	internal static bool MacKeys { get; set; } = OperatingSystem.IsMacOS();
+
+	/// <summary>"Search all entries (Ctrl+F)" as a Mac shows it: (⌘F), also
+	/// where the translation names the key its own way, such as Strg+F.</summary>
+	private static string ForMac(string str)
+	{
+		if(!str.Contains('+')) return str;
+		str = str.Replace("Ctrl+", "⌘");
+		string strCtrl = Lookup("Ctrl");
+		return strCtrl == "Ctrl" ? str : str.Replace(strCtrl + "+", "⌘");
+	}
 
 	/// <summary>T, then string.Format with the arguments ({0}, {1}...).</summary>
 	public static string T(string strEnglish, params object?[] vArgs) =>
@@ -75,7 +91,7 @@ public static partial class Lang
 	/// <summary>A shortcut such as "Ctrl+N" with the key names this language's
 	/// keyboards print: Strg+N in German. The shortcut box in Settings reads
 	/// these too (WinHotkey.Parse).</summary>
-	public static string Keys(string strShortcut) =>
+	public static string Keys(string strShortcut) => MacKeys ? strShortcut.Replace("Shift+", "⇧").Replace("Ctrl+", "⌘") :
 		System.Text.RegularExpressions.Regex.Replace(strShortcut, @"\b(Ctrl|Shift)\b", m => m.Value == "Ctrl" ? T("Ctrl") : T("Shift"));
 
 	/// <summary>The file picker's "All files" choice, in the user's language

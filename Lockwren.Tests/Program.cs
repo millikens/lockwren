@@ -81,6 +81,8 @@ internal static partial class Program
 		await Test("The screen turning off or sleep locks", LockOnPower);
 		await Test("The lock screen waits after wrong passwords and clears a password left typed", LockScreenWaits);
 		await Test("Settings are saved, checked, and screen-capture protection follows them", SettingsWindow);
+		await Test("Settings are kept where each system keeps them", SettingsLocation);
+		await Test("Shortcuts are shown with ⌘ on a Mac, and Auto-type only on Windows", PlatformKeys);
 		await Test("Opening warns about costly files and points out a leftover safety copy", OpenThroughLockScreen);
 		await Test("A change made while locking is saved too", ChangeWhileLocking);
 		await Test("Locking twice at once is harmless", LockTwice);
@@ -719,6 +721,53 @@ internal static partial class Program
 		Check(Throws(() => EntryHistory.Restore(pe, pe, pd)), "restored a version that isn't in the history");
 		vm.IsModified = true;
 		await vm.SaveAsync();
+		await CloseWindow(w);
+	}
+
+	/// <summary>The guide names these folders: check them on each system.</summary>
+	private static Task SettingsLocation()
+	{
+		string strPath = (string)typeof(AppSettings).GetField("g_strDefaultPath", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!.GetValue(null)!;
+		string strHome = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+		string strFolder = OperatingSystem.IsWindows() ? Environment.GetEnvironmentVariable("APPDATA")! :
+			OperatingSystem.IsMacOS() ? Path.Combine(strHome, "Library", "Application Support") :
+			Environment.GetEnvironmentVariable("XDG_CONFIG_HOME") is { Length: > 0 } strXdg ? strXdg : Path.Combine(strHome, ".config");
+		Check(strPath == Path.Combine(strFolder, "Lockwren", "settings.json"), "settings at " + strPath);
+		Console.WriteLine("      settings: " + strPath.Replace(strHome, "~"));
+		return Task.CompletedTask;
+	}
+
+	private static async Task PlatformKeys()
+	{
+		bool bMacBefore = Lang.MacKeys;
+		try
+		{
+			Lang.MacKeys = true;
+			Check(Lang.T("Search all entries (Ctrl+F)") == "Search all entries (⌘F)" && Lang.Keys("Ctrl+N") == "⌘N" && Lang.T("Ctrl") == "Ctrl",
+				"English on a Mac");
+			Check(Lang.T("Changed: {0}", "Ctrl+X") == "Changed: Ctrl+X", "a Mac changed text put into a message");
+			Lang.Load("de");
+			Check(Lang.T("Search all entries (Ctrl+F)").EndsWith("(⌘F)") && !Lang.T("Search all entries (Ctrl+F)").Contains("Strg"), "German on a Mac");
+			Lang.MacKeys = false;
+			Check(Lang.T("Search all entries (Ctrl+F)").EndsWith("(Strg+F)") && Lang.Keys("Ctrl+N") == "Strg+N", "German elsewhere");
+		}
+		finally { Lang.MacKeys = bMacBefore; Lang.Load("en"); }
+
+		// The real window, as this system shows it
+		(MainWindow w, DatabaseViewModel vm, _) = await OpenWindow(Create("keys"));
+		var view = (DatabaseView)Host(w)!;
+		Check(Find<Button>(view, "AutoTypeButton").IsVisible == OperatingSystem.IsWindows(), "Auto-type button");
+		Check(Find<TextBox>(view, "SearchBox").PlaceholderText!.EndsWith(OperatingSystem.IsMacOS() ? "(⌘F)" : "(Ctrl+F)"), "search box hint");
+		// ⌘Delete moves the entry to the recycle bin on a Mac, and does nothing elsewhere
+		PwEntry pe = vm.SelectedEntry!.Entry;
+		var list = Find<Control>(view, "EntryList");
+		list.RaiseEvent(new Avalonia.Input.KeyEventArgs
+		{
+			RoutedEvent = Avalonia.Input.InputElement.KeyDownEvent, Key = Avalonia.Input.Key.Back, KeyModifiers = Avalonia.Input.KeyModifiers.Meta
+		});
+		await Task.Delay(100);
+		bool bInBin = pe.ParentGroup?.Uuid.Equals(vm.Database.RecycleBinUuid) == true;
+		Check(bInBin == OperatingSystem.IsMacOS(), bInBin ? "⌘Delete deleted off a Mac" : "⌘Delete didn't delete on a Mac");
 		await CloseWindow(w);
 	}
 
