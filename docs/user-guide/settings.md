@@ -41,20 +41,26 @@ the language, the words you saw and what they should say.
 
 **Lock after no use for**: how long Lockwren waits, with no typing or clicking,
 before it locks. You can pick 1, 2, 5, 10, 15 or 30 minutes, 1 hour, or
-Never. The usual setting is 5 minutes.
+Never. The usual setting is 5 minutes. Time while the computer is asleep
+counts too.
 
-**Lock when the computer is locked, goes to sleep or its screen turns off**:
-locks Lockwren whenever you step away from Windows. This is on at first. We
-suggest you leave it on.
+**Lock when the computer is locked, goes to sleep or its screen turns off**
+(Windows only): locks Lockwren whenever you step away from Windows. This is
+on at first. We suggest you leave it on. On a Mac or Linux this setting
+isn't there yet, so lock Lockwren yourself before you step away. See
+[Locking and security](locking-and-security.md#on-a-mac-or-linux).
 
 ## Privacy
 
-**Hide Lockwren from screenshots, screen recording and screen sharing**: when
-this is on, other people on a video call can't see your passwords, and screen
-recording apps record a blank window. This is on at first. Turn it off if you
-need to take a screenshot of Lockwren yourself.
+**Hide Lockwren from screenshots, screen recording and screen sharing**
+(Windows only): when this is on, other people on a video call can't see your
+passwords, and screen recording apps record a blank window. This is on at
+first. Turn it off if you need to take a screenshot of Lockwren yourself. A
+Mac or Linux has no way for Lockwren to do this, so the setting isn't there.
 
 ## Auto-type
+
+These settings are on Windows only, as [auto-type](auto-type.md) is.
 
 **The shortcut box**: the key you press in any program to
 [auto-type](auto-type.md) a login. It's **Ctrl+Alt+A** at first. To change

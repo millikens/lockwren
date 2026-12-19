@@ -111,8 +111,10 @@ Lockwren 26.2.0 is built on **KeePass 2.62** by Dominik Reichl.
   else, it asks first and can merge both versions.
 - Copied passwords are cleared from the clipboard after 12 seconds. On
   Windows they also stay out of clipboard history and cloud clipboard sync.
-- Locks after 5 minutes without input and, on Windows, when Windows locks or
-  the computer sleeps. Unsaved changes wait behind the lock screen.
+- Locks after 5 minutes without input, counting time asleep, and on Windows
+  also when Windows locks or the computer sleeps. Unsaved changes wait
+  behind the lock screen. On Windows, its windows are also hidden from
+  screenshots and screen sharing.
 - Offers stronger key settings when a database has weak ones.
 - Browser integration through the KeePassXC-Browser extension (Chrome, Edge,
   Brave, Vivaldi, Firefox), switched on under Database › Browser

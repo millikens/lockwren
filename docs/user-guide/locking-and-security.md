@@ -12,17 +12,49 @@ ChaCha20, with Argon2 to make guessing your master password very slow.
 Your database stays where you put it. Lockwren has no account, no cloud and
 no server. Nothing is sent over the internet.
 
+## What's protected on your computer
+
+Some protections need help from the computer's system, and Lockwren has them
+only on Windows so far.
+
+| Protection | Windows | Mac | Linux |
+|---|---|---|---|
+| Locks after a time without use, counting time asleep | Yes | Yes | Yes |
+| Locks when the computer locks, sleeps or turns off its screen | Yes | Not yet | Not yet |
+| Clears copied passwords after 12 seconds, and when it locks | Yes | Yes | Yes |
+| Keeps copied passwords out of clipboard history | Yes | Only in apps that respect it | Only in KDE's clipboard |
+| Keeps copied passwords from going to your other devices | Yes | No: see [the clipboard](#the-clipboard) | Depends on your apps |
+| Hides its windows from screenshots and screen sharing | Yes | No | No |
+
+Lockwren is tested automatically on Windows after every change. On a Mac,
+locking after a time without use is tested automatically too, but the
+clipboard hasn't been checked on a real Mac yet. Linux has had the least
+testing.
+
 ## Locking
 
 When Lockwren is **locked**, your passwords are out of reach until someone
 types the master password. Lockwren locks:
 
 - when you click **Lock** or press **Ctrl+L**;
-- after 5 minutes without use (you can change this);
-- when you lock Windows, the computer goes to sleep, or the screen turns off;
+- after 5 minutes without use (you can change this). Time while the
+  computer is asleep counts too;
+- on Windows, when you lock Windows, the computer goes to sleep, or the
+  screen turns off;
 - when you ask it to from the KeePassXC-Browser extension.
 
 You can change when Lockwren locks in [Settings](settings.md).
+
+### On a Mac or Linux
+
+Lockwren can't tell yet when you lock your Mac or Linux computer, or when
+it goes to sleep. It still locks after the time you chose without use. If
+the computer slept for longer than that, Lockwren locks within 15 seconds
+of waking up. Until then, anyone at the computer could see it.
+
+So before you step away, lock Lockwren yourself: click **Lock** or press
+**Ctrl+L**. A short time in **Lock after no use for**, such as 2 minutes,
+helps too.
 
 To unlock, type your master password and press **Enter**.
 
@@ -55,16 +87,34 @@ the same master password. Then it closes the database.
 When you copy a password, a username or a code, Lockwren:
 
 - **clears the clipboard after 12 seconds**, so the password doesn't stay
-  there for the next thing you paste;
-- keeps it **out of Windows clipboard history** (Windows key + V);
-- keeps it from being **sent to your other devices** by clipboard sync;
+  there for the next thing you paste. If you copied something else in the
+  meantime, Lockwren leaves that alone;
 - clears it right away when Lockwren locks.
+
+What else happens depends on your computer:
+
+- **Windows:** the password stays **out of clipboard history** (the one you open
+  with Windows key + V), and isn't **sent to your other devices** by
+  clipboard sync.
+- **Mac:** the password is marked as secret, so clipboard managers that
+  respect that mark leave it out of their history. Not all of them do: check
+  yours. **Universal Clipboard** can still send it to your iPhone, iPad or
+  other Mac nearby. To stop that, turn off Handoff in **System Settings ›
+  General › AirDrop & Handoff**.
+- **Linux:** KDE's clipboard (Klipper) leaves it out of its history. Other
+  clipboard managers may keep it, and apps that share your clipboard with
+  your phone or other computers may send it there.
 
 ## Hiding from screenshots
 
-At first, Lockwren hides its window from screenshots, screen recordings and
-screen sharing. During a video call, for example, others see a blank space
-instead of your passwords. You can turn this off in [Settings](settings.md).
+On Windows, Lockwren at first hides its windows from screenshots, screen
+recordings and screen sharing. During a video call, for example, others see
+a blank space instead of your passwords. You can turn this off in
+[Settings](settings.md). It can't stop someone taking a photo of your
+screen.
+
+On a Mac or Linux, Lockwren can't hide itself. Before you share your screen,
+lock Lockwren, or share just one window or app instead of the whole screen.
 
 ## Change your master password or key file
 

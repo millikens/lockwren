@@ -74,6 +74,7 @@ internal static partial class Program
 		await Test("Auto-lock closes an unchanged editor", LockCleanEditor);
 		await Test("Auto-lock covers unsaved edits and gives them back", LockDirtyEditor);
 		await Test("Auto-lock isn't held off by an open dialog", LockWithDialog);
+		await Test("Auto-lock counts time asleep, and a clock change can't put it off", LockAfterSleep);
 		await Test("Auto-lock covers a database that can't be saved, then closes it", LockFailedSave);
 		await Test("Locking Windows locks the database", LockWithWindows);
 		await Test("The screen turning off or sleep locks", LockOnPower);
@@ -1232,6 +1233,34 @@ internal static partial class Program
 	}
 
 	// ---- Locking -------------------------------------------------------
+
+	/// <summary>The tick count stops while macOS and Linux sleep, and the
+	/// clock can be set back: either alone could leave a database open.</summary>
+	private static async Task LockAfterSleep()
+	{
+		(MainWindow w, DatabaseViewModel vm, _) = await OpenWindow(Create("asleep"));
+		Task Tick() => Invoke(w, "CheckAutoLockAsync");
+		void Set(string strField, object o) => w.GetType().GetField(strField, All)!.SetValue(w, o);
+		int nMinutes = ((AppSettings)Field(w, "m_settings")!).AutoLockMinutes;
+		await Tick();
+		Check(vm.Database.IsOpen, "locked straight away");
+
+		// Asleep for longer than the auto-lock time: the tick count didn't move
+		Set("m_dtLastInput", DateTime.UtcNow.AddMinutes(-nMinutes - 1));
+		await Tick();
+		Check(!vm.Database.IsOpen, "not locked after waking up");
+		await CloseWindow(w);
+
+		// The clock set back an hour: the tick count still counts
+		(w, vm, _) = await OpenWindow(Create("clockback"));
+		Set("m_dtLastInput", DateTime.UtcNow.AddHours(1));
+		await Tick();
+		Check(vm.Database.IsOpen, "locked too soon");
+		Set("m_lLastInput", Environment.TickCount64 - (nMinutes + 1) * 60000L);
+		await Tick();
+		Check(!vm.Database.IsOpen, "the clock change put off auto-lock");
+		await CloseWindow(w);
+	}
 
 	private static async Task LockCleanEditor()
 	{

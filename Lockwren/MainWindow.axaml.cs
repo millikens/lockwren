@@ -22,9 +22,11 @@ public partial class MainWindow : Window
 	private DatabaseViewModel? m_vm;
 	private DatabaseView? m_view;
 	private UnlockView? m_cover; // Shown over a database that is still open
-	// Milliseconds since startup (counting sleep): unlike the clock, not
-	// moved by a time change, which could otherwise put off auto-lock
+	// The last input, twice: by the tick count, which a time change can't
+	// move but which stops while macOS and Linux sleep, and by the clock,
+	// which keeps counting through sleep. Auto-lock goes by the longer.
 	private long m_lLastInput = Environment.TickCount64;
+	private DateTime m_dtLastInput = DateTime.UtcNow;
 	private bool m_bCloseConfirmed;
 	private bool m_bAskingToQuit;
 	private int m_nBusy; // Locking, closing or merging: the window ignores input
@@ -48,14 +50,7 @@ public partial class MainWindow : Window
 		AddHandler(PointerPressedEvent, OnAnyInput, RoutingStrategies.Tunnel, true);
 
 		m_autoLockTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
-		m_autoLockTimer.Tick += async (s, e) =>
-		{
-			if(m_vm == null) return;
-			if(m_cover != null) { await FinishCoverAsync(); return; } // Saving may work by now
-			if(m_settings.AutoLockMinutes <= 0) return;
-			if((Environment.TickCount64 - m_lLastInput) / 60000.0 >= m_settings.AutoLockMinutes)
-				await LockUnattendedAsync();
-		};
+		m_autoLockTimer.Tick += async (s, e) => await CheckAutoLockAsync();
 		m_autoLockTimer.Start();
 		Opened += (_, _) => StartBrowserIntegration();
 
@@ -110,12 +105,27 @@ public partial class MainWindow : Window
 			WinWindow.ExcludeFromCapture(this, m_settings.ProtectFromCapture);
 			foreach(Window w in OwnedWindows) WinWindow.ExcludeFromCapture(w, m_settings.ProtectFromCapture);
 		}
+		NoteInput();
+	}
+
+	private async Task CheckAutoLockAsync()
+	{
+		if(m_vm == null) return;
+		if(m_cover != null) { await FinishCoverAsync(); return; } // Saving may work by now
+		if(m_settings.AutoLockMinutes <= 0) return;
+		double dIdle = Math.Max((Environment.TickCount64 - m_lLastInput) / 60000.0, (DateTime.UtcNow - m_dtLastInput).TotalMinutes);
+		if(dIdle >= m_settings.AutoLockMinutes) await LockUnattendedAsync();
+	}
+
+	private void NoteInput()
+	{
 		m_lLastInput = Environment.TickCount64;
+		m_dtLastInput = DateTime.UtcNow;
 	}
 
 	private void OnAnyInput(object? sender, RoutedEventArgs e)
 	{
-		m_lLastInput = Environment.TickCount64;
+		NoteInput();
 		if(m_nBusy > 0) e.Handled = true;
 	}
 
@@ -169,7 +179,7 @@ public partial class MainWindow : Window
 			_ => Task.CompletedTask
 		};
 		Host.Content = m_view;
-		m_lLastInput = Environment.TickCount64;
+		NoteInput();
 		ReportHotkeyProblem(vm);
 		ContinuePendingAutoType();
 		UpdateBrowsers();
@@ -346,7 +356,7 @@ public partial class MainWindow : Window
 			m_cover = null;
 			Host.Content = view;
 			Title = vm.WindowTitle;
-			m_lLastInput = Environment.TickCount64;
+			NoteInput();
 			AskAboutConflict();
 			ContinuePendingAutoType();
 			UpdateBrowsers();
