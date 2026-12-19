@@ -53,7 +53,8 @@ nErrors += texts.Errors;
 // en.json: every text, in the order the code has them
 string strEnPath = Path.Combine(strTrlDir, "en.json");
 string strEn = texts.ToJson();
-string strEnOld = File.Exists(strEnPath) ? File.ReadAllText(strEnPath) : string.Empty;
+// Git can check it out with Windows line endings: those don't count
+string strEnOld = File.Exists(strEnPath) ? File.ReadAllText(strEnPath).Replace("\r\n", "\n") : string.Empty;
 if(strEn != strEnOld)
 {
 	if(bCheck) { Console.WriteLine("en.json is out of date: run dotnet run --project Tools/Lockwren.Strings"); ++nErrors; }
