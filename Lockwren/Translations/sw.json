@@ -675,5 +675,15 @@
 	"An unknown error occurred.": "Ilitokea hitilafu isiyojulikana.",
 	"Unknown header ID": "Kitambulisho cha kichwa kisichojulikana",
 	"Unknown key derivation function!": "Kitendakazi cha kuzalisha ufunguo kisichojulikana!",
-	"User agent": "Wakala wa mtumiaji"
+	"User agent": "Wakala wa mtumiaji",
+	"Custom fields": "Sehemu maalum",
+	"Restored an earlier version of “{0}”. The version it replaced is in its history.": "Toleo la awali la ingizo “{0}” limerejeshwa. Toleo ulilokuwa nalo kabla liko kwenye historia yake.",
+	"See and restore earlier versions of this entry": "Angalia na urejeshe matoleo ya awali ya ingizo hili",
+	"History": "Historia",
+	"Current version": "Toleo la sasa",
+	"Changed: {0}": "Mabadiliko: {0}",
+	"No earlier versions yet. Each time you save a change to this entry, the version before it is kept here.": "Bado hakuna matoleo ya awali. Kila unapohifadhi mabadiliko kwenye ingizo hili, toleo lililotangulia hubakizwa hapa.",
+	"Restore this version": "Rejesha toleo hili",
+	"“{0}” goes back to how it was on {1}. The version you have now is kept in its history, so you can switch back.": "Ingizo “{0}” litarudi kama lilivyokuwa mnamo {1}. Toleo la sasa litabaki kwenye historia yake, kwa hiyo unaweza kulirejesha baadaye.",
+	"Restore": "Rejesha"
 }

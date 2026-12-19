@@ -675,5 +675,15 @@
 	"User agent": "Användaragent",
 	"The file isn't in UTF-8, so it was read in the older text encoding this computer uses: check that accented and other special characters came through.": "Filen är inte i UTF-8, så den lästes med den äldre teckenkodning som den här datorn använder: kontrollera att tecken med accent och andra specialtecken kom med rätt.",
 	"Ctrl": "Ctrl",
-	"Shift": "Shift"
+	"Shift": "Shift",
+	"Custom fields": "Anpassade fält",
+	"Restored an earlier version of “{0}”. The version it replaced is in its history.": "Återställde en tidigare version av ”{0}”. Versionen som ersattes finns i postens historik.",
+	"See and restore earlier versions of this entry": "Visa och återställ tidigare versioner av den här posten",
+	"History": "Historik",
+	"Current version": "Nuvarande version",
+	"Changed: {0}": "Ändringar: {0}",
+	"No earlier versions yet. Each time you save a change to this entry, the version before it is kept here.": "Inga tidigare versioner än. Varje gång du sparar en ändring i den här posten behålls den förra versionen här.",
+	"Restore this version": "Återställ den här versionen",
+	"“{0}” goes back to how it was on {1}. The version you have now is kept in its history, so you can switch back.": "”{0}” går tillbaka till versionen från {1}. Den nuvarande versionen sparas i postens historik, så du kan byta tillbaka.",
+	"Restore": "Återställ"
 }

@@ -675,5 +675,15 @@
 	"User agent": "Brukeragent",
 	"The file isn't in UTF-8, so it was read in the older text encoding this computer uses: check that accented and other special characters came through.": "Filen er ikke i UTF-8, så den ble lest med den eldre tegnkodingen denne datamaskinen bruker: sjekk at aksenttegn og andre spesialtegn kom riktig med.",
 	"Ctrl": "Ctrl",
-	"Shift": "Shift"
+	"Shift": "Shift",
+	"Custom fields": "Egendefinerte felt",
+	"Restored an earlier version of “{0}”. The version it replaced is in its history.": "Gjenopprettet en tidligere versjon av «{0}». Den erstattede versjonen ligger i historikken.",
+	"See and restore earlier versions of this entry": "Se og gjenopprett tidligere versjoner av denne oppføringen",
+	"History": "Historikk",
+	"Current version": "Nåværende versjon",
+	"Changed: {0}": "Endret: {0}",
+	"No earlier versions yet. Each time you save a change to this entry, the version before it is kept here.": "Ingen tidligere versjoner ennå. Hver gang du lagrer en endring i denne oppføringen, bevares den forrige versjonen her.",
+	"Restore this version": "Gjenopprett denne versjonen",
+	"“{0}” goes back to how it was on {1}. The version you have now is kept in its history, so you can switch back.": "«{0}» går tilbake til versjonen fra {1}. Den nåværende versjonen beholdes i historikken, så du kan bytte tilbake.",
+	"Restore": "Gjenopprett"
 }

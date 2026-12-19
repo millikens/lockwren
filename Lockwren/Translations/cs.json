@@ -702,5 +702,15 @@
 	"User agent": "User agent",
 	"The file isn't in UTF-8, so it was read in the older text encoding this computer uses: check that accented and other special characters came through.": "Soubor není v kódování UTF-8, proto byl načten ve starším kódování, které používá tento počítač: zkontrolujte, zda se správně načetla písmena s diakritikou a další speciální znaky.",
 	"Ctrl": "Ctrl",
-	"Shift": "Shift"
+	"Shift": "Shift",
+	"Custom fields": "Vlastní pole",
+	"Restored an earlier version of “{0}”. The version it replaced is in its history.": "Obnovena starší verze záznamu „{0}“. Nahrazená verze je v jeho historii.",
+	"See and restore earlier versions of this entry": "Zobrazte a obnovte starší verze tohoto záznamu",
+	"History": "Historie",
+	"Current version": "Současná verze",
+	"Changed: {0}": "Změněno: {0}",
+	"No earlier versions yet. Each time you save a change to this entry, the version before it is kept here.": "Zatím tu nejsou žádné starší verze. Pokaždé, když uložíte změnu v tomto záznamu, předchozí verze zůstane tady.",
+	"Restore this version": "Obnovit tuto verzi",
+	"“{0}” goes back to how it was on {1}. The version you have now is kept in its history, so you can switch back.": "Záznam „{0}“ bude obnoven do stavu, v jakém byl {1}. Současná verze zůstane v jeho historii, takže se k ní můžete vrátit.",
+	"Restore": "Obnovit"
 }

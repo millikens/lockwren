@@ -702,5 +702,15 @@
 	"User agent": "Korisnički agent",
 	"The file isn't in UTF-8, so it was read in the older text encoding this computer uses: check that accented and other special characters came through.": "Datoteka nije u kodiranju UTF-8 pa je pročitana u starijem kodiranju teksta koje koristi ovo računalo: provjerite jesu li slova s dijakritičkim znakovima i drugi posebni znakovi ispravno preneseni.",
 	"Ctrl": "Ctrl",
-	"Shift": "Shift"
+	"Shift": "Shift",
+	"Custom fields": "Prilagođena polja",
+	"Restored an earlier version of “{0}”. The version it replaced is in its history.": "Vraćena je ranija verzija zapisa „{0}”. Zamijenjena verzija nalazi se u povijesti tog zapisa.",
+	"See and restore earlier versions of this entry": "Pregledajte i vratite ranije verzije ovog zapisa",
+	"History": "Povijest",
+	"Current version": "Trenutna verzija",
+	"Changed: {0}": "Promijenjeno: {0}",
+	"No earlier versions yet. Each time you save a change to this entry, the version before it is kept here.": "Još nema ranijih verzija. Svaki put kad spremite promjenu u ovom zapisu, prethodna verzija čuva se ovdje.",
+	"Restore this version": "Vrati ovu verziju",
+	"“{0}” goes back to how it was on {1}. The version you have now is kept in its history, so you can switch back.": "Zapis „{0}” ponovno će biti onakav kakav je bio {1}. Trenutna verzija ostaje u povijesti tog zapisa pa se na nju možete vratiti.",
+	"Restore": "Vrati"
 }

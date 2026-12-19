@@ -675,5 +675,15 @@
 	"User agent": "Agente de usuario",
 	"The file isn't in UTF-8, so it was read in the older text encoding this computer uses: check that accented and other special characters came through.": "El archivo no está en UTF-8, así que se leyó con la codificación de texto antigua que usa este equipo: compruebe que las letras acentuadas y otros caracteres especiales se hayan importado bien.",
 	"Ctrl": "Ctrl",
-	"Shift": "Shift"
+	"Shift": "Shift",
+	"Custom fields": "Campos personalizados",
+	"Restored an earlier version of “{0}”. The version it replaced is in its history.": "Se restauró una versión anterior de «{0}». La versión reemplazada está en su historial.",
+	"See and restore earlier versions of this entry": "Ver y restaurar las versiones anteriores de esta entrada",
+	"History": "Historial",
+	"Current version": "Versión actual",
+	"Changed: {0}": "Cambios: {0}",
+	"No earlier versions yet. Each time you save a change to this entry, the version before it is kept here.": "Todavía no hay versiones anteriores. Cada vez que guarde un cambio en esta entrada, la versión anterior se conservará aquí.",
+	"Restore this version": "Restaurar esta versión",
+	"“{0}” goes back to how it was on {1}. The version you have now is kept in its history, so you can switch back.": "«{0}» quedará como estaba el {1}. La versión actual se conservará en su historial, así que podrá volver a ella.",
+	"Restore": "Restaurar"
 }

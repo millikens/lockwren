@@ -702,5 +702,15 @@
 	"User agent": "Aplikacja kliencka",
 	"The file isn't in UTF-8, so it was read in the older text encoding this computer uses: check that accented and other special characters came through.": "Plik nie jest zapisany w UTF-8, więc odczytano go w starszym kodowaniu tekstu używanym przez ten komputer: sprawdź, czy znaki diakrytyczne i inne znaki specjalne zostały wczytane poprawnie.",
 	"Ctrl": "Ctrl",
-	"Shift": "Shift"
+	"Shift": "Shift",
+	"Custom fields": "Pola niestandardowe",
+	"Restored an earlier version of “{0}”. The version it replaced is in its history.": "Przywrócono wcześniejszą wersję wpisu „{0}”. Zastąpiona wersja jest w jego historii.",
+	"See and restore earlier versions of this entry": "Przeglądaj i przywracaj wcześniejsze wersje tego wpisu",
+	"History": "Historia",
+	"Current version": "Obecna wersja",
+	"Changed: {0}": "Zmieniono: {0}",
+	"No earlier versions yet. Each time you save a change to this entry, the version before it is kept here.": "Nie ma jeszcze wcześniejszych wersji. Za każdym razem, gdy zapiszesz zmianę w tym wpisie, poprzednia wersja zostanie tu zachowana.",
+	"Restore this version": "Przywróć tę wersję",
+	"“{0}” goes back to how it was on {1}. The version you have now is kept in its history, so you can switch back.": "Wpis „{0}” zostanie przywrócony do stanu, w jakim był {1}. Obecna wersja pozostanie w jego historii, więc możesz do niej wrócić.",
+	"Restore": "Przywróć"
 }

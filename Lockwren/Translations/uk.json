@@ -702,5 +702,15 @@
 	"User agent": "Агент користувача",
 	"The file isn't in UTF-8, so it was read in the older text encoding this computer uses: check that accented and other special characters came through.": "Файл не в кодуванні UTF-8, тому його прочитано у застарілому кодуванні, яке використовує цей комп’ютер: перевірте, чи правильно перенеслися літери з діакритичними знаками та інші спеціальні символи.",
 	"Ctrl": "Ctrl",
-	"Shift": "Shift"
+	"Shift": "Shift",
+	"Custom fields": "Додаткові поля",
+	"Restored an earlier version of “{0}”. The version it replaced is in its history.": "Відновлено попередню версію запису «{0}». Замінена версія зберігається в його історії.",
+	"See and restore earlier versions of this entry": "Перегляньте попередні версії цього запису й відновіть потрібну",
+	"History": "Історія",
+	"Current version": "Поточна версія",
+	"Changed: {0}": "Змінено: {0}",
+	"No earlier versions yet. Each time you save a change to this entry, the version before it is kept here.": "Попередніх версій ще немає. Щоразу, коли ви зберігаєте зміну в цьому записі, попередня версія залишається тут.",
+	"Restore this version": "Відновити цю версію",
+	"“{0}” goes back to how it was on {1}. The version you have now is kept in its history, so you can switch back.": "Запис «{0}» буде відновлено до стану на {1}. Поточна версія залишиться в його історії, тож ви зможете до неї повернутися.",
+	"Restore": "Відновити"
 }

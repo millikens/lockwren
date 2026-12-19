@@ -675,5 +675,15 @@
 	"User agent": "User agent",
 	"The file isn't in UTF-8, so it was read in the older text encoding this computer uses: check that accented and other special characters came through.": "Het bestand is niet in UTF-8 en is daarom gelezen in de oudere tekstcodering die deze computer gebruikt: controleer of letters met accenten en andere speciale tekens goed zijn overgekomen.",
 	"Ctrl": "Ctrl",
-	"Shift": "Shift"
+	"Shift": "Shift",
+	"Custom fields": "Aangepaste velden",
+	"Restored an earlier version of “{0}”. The version it replaced is in its history.": "Eerdere versie van “{0}” hersteld. De vervangen versie staat in de geschiedenis van het item.",
+	"See and restore earlier versions of this entry": "Eerdere versies van dit item bekijken en herstellen",
+	"History": "Geschiedenis",
+	"Current version": "Huidige versie",
+	"Changed: {0}": "Gewijzigd: {0}",
+	"No earlier versions yet. Each time you save a change to this entry, the version before it is kept here.": "Nog geen eerdere versies. Elke keer dat je een wijziging in dit item opslaat, wordt de vorige versie hier bewaard.",
+	"Restore this version": "Deze versie herstellen",
+	"“{0}” goes back to how it was on {1}. The version you have now is kept in its history, so you can switch back.": "“{0}” gaat terug naar hoe het was op {1}. De huidige versie blijft bewaard in de geschiedenis van het item, zodat je die later weer kunt herstellen.",
+	"Restore": "Herstellen"
 }

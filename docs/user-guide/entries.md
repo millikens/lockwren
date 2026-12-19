@@ -20,6 +20,8 @@ Click an entry in the list to see it on the right.
    [One-time codes](one-time-codes.md).
 4. **Show code**: shows the code's digits.
 5. **Copy code**: copies the code so you can paste it.
+6. **History**: shows the entry's earlier versions, and lets you go back to
+   one. See [Earlier versions of an entry](#earlier-versions-of-an-entry).
 
 The copy buttons next to the username, password and website copy them to the
 clipboard. Lockwren clears the clipboard 12 seconds later, so a password
@@ -70,7 +72,7 @@ commas. Search finds entries by their tags. **Notes** can hold anything else,
 such as security questions or account numbers.
 
 Each time you save, Lockwren keeps the old version of the entry in its
-history. Other KeePass apps can show you these older versions.
+history. See [Earlier versions of an entry](#earlier-versions-of-an-entry).
 
 ## The password generator
 
@@ -129,6 +131,38 @@ You have about 15 seconds.
 
 Undo works for moves and deletes. To undo changes to an entry's text, click
 **Cancel** before you save.
+
+## Earlier versions of an entry
+
+Each time you save a change to an entry, Lockwren keeps the version before
+it. To see them, select the entry and click **History** at the bottom of its
+details.
+
+<p align="center">
+  <img src="images/entry-history.png" width="640" alt="The History window: a list of an entry's versions, the eye button and Restore this version are marked">
+</p>
+
+1. **The versions**, newest first. Under each one, **Changed** lists what's
+   different from the version before it. Click a version to see all of it on
+   the right.
+2. **Show password** (the eye): shows that version's password. The button
+   next to it copies it.
+3. **Restore this version**: makes the entry the way it was in that version
+   again: its password, notes, your own fields and attachments. Lockwren asks
+   you first.
+
+The version you had before you restored is kept in the history too, so you
+can always switch back. A restore is saved like any other change.
+
+Lockwren keeps up to 10 earlier versions of each entry, or fewer if they hold
+large attachments. The oldest ones go first. (A database set up in KeePass
+may keep a different number. Lockwren follows it.) Other KeePass apps see
+the same history.
+
+**History isn't a backup.** It's kept inside your database file. If the file
+is lost or damaged, the history goes with it, and deleting an entry for good
+deletes its history too. Keep copies of the file itself: see
+[Backups](saving-and-sync.md#backups).
 
 ## Move entries
 

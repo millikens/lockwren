@@ -702,5 +702,15 @@
 	"User agent": "Агент пользователя (user-agent)",
 	"The file isn't in UTF-8, so it was read in the older text encoding this computer uses: check that accented and other special characters came through.": "Файл не в кодировке UTF-8, поэтому он прочитан в устаревшей кодировке, которую использует этот компьютер: проверьте, правильно ли перенеслись буквы с диакритическими знаками и другие специальные символы.",
 	"Ctrl": "Ctrl",
-	"Shift": "Shift"
+	"Shift": "Shift",
+	"Custom fields": "Дополнительные поля",
+	"Restored an earlier version of “{0}”. The version it replaced is in its history.": "Восстановлена предыдущая версия записи «{0}». Заменённая версия сохранена в её истории.",
+	"See and restore earlier versions of this entry": "Посмотрите предыдущие версии этой записи и восстановите нужную",
+	"History": "История",
+	"Current version": "Текущая версия",
+	"Changed: {0}": "Изменено: {0}",
+	"No earlier versions yet. Each time you save a change to this entry, the version before it is kept here.": "Предыдущих версий пока нет. Каждый раз, когда вы сохраняете изменение в этой записи, предыдущая версия остаётся здесь.",
+	"Restore this version": "Восстановить эту версию",
+	"“{0}” goes back to how it was on {1}. The version you have now is kept in its history, so you can switch back.": "Запись «{0}» будет восстановлена до состояния на {1}. Текущая версия останется в её истории, так что вы сможете к ней вернуться.",
+	"Restore": "Восстановить"
 }

@@ -702,5 +702,15 @@
 	"User agent": "Agent utilizator",
 	"The file isn't in UTF-8, so it was read in the older text encoding this computer uses: check that accented and other special characters came through.": "Fișierul nu este în UTF-8, așa că a fost citit în codificarea de text mai veche folosită de acest computer: verificați dacă literele cu diacritice și alte caractere speciale au fost preluate corect.",
 	"Ctrl": "Ctrl",
-	"Shift": "Shift"
+	"Shift": "Shift",
+	"Custom fields": "Câmpuri personalizate",
+	"Restored an earlier version of “{0}”. The version it replaced is in its history.": "S-a restaurat o versiune anterioară a intrării „{0}”. Versiunea înlocuită se află în istoricul ei.",
+	"See and restore earlier versions of this entry": "Vedeți și restaurați versiunile anterioare ale acestei intrări",
+	"History": "Istoric",
+	"Current version": "Versiunea actuală",
+	"Changed: {0}": "Modificări: {0}",
+	"No earlier versions yet. Each time you save a change to this entry, the version before it is kept here.": "Nu există încă versiuni anterioare. De fiecare dată când salvați o modificare a acestei intrări, versiunea anterioară se păstrează aici.",
+	"Restore this version": "Restaurează această versiune",
+	"“{0}” goes back to how it was on {1}. The version you have now is kept in its history, so you can switch back.": "Intrarea „{0}” va fi readusă la starea din {1}. Versiunea actuală se păstrează în istoricul ei, așa că puteți reveni la ea.",
+	"Restore": "Restaurează"
 }

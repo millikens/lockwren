@@ -675,5 +675,15 @@
 	"User agent": "Παράγοντας χρήστη",
 	"The file isn't in UTF-8, so it was read in the older text encoding this computer uses: check that accented and other special characters came through.": "Το αρχείο δεν είναι σε UTF-8, οπότε διαβάστηκε με την παλαιότερη κωδικοποίηση κειμένου που χρησιμοποιεί αυτός ο υπολογιστής: ελέγξτε ότι οι τονισμένοι και οι άλλοι ειδικοί χαρακτήρες εμφανίζονται σωστά.",
 	"Ctrl": "Ctrl",
-	"Shift": "Shift"
+	"Shift": "Shift",
+	"Custom fields": "Προσαρμοσμένα πεδία",
+	"Restored an earlier version of “{0}”. The version it replaced is in its history.": "Έγινε επαναφορά μιας προηγούμενης έκδοσης της καταχώρησης «{0}». Η έκδοση που αντικαταστάθηκε βρίσκεται στο ιστορικό της.",
+	"See and restore earlier versions of this entry": "Δείτε και επαναφέρετε προηγούμενες εκδόσεις αυτής της καταχώρησης",
+	"History": "Ιστορικό",
+	"Current version": "Τρέχουσα έκδοση",
+	"Changed: {0}": "Αλλαγές: {0}",
+	"No earlier versions yet. Each time you save a change to this entry, the version before it is kept here.": "Δεν υπάρχουν ακόμη προηγούμενες εκδόσεις. Κάθε φορά που αποθηκεύετε μια αλλαγή σε αυτή την καταχώρηση, η προηγούμενη έκδοση φυλάσσεται εδώ.",
+	"Restore this version": "Επαναφορά αυτής της έκδοσης",
+	"“{0}” goes back to how it was on {1}. The version you have now is kept in its history, so you can switch back.": "Η καταχώρηση «{0}» θα επανέλθει στην κατάσταση που είχε στις {1}. Η τρέχουσα έκδοση φυλάσσεται στο ιστορικό της, ώστε να μπορείτε να επιστρέψετε σε αυτήν.",
+	"Restore": "Επαναφορά"
 }

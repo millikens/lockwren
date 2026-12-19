@@ -675,5 +675,15 @@
 	"User agent": "Käyttäjäagentti",
 	"The file isn't in UTF-8, so it was read in the older text encoding this computer uses: check that accented and other special characters came through.": "Tiedosto ei ole UTF-8-muodossa, joten se luettiin tämän tietokoneen vanhemmalla merkistökoodauksella: tarkista, että aksentilliset ja muut erikoismerkit näkyvät oikein.",
 	"Ctrl": "Ctrl",
-	"Shift": "Shift"
+	"Shift": "Shift",
+	"Custom fields": "Mukautetut kentät",
+	"Restored an earlier version of “{0}”. The version it replaced is in its history.": "Tietueen ”{0}” aiempi versio palautettiin. Korvattu versio on tallessa tietueen historiassa.",
+	"See and restore earlier versions of this entry": "Katso ja palauta tämän tietueen aiempia versioita",
+	"History": "Historia",
+	"Current version": "Nykyinen versio",
+	"Changed: {0}": "Muutettu: {0}",
+	"No earlier versions yet. Each time you save a change to this entry, the version before it is kept here.": "Aiempia versioita ei ole vielä. Aina kun tallennat muutoksia tähän tietueeseen, edellinen versio jää tänne talteen.",
+	"Restore this version": "Palauta tämä versio",
+	"“{0}” goes back to how it was on {1}. The version you have now is kept in its history, so you can switch back.": "”{0}” palautetaan sellaiseksi kuin se oli {1}. Nykyinen versio säilyy tietueen historiassa, joten voit palata siihen.",
+	"Restore": "Palauta"
 }

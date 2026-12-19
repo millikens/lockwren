@@ -648,5 +648,15 @@
 	"User agent": "客户端标识",
 	"The file isn't in UTF-8, so it was read in the older text encoding this computer uses: check that accented and other special characters came through.": "该文件不是 UTF-8 编码，因此已按此电脑使用的旧式文本编码读取：请检查带重音符号的字符和其他特殊字符是否正确。",
 	"Ctrl": "Ctrl",
-	"Shift": "Shift"
+	"Shift": "Shift",
+	"Custom fields": "自定义字段",
+	"Restored an earlier version of “{0}”. The version it replaced is in its history.": "已还原“{0}”的早期版本。被替换的版本保留在其历史记录中。",
+	"See and restore earlier versions of this entry": "查看并还原此条目的早期版本",
+	"History": "历史记录",
+	"Current version": "当前版本",
+	"Changed: {0}": "已更改：{0}",
+	"No earlier versions yet. Each time you save a change to this entry, the version before it is kept here.": "还没有早期版本。每次保存对此条目的更改时，之前的版本都会保留在这里。",
+	"Restore this version": "还原此版本",
+	"“{0}” goes back to how it was on {1}. The version you have now is kept in its history, so you can switch back.": "“{0}”将回到 {1} 时的状态。当前版本会保留在其历史记录中，因此您可以随时切换回来。",
+	"Restore": "还原"
 }

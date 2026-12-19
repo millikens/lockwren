@@ -675,5 +675,15 @@
 	"An unknown error occurred.": "Nekonata eraro okazis.",
 	"Unknown header ID": "Nekonata identigilo de kapo",
 	"Unknown key derivation function!": "Nekonata funkcio por derivado de ŝlosilo!",
-	"User agent": "Klienta aplikaĵo"
+	"User agent": "Klienta aplikaĵo",
+	"Custom fields": "Propraj kampoj",
+	"Restored an earlier version of “{0}”. The version it replaced is in its history.": "Pli frua versio de “{0}” reakirita. La anstataŭigita versio estas en ĝia historio.",
+	"See and restore earlier versions of this entry": "Vidi kaj reakiri pli fruajn versiojn de ĉi tiu elemento",
+	"History": "Historio",
+	"Current version": "Nuna versio",
+	"Changed: {0}": "Ŝanĝoj: {0}",
+	"No earlier versions yet. Each time you save a change to this entry, the version before it is kept here.": "Ankoraŭ neniu pli frua versio. Ĉiufoje, kiam vi konservas ŝanĝon al ĉi tiu elemento, la antaŭa versio restas ĉi tie.",
+	"Restore this version": "Reakiri ĉi tiun version",
+	"“{0}” goes back to how it was on {1}. The version you have now is kept in its history, so you can switch back.": "“{0}” denove estos tia, kia ĝi estis la {1}. La nuna versio restos en ĝia historio, do vi povos reveni al ĝi.",
+	"Restore": "Reakiri"
 }

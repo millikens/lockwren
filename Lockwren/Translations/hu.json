@@ -675,5 +675,15 @@
 	"User agent": "Felhasználói ügynök",
 	"The file isn't in UTF-8, so it was read in the older text encoding this computer uses: check that accented and other special characters came through.": "A fájl nem UTF-8 kódolású, ezért a számítógép régebbi karakterkódolásával lett beolvasva: ellenőrizze, hogy az ékezetes és egyéb különleges karakterek helyesen jelennek-e meg.",
 	"Ctrl": "Ctrl",
-	"Shift": "Shift"
+	"Shift": "Shift",
+	"Custom fields": "Egyéni mezők",
+	"Restored an earlier version of “{0}”. The version it replaced is in its history.": "A(z) „{0}” korábbi változata visszaállítva. A lecserélt változat a bejegyzés előzményeiben van.",
+	"See and restore earlier versions of this entry": "A bejegyzés korábbi változatainak megtekintése és visszaállítása",
+	"History": "Előzmények",
+	"Current version": "Jelenlegi változat",
+	"Changed: {0}": "Módosítva: {0}",
+	"No earlier versions yet. Each time you save a change to this entry, the version before it is kept here.": "Még nincsenek korábbi változatok. Valahányszor módosítja és menti a bejegyzést, az előző változat itt megmarad.",
+	"Restore this version": "Változat visszaállítása",
+	"“{0}” goes back to how it was on {1}. The version you have now is kept in its history, so you can switch back.": "A(z) „{0}” visszaáll arra az állapotra, amelyben ekkor volt: {1}. A jelenlegi változat megmarad az előzményeiben, így visszatérhet hozzá.",
+	"Restore": "Visszaállítás"
 }

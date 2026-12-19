@@ -59,6 +59,7 @@ internal static partial class Program
 		yield return ("main window", ShotMain);
 		yield return ("main window, dark", ShotMainDark);
 		yield return ("entry details", ShotDetails);
+		yield return ("entry history", ShotHistory);
 		yield return ("entry editor", ShotEditor);
 		yield return ("entry editor, more", ShotEditorMore);
 		yield return ("password generator", ShotGenerator);
@@ -161,8 +162,38 @@ internal static partial class Program
 		var p = Find<EntryPanel>(v, "DetailsPanel");
 		await Render(w, "entry-details", new[]
 		{
-			M(p, "EditButton", 1), M(p, "RevealToggle", 2), M(p, "OtpSection", 3), M(p, "OtpRevealToggle", 4), M(p, "OtpCopyButton", 5)
+			M(p, "EditButton", 1), M(p, "RevealToggle", 2), M(p, "OtpSection", 3), M(p, "OtpRevealToggle", 4), M(p, "OtpCopyButton", 5),
+			M(p, "HistoryButton", 6)
 		}, crop: p);
+	}
+
+	private static async Task ShotHistory()
+	{
+		(MainWindow w, DatabaseViewModel vm) = await OpenSample(1100);
+		PwEntry pe = Entry(vm, "First Example Bank");
+		// Two made-up earlier versions: first a different password, then no PIN
+		ProtectedString psPassword = pe.Strings.Get(PwDefs.PasswordField)!, psPin = pe.Strings.Get("PIN")!, psNotes = pe.Strings.Get(PwDefs.NotesField)!;
+		DateTime At(int y, int mo, int d, int h, int mi) => new DateTime(y, mo, d, h, mi, 0, DateTimeKind.Local).ToUniversalTime();
+		pe.Strings.Set(PwDefs.PasswordField, new ProtectedString(true, "Fj7#Rw2!Nc5$"));
+		pe.Strings.Remove("PIN");
+		pe.Strings.Set(PwDefs.NotesField, new ProtectedString(false, "Branch: Main Street."));
+		pe.LastModificationTime = At(2025, 11, 3, 18, 42);
+		pe.CreateBackup(vm.Database);
+		pe.Strings.Set(PwDefs.PasswordField, psPassword);
+		pe.LastModificationTime = At(2026, 4, 21, 9, 15);
+		pe.CreateBackup(vm.Database);
+		pe.Strings.Set("PIN", psPin);
+		pe.Strings.Set(PwDefs.NotesField, psNotes);
+		pe.LastModificationTime = At(2026, 12, 12, 20, 7);
+
+		_ = HistoryDialog.ShowAsync(w, pe, vm.Database);
+		Window d = await Dialog(w);
+		ListBox list = d.GetVisualDescendants().OfType<ListBox>().Single();
+		list.SelectedIndex = 2;
+		await Settle();
+		Button restore = d.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == Lang.T("Restore this version"));
+		ToggleButton reveal = d.GetVisualDescendants().OfType<ToggleButton>().Single();
+		await Render(d, "entry-history", new[] { new Mark(list, 1), new Mark(reveal, 2), new Mark(restore, 3) });
 	}
 
 	private static async Task ShotEditor()

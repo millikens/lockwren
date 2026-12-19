@@ -106,7 +106,8 @@ Lockwren 26.2.0 is built on **KeePass 2.62** by Dominik Reichl.
   weak, or reused.
 - Search as you type across title, username, website, notes, tags and group.
 - An entry panel that views and edits in place, with a password generator and
-  strength meter. Every edit keeps the previous version in the entry's history.
+  strength meter. Every edit keeps the previous version in the entry's history,
+  where you can look back at it and restore it.
 - Auto-save, with Undo for moves and deletes. If the file changed somewhere
   else, it asks first and can merge both versions.
 - Copied passwords are cleared from the clipboard after 12 seconds. On

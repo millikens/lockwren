@@ -903,6 +903,14 @@ public partial class EntryPanel : UserControl
 	// ---- Commands ------------------------------------------------------
 
 	private void OnEditClick(object? sender, RoutedEventArgs e) => EditRequested?.Invoke();
+	/// <summary>The History button: the view shows the entry's versions.</summary>
+	public event Action<PwEntry>? HistoryRequested;
+
+	private void OnHistoryClick(object? sender, RoutedEventArgs e)
+	{
+		if(m_entry != null && !m_bEditing) HistoryRequested?.Invoke(m_entry);
+	}
+
 	private void OnDeleteClick(object? sender, RoutedEventArgs e) => DeleteRequested?.Invoke();
 	private void OnCopyUserName(object? sender, RoutedEventArgs e) => CopyUserNameRequested?.Invoke();
 	private void OnCopyPassword(object? sender, RoutedEventArgs e) => CopyPasswordRequested?.Invoke();

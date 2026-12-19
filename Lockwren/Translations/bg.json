@@ -675,5 +675,15 @@
 	"User agent": "Потребителски агент",
 	"The file isn't in UTF-8, so it was read in the older text encoding this computer uses: check that accented and other special characters came through.": "Файлът не е в UTF-8, затова беше прочетен в по-старото кодиране, което използва този компютър: проверете дали буквите с диакритични знаци и другите специални знаци са прочетени правилно.",
 	"Ctrl": "Ctrl",
-	"Shift": "Shift"
+	"Shift": "Shift",
+	"Custom fields": "Допълнителни полета",
+	"Restored an earlier version of “{0}”. The version it replaced is in its history.": "Възстановена е по-ранна версия на записа „{0}“. Заменената версия е в историята му.",
+	"See and restore earlier versions of this entry": "Вижте и възстановете по-ранните версии на този запис",
+	"History": "История",
+	"Current version": "Текуща версия",
+	"Changed: {0}": "Променено: {0}",
+	"No earlier versions yet. Each time you save a change to this entry, the version before it is kept here.": "Все още няма по-ранни версии. Всеки път, когато запишете промяна в този запис, предишната версия се пази тук.",
+	"Restore this version": "Възстанови тази версия",
+	"“{0}” goes back to how it was on {1}. The version you have now is kept in its history, so you can switch back.": "Записът „{0}“ ще бъде възстановен във вида, който имаше на {1}. Текущата версия остава в историята му, така че можете да се върнете към нея.",
+	"Restore": "Възстанови"
 }

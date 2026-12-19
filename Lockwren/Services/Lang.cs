@@ -68,6 +68,10 @@ public static partial class Lang
 		return dt.ToString(bYear ? "d MMM yyyy" : "d MMM", f);
 	}
 
+	/// <summary>Names such as "Password, Notes", with the comma this language
+	/// lists things with: 、 in Japanese and Chinese.</summary>
+	public static string List(IEnumerable<string> items) => string.Join(Code == "ja" || Code.StartsWith("zh") ? "、" : ", ", items);
+
 	/// <summary>A shortcut such as "Ctrl+N" with the key names this language's
 	/// keyboards print: Strg+N in German. The shortcut box in Settings reads
 	/// these too (WinHotkey.Parse).</summary>

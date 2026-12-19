@@ -11,6 +11,8 @@ public static class Icons
 	public static readonly Geometry All = Geometry.Parse("M5,4 H19 A2,2 0 0 1 21,6 V18 A2,2 0 0 1 19,20 H5 A2,2 0 0 1 3,18 V6 A2,2 0 0 1 5,4 Z M3,9 H21");
 	public static readonly Geometry Folder = Geometry.Parse("M3,7 A2,2 0 0 1 5,5 H9 L11,7 H19 A2,2 0 0 1 21,9 V17 A2,2 0 0 1 19,19 H5 A2,2 0 0 1 3,17 Z");
 	public static readonly Geometry Clock = Geometry.Parse("M10,2.5 A7.5,7.5 0 1 1 9.99,2.5 Z M10,6 V10 L13,12");
+	// A clock face with an arrow turning back
+	public static readonly Geometry History = Geometry.Parse("M6.34,6.34 A8,8 0 1 1 4,12 M1.5,9.5 L4,12 L6.5,9.5 M12,8 V12 L14.5,14");
 	public static readonly Geometry Warning = Geometry.Parse("M12,3 L4,6 V12 C4,17 7.5,20 12,21 C16.5,20 20,17 20,12 V6 Z M12,8 V12 M12,16 V16.01");
 	public static readonly Geometry Copy = Geometry.Parse("M10,8 H18 A2,2 0 0 1 20,10 V18 A2,2 0 0 1 18,20 H10 A2,2 0 0 1 8,18 V10 A2,2 0 0 1 10,8 Z M16,8 V6 A2,2 0 0 0 14,4 H6 A2,2 0 0 0 4,6 V14 A2,2 0 0 0 6,16 H8");
 	public static readonly Geometry Reused = Copy;

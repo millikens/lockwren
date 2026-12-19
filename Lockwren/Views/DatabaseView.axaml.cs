@@ -71,6 +71,7 @@ public partial class DatabaseView : UserControl
 		DetailsPanel.StatusRequested += ShowStatus;
 		DetailsPanel.Saved += EndEdit;
 		DetailsPanel.Cancelled += () => EndEdit(null);
+		DetailsPanel.HistoryRequested += ShowHistory;
 
 		// Drag entries onto sidebar groups (handledEventsToo: the list items
 		// handle pointer presses for selection themselves)
@@ -700,6 +701,15 @@ public partial class DatabaseView : UserControl
 		if(item != null) m_vm.SelectedEntry = item;
 		if(bNew && item == null) // Added somewhere the current view doesn't show
 			ShowStatus(T("Added “{0}” to {1}.", pe.Strings.ReadSafe(PwDefs.TitleField), pe.ParentGroup?.Name));
+	}
+
+	private async void ShowHistory(PwEntry pe)
+	{
+		if(m_vm == null || Owner is not Window w || m_vm.IsEditing) return;
+		if(!await HistoryDialog.ShowAsync(w, pe, m_vm.Database) || m_vm == null) return;
+		AfterEdit(pe, false);
+		DetailsPanel.ShowEntry(m_vm.SelectedEntry?.Entry);
+		ShowStatus(T("Restored an earlier version of “{0}”. The version it replaced is in its history.", pe.Strings.ReadSafe(PwDefs.TitleField)));
 	}
 
 	private async void OnDelete(object? sender, RoutedEventArgs e)

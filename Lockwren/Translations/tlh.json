@@ -648,5 +648,15 @@
 	"An unknown error occurred.": "Qagh Sovbe'lu'bogh qaSpu'.",
 	"Unknown header ID": "nach ID Sovbe'lu'bogh",
 	"Unknown key derivation function!": "ngaQHa'moHwI' chenmoHmeH mIw Sovbe'lu'bogh!",
-	"User agent": "lo'wI' Duy"
+	"User agent": "lo'wI' Duy",
+	"Custom fields": "'ay'mey DachenmoHpu'bogh",
+	"Restored an earlier version of “{0}”. The version it replaced is in its history.": "“{0}” velqa' ngo' tatlhlu'pu'. qunDajDaq ratlh velqa' qa'lu'pu'bogh.",
+	"See and restore earlier versions of this entry": "ghu'lISvam velqa'mey ngo' tIlegh, 'ej wa' yItatlh",
+	"History": "qun",
+	"Current version": "DaH Daghajbogh velqa'",
+	"Changed: {0}": "choHmey: {0}",
+	"No earlier versions yet. Each time you save a change to this entry, the version before it is kept here.": "wej velqa'mey ngo' tu'lu'. ghu'lISvam choH DapolDI', reH naDev velqa' vorgh pollu'.",
+	"Restore this version": "velqa'vam yItatlh",
+	"“{0}” goes back to how it was on {1}. The version you have now is kept in its history, so you can switch back.": "{1} velqa' choHlu'pu'bogh Qer “{0}”. DaH Daghajbogh velqa' pol qunDaj; vaj Datatlhqa'laH.",
+	"Restore": "yItatlh"
 }

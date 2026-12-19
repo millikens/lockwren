@@ -675,5 +675,15 @@
 	"User agent": "Brugeragent",
 	"The file isn't in UTF-8, so it was read in the older text encoding this computer uses: check that accented and other special characters came through.": "Filen er ikke i UTF-8, så den blev læst med den ældre tegnkodning som denne computer bruger: kontrollér at tegn med accent og andre specialtegn er kommet korrekt med.",
 	"Ctrl": "Ctrl",
-	"Shift": "Shift"
+	"Shift": "Shift",
+	"Custom fields": "Brugerdefinerede felter",
+	"Restored an earlier version of “{0}”. The version it replaced is in its history.": "Gendannede en tidligere version af »{0}«. Den erstattede version ligger i postens historik.",
+	"See and restore earlier versions of this entry": "Se og gendan tidligere versioner af denne post",
+	"History": "Historik",
+	"Current version": "Nuværende version",
+	"Changed: {0}": "Ændret: {0}",
+	"No earlier versions yet. Each time you save a change to this entry, the version before it is kept here.": "Ingen tidligere versioner endnu. Hver gang du gemmer en ændring i denne post, bevares den forrige version her.",
+	"Restore this version": "Gendan denne version",
+	"“{0}” goes back to how it was on {1}. The version you have now is kept in its history, so you can switch back.": "»{0}« går tilbage til versionen fra {1}. Den nuværende version bevares i postens historik, så du kan skifte tilbage.",
+	"Restore": "Gendan"
 }

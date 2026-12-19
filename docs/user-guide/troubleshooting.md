@@ -110,8 +110,6 @@ Remember to turn it back on.
 
 Lockwren is new. These features aren't there yet:
 
-- **Older versions of an entry** are saved, but Lockwren can't show them
-  yet. KeePass and KeePassXC can.
 - **Emptying the recycle bin** in one step. Delete entries from the recycle
   bin one at a time instead.
 - **A light or dark switch** in Settings. See

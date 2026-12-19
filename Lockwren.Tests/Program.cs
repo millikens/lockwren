@@ -88,6 +88,7 @@ internal static partial class Program
 		await Test("Custom fields can be added, hidden, renamed and removed", CustomFields);
 		await Test("An entry's auto-type sequence can be set, checked and cleared", AutoTypeField);
 		await Test("Attachments can be added, saved out and removed", Attachments);
+		await Test("History shows each version and restores one, keeping the version it replaces", EntryHistoryWindow);
 		await Test("One-time codes match RFC 6238 and read every storage format", TotpFormats);
 		await Test("One-time codes show, copy, and can be set up and removed", TotpPanel);
 		await Test("A new master key is checked before it's used", MasterKeyChecks);
@@ -603,6 +604,87 @@ internal static partial class Program
 		await tSettings;
 		Check(!trust.IsTrusted(pe, Mine) && !trust.IsTrusted(pe, "{TITLE}{ENTER}") && AppSettings.Load().TrustedAutoTypeSequences.Count == 0,
 			"not forgotten");
+		await CloseWindow(w);
+	}
+
+	private static async Task EntryHistoryWindow()
+	{
+		(MainWindow w, DatabaseViewModel vm, EntryPanel p) = await OpenWindow(Create("history"));
+		PwDatabase pd = vm.Database;
+		PwEntry pe = vm.SelectedEntry!.Entry;
+		var click = new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent);
+		Button Btn(Window d, string str) => d.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == str);
+		List<string> Texts(Window d) => d.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text ?? "").ToList();
+		async Task<Window> Show() { Find<Button>(p, "HistoryButton").RaiseEvent(click); return await Dialog(w); }
+		async Task Closed(Window d) { for(int i = 0; i < 100 && d.IsVisible; ++i) await Task.Delay(20); Check(!d.IsVisible, "still open"); }
+
+		// None yet
+		Window d = await Show();
+		Check(Texts(d).Any(t => t.StartsWith("No earlier versions yet")) && !Btn(d, "Restore this version").IsEnabled, "no empty state");
+		Btn(d, "Close").RaiseEvent(click);
+		await Closed(d);
+
+		// Three versions: with an attachment and a hidden field, then a new
+		// password without them, then a note
+		pe.Binaries.Set("note.txt", new ProtectedBinary(false, Encoding.UTF8.GetBytes("made-up note")));
+		pe.Strings.Set("PIN", new ProtectedString(true, "1234"));
+		pe.CreateBackup(pd);
+		pe.Strings.Set(PwDefs.PasswordField, new ProtectedString(true, Encoding.UTF8.GetBytes("Second-Made-Up-2!")));
+		pe.Strings.Remove("PIN");
+		pe.Binaries.Remove("note.txt");
+		pe.CreateBackup(pd);
+		pe.Strings.Set(PwDefs.NotesField, new ProtectedString(false, "third"));
+		pe.Touch(true, false);
+		List<PwEntry> lVersions = EntryHistory.Versions(pe);
+		Check(lVersions.Count == 3 && lVersions[0] == pe && lVersions[2] == pe.History.GetAt(0), "versions in the wrong order");
+		Check(EntryHistory.Changes(lVersions[0], lVersions[1]).SequenceEqual(new[] { "Notes" }) &&
+			EntryHistory.Changes(lVersions[1], lVersions[2]).SequenceEqual(new[] { "Password", "Custom fields", "Attachments" }), "changes");
+
+		p.ShowEntry(pe);
+		d = await Show();
+		var list = d.GetVisualDescendants().OfType<ListBox>().Single();
+		Check(list.ItemCount == 3 && Texts(d).Contains("Current version") && Texts(d).Contains("Changed: Password, Custom fields, Attachments") &&
+			!Texts(d).Any(t => t.StartsWith("No earlier versions")), "list");
+		Check(!Btn(d, "Restore this version").IsEnabled, "the current version can be restored");
+		list.SelectedIndex = 2; // The oldest
+		await Task.Delay(50);
+		Check(Texts(d).Any(t => t.StartsWith("note.txt")) && Texts(d).Contains("PIN") && !Texts(d).Any(t => t.Contains("1234") || t.Contains(Secret)),
+			"hidden values shown before asked");
+		d.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ToggleButton>().Single().IsChecked = true;
+		await Task.Delay(50);
+		Check(Texts(d).Contains("1234") && Texts(d).Contains(Secret), "hidden values not shown on request");
+		Check(IsEncrypted(pe) && IsEncrypted(pe.History.GetAt(0)), "showing a version unprotected the entry");
+
+		Btn(d, "Restore this version").RaiseEvent(click);
+		for(int i = 0; i < 100 && d.OwnedWindows.Count == 0; ++i) await Task.Delay(20);
+		Check(d.OwnedWindows.Count == 1, "no question before restoring");
+		Btn(d.OwnedWindows[0], "Restore").RaiseEvent(click);
+		await Closed(d);
+		await Task.Delay(50);
+		// Before anything reads them as text, which KeePassLib then keeps
+		Check(IsEncrypted(pe) && pe.Strings.Get("PIN")!.IsProtected, "restored values unprotected");
+		Check(pe.Strings.ReadSafe(PwDefs.PasswordField) == Secret && pe.Strings.ReadSafe("PIN") == "1234" && pe.Binaries.Get("note.txt") != null &&
+			pe.Strings.ReadSafe(PwDefs.NotesField).Length == 0, "not restored");
+		Check(pe.History.UCount == 3 && pe.History.GetAt(2).Strings.ReadSafe(PwDefs.NotesField) == "third", "the replaced version isn't kept");
+		Check(vm.IsModified && (vm.StatusMessage ?? "").StartsWith("Restored an earlier version of"), "not marked as changed");
+
+		// Saved as restored, history and all
+		await vm.SaveAsync();
+		PwEntry peFile = Open(vm.FilePath).RootGroup.FindEntry(pe.Uuid, true)!;
+		Check(peFile.Strings.ReadSafe("PIN") == "1234" && peFile.Binaries.Get("note.txt")!.ReadData().SequenceEqual(Encoding.UTF8.GetBytes("made-up note")) &&
+			peFile.History.UCount == 3 && peFile.History.GetAt(2).Strings.ReadSafe(PwDefs.PasswordField) == "Second-Made-Up-2!", "not saved as restored");
+
+		// And back: the version restored over is just another version
+		EntryHistory.Restore(pe, pe.History.GetAt(2), pd);
+		Check(pe.Strings.ReadSafe(PwDefs.NotesField) == "third" && pe.Strings.Get("PIN") == null && pe.Binaries.UCount == 0 && pe.History.UCount == 4,
+			"can't switch back");
+		// The database's limit on history still holds, and keeps the newest
+		pd.HistoryMaxItems = 2;
+		EntryHistory.Restore(pe, pe.History.GetAt(0), pd);
+		Check(pe.History.UCount == 2 && pe.History.GetAt(1).Strings.ReadSafe(PwDefs.NotesField) == "third", "history limit");
+		Check(Throws(() => EntryHistory.Restore(pe, pe, pd)), "restored a version that isn't in the history");
+		vm.IsModified = true;
+		await vm.SaveAsync();
 		await CloseWindow(w);
 	}
 

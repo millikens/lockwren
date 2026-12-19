@@ -675,5 +675,15 @@
 	"User agent": "Kullanıcı uygulaması",
 	"The file isn't in UTF-8, so it was read in the older text encoding this computer uses: check that accented and other special characters came through.": "Dosya UTF-8 kodlamasında değil, bu yüzden bu bilgisayarın kullandığı eski metin kodlamasıyla okundu: aksanlı ve diğer özel karakterlerin doğru aktarıldığını denetleyin.",
 	"Ctrl": "Ctrl",
-	"Shift": "Shift"
+	"Shift": "Shift",
+	"Custom fields": "Özel alanlar",
+	"Restored an earlier version of “{0}”. The version it replaced is in its history.": "“{0}” kaydının önceki bir sürümü geri yüklendi. Yerini aldığı sürüm kaydın geçmişinde duruyor.",
+	"See and restore earlier versions of this entry": "Bu kaydın önceki sürümlerini görün ve geri yükleyin",
+	"History": "Geçmiş",
+	"Current version": "Geçerli sürüm",
+	"Changed: {0}": "Değişenler: {0}",
+	"No earlier versions yet. Each time you save a change to this entry, the version before it is kept here.": "Henüz önceki sürüm yok. Bu kayıtta yaptığınız bir değişikliği her kaydettiğinizde, önceki sürüm burada saklanır.",
+	"Restore this version": "Bu sürümü geri yükle",
+	"“{0}” goes back to how it was on {1}. The version you have now is kept in its history, so you can switch back.": "“{0}” kaydı, {1} tarihindeki haline döndürülür. Geçerli sürüm kaydın geçmişinde kalır, böylece ona geri dönebilirsiniz.",
+	"Restore": "Geri yükle"
 }

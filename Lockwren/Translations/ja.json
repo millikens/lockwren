@@ -648,5 +648,15 @@
 	"User agent": "User Agent",
 	"The file isn't in UTF-8, so it was read in the older text encoding this computer uses: check that accented and other special characters came through.": "ファイルがUTF-8ではないため、このコンピューターで使われている従来の文字コードで読み込みました。アクセント記号付きの文字などの特殊文字が正しく読み込まれたか確認してください。",
 	"Ctrl": "Ctrl",
-	"Shift": "Shift"
+	"Shift": "Shift",
+	"Custom fields": "カスタムフィールド",
+	"Restored an earlier version of “{0}”. The version it replaced is in its history.": "「{0}」の以前のバージョンを復元しました。置き換えられたバージョンは履歴に残っています。",
+	"See and restore earlier versions of this entry": "このエントリーの以前のバージョンを表示・復元",
+	"History": "履歴",
+	"Current version": "現在のバージョン",
+	"Changed: {0}": "変更：{0}",
+	"No earlier versions yet. Each time you save a change to this entry, the version before it is kept here.": "以前のバージョンはまだありません。このエントリーの変更を保存するたびに、変更前のバージョンがここに残ります。",
+	"Restore this version": "このバージョンを復元",
+	"“{0}” goes back to how it was on {1}. The version you have now is kept in its history, so you can switch back.": "「{0}」は{1}時点の状態に戻ります。現在のバージョンは履歴に残るため、あとでそちらに戻すこともできます。",
+	"Restore": "復元"
 }
