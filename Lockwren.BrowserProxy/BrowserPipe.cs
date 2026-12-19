@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.IO.Pipes;
+using System.Runtime.Versioning;
 using System.Security.Principal;
 
 namespace Lockwren.BrowserProxy;
@@ -75,8 +76,36 @@ internal static class BrowserPipe
 		return true;
 	}
 
-	/// <summary>Identification only: Lockwren may see who connects, but can't
-	/// act as the proxy's user.</summary>
-	public static NamedPipeClientStream Client() =>
-		new(".", Name, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly, TokenImpersonationLevel.Identification);
+	/// <summary>Connects to Lockwren's pipe, which must belong to this user.
+	/// Identification only: Lockwren may see who connects, but can't act as
+	/// the proxy's user.</summary>
+	public static async Task<NamedPipeClientStream> ConnectAsync(int msTimeout, CancellationToken ct)
+	{
+		// On Windows, .NET's CurrentUserOnly compares the pipe's owner with the
+		// token's default owner, which for a full administrator (UAC off, or
+		// the built-in Administrator) is the Administrators group. Lockwren
+		// owns its pipe as the user, so the owner is checked here instead.
+		var p = new NamedPipeClientStream(".", Name, PipeDirection.InOut,
+			PipeOptions.Asynchronous | (OperatingSystem.IsWindows() ? PipeOptions.None : PipeOptions.CurrentUserOnly),
+			TokenImpersonationLevel.Identification);
+		try
+		{
+			await p.ConnectAsync(msTimeout, ct);
+			if(OperatingSystem.IsWindows()) CheckOwner(p);
+			return p;
+		}
+		catch
+		{
+			p.Dispose();
+			throw;
+		}
+	}
+
+	[SupportedOSPlatform("windows")]
+	private static void CheckOwner(NamedPipeClientStream p)
+	{
+		using WindowsIdentity id = WindowsIdentity.GetCurrent();
+		if(id.User == null || p.GetAccessControl().GetOwner(typeof(SecurityIdentifier)) is not SecurityIdentifier sid || !sid.Equals(id.User))
+			throw new UnauthorizedAccessException("Lockwren's browser pipe belongs to another user.");
+	}
 }

@@ -15,9 +15,9 @@ var cts = new CancellationTokenSource();
 
 async Task<NamedPipeClientStream?> ConnectAsync()
 {
-	var p = BrowserPipe.Client();
-	try { await p.ConnectAsync(500, cts.Token); }
-	catch(Exception ex) when(ex is TimeoutException or IOException or UnauthorizedAccessException) { p.Dispose(); return null; }
+	NamedPipeClientStream p;
+	try { p = await BrowserPipe.ConnectAsync(500, cts.Token); }
+	catch(Exception ex) when(ex is TimeoutException or IOException or UnauthorizedAccessException) { return null; }
 	_ = PumpFromLockwrenAsync(p);
 	return p;
 }
