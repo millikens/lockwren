@@ -367,7 +367,7 @@ internal static partial class Program
 	/// made-up KeePassXC registered first.</summary>
 	private static Task BrowserUninstall()
 	{
-		if(!OperatingSystem.IsWindows()) return Task.CompletedTask;
+		WindowsOnly(); // The registry and the Windows uninstaller
 		string strRoot = @"Software\Lockwren-Tests-" + Guid.NewGuid().ToString("N");
 		string strDir = Path.Combine(g_strDir, "uninstall");
 		string strFolder = Path.Combine(strDir, "Lockwren", "browser");
@@ -577,6 +577,10 @@ internal static partial class Program
 			"CBOR lengths and negative numbers");
 	}
 
+	/// <summary>The proxy that the build put next to the tests.</summary>
+	private static string ProxyPath =>
+		Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "lockwren-proxy.exe" : "lockwren-proxy");
+
 	/// <summary>Why a proxy didn't answer, for the failure message.</summary>
 	private static async Task<string> ProxyState(Process p, Task<string> errors)
 	{
@@ -590,7 +594,7 @@ internal static partial class Program
 	/// Lockwren rather than keep keys it no longer knows.</summary>
 	private static async Task BrowserProxyLifetime()
 	{
-		string strProxy = Path.Combine(AppContext.BaseDirectory, "lockwren-proxy.exe");
+		string strProxy = ProxyPath;
 		Environment.SetEnvironmentVariable("LOCKWREN_BROWSER_PIPE", "lockwren-test-" + Guid.NewGuid().ToString("N"));
 		var psi = new ProcessStartInfo(strProxy, "chrome-extension://pdffhmdngciaglkoonimfcmckehcpafo/")
 		{
@@ -639,7 +643,7 @@ internal static partial class Program
 	/// <summary>The real proxy between a pretend browser and Lockwren's pipe.</summary>
 	private static async Task BrowserThroughProxy()
 	{
-		string strProxy = Path.Combine(AppContext.BaseDirectory, "lockwren-proxy.exe");
+		string strProxy = ProxyPath;
 		Check(File.Exists(strProxy), "proxy built next to the app");
 		Environment.SetEnvironmentVariable("LOCKWREN_BROWSER_PIPE", "lockwren-test-" + Guid.NewGuid().ToString("N"));
 		var host = new FakeBrowserHost { Database = new PwDatabase() };
@@ -691,7 +695,7 @@ internal static partial class Program
 	/// pressing their buttons.</summary>
 	private static async Task BrowserRealWindow()
 	{
-		string strProxy = Path.Combine(AppContext.BaseDirectory, "lockwren-proxy.exe");
+		string strProxy = ProxyPath;
 		string strPath = Path.Combine(g_strDir, "realbrowser.kdbx");
 		var pdNew = new PwDatabase();
 		pdNew.New(IOConnectionInfo.FromPath(strPath), Key(Master));

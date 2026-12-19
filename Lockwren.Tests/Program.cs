@@ -23,14 +23,16 @@ internal static partial class Program
 	private const string Master = "made-up master";
 	private const string Secret = "Made-Up-Secret-42!";
 	private static string g_strDir = string.Empty;
-	private static int g_nPassed, g_nFailed;
+	private static int g_nPassed, g_nFailed, g_nSkipped;
 
 	[STAThread]
 	private static int Main(string[] args)
 	{
-		if(!args.Contains("--child") && RunPrivately(args) is int nExit) return nExit;
+		// Windows: in a desktop of their own. Elsewhere they run in this session,
+		// and the tests that need Windows say they were skipped.
+		if(OperatingSystem.IsWindows() && !args.Contains("--child") && RunPrivately(args) is int nExit) return nExit;
 
-		SystemLibraries.Protect();
+		if(OperatingSystem.IsWindows()) SystemLibraries.Protect();
 		bool bPrivate = args.Contains("--child");
 		g_strDir = Directory.CreateTempSubdirectory("kptests_").FullName;
 		AppSettings.FilePath = Path.Combine(g_strDir, "settings.json");
@@ -53,7 +55,7 @@ internal static partial class Program
 		Dispatcher.UIThread.MainLoop(cts.Token);
 
 		try { Directory.Delete(g_strDir, true); } catch(Exception) { }
-		Console.WriteLine($"{g_nPassed} passed, {g_nFailed} failed");
+		Console.WriteLine($"{g_nPassed} passed, {g_nFailed} failed, {g_nSkipped} skipped ({RuntimeInformation.OSDescription}, {RuntimeInformation.ProcessArchitecture})");
 		return g_nFailed == 0 ? 0 : 1;
 	}
 
@@ -114,7 +116,7 @@ internal static partial class Program
 			await Test("A busy clipboard is cleared as soon as it's free", ClipboardBusyClear);
 			await Test("A copy put back by a clipboard tool is cleared; other text isn't", ClipboardReposted);
 		}
-		else Console.WriteLine("SKIP  clipboard tests: no private clipboard");
+		else { g_nSkipped += 4; Console.WriteLine("SKIP  clipboard tests: " + (OperatingSystem.IsWindows() ? "no private clipboard" : "Windows only")); }
 	}
 
 	/// <summary>Runs the tests in a child process with a window station of its
@@ -1291,6 +1293,7 @@ internal static partial class Program
 
 	private static async Task LockOnPower()
 	{
+		WindowsOnly(); // Lockwren watches for these only on Windows so far
 		// The screen turning off: the only sign Modern Standby gives
 		(MainWindow w, DatabaseViewModel vm, _) = await OpenWindow(Create("displayoff"));
 		nint h = w.TryGetPlatformHandle()!.Handle;
@@ -1364,12 +1367,18 @@ internal static partial class Program
 
 	private static async Task SettingsWindow()
 	{
+		bool bWindows = OperatingSystem.IsWindows();
 		(MainWindow w, _, _) = await OpenWindow(Create("settingswin"));
-		uint Affinity(TopLevel t) { GetWindowDisplayAffinity(t.TryGetPlatformHandle()!.Handle, out uint a); return a; }
+		uint Affinity(TopLevel t)
+		{
+			if(!bWindows) return 0;
+			GetWindowDisplayAffinity(t.TryGetPlatformHandle()!.Handle, out uint a);
+			return a;
+		}
 		// The tests run on a desktop of their own, where Windows can't keep
 		// windows out of capture; there only the settings are checked
 		uint a0 = Affinity(w);
-		bool bCapture = a0 == 0x11 || SetWindowDisplayAffinity(w.TryGetPlatformHandle()!.Handle, 0x11);
+		bool bCapture = bWindows && (a0 == 0x11 || SetWindowDisplayAffinity(w.TryGetPlatformHandle()!.Handle, 0x11));
 		uint Expect(uint a) => bCapture ? a : 0;
 		Check(a0 == Expect(0x11), $"window not kept out of screenshots (affinity {a0:x})");
 
@@ -1384,20 +1393,30 @@ internal static partial class Program
 		await Task.Delay(50);
 		Check(d.GetVisualDescendants().OfType<TextBlock>().Any(t => t.IsVisible && (t.Text ?? "").Contains("next start")),
 			"no note that the language changes at the next start");
-		CheckBox Box(string strStart) => d.GetVisualDescendants().OfType<CheckBox>().Single(c => (c.Content as string)!.StartsWith(strStart));
-		Box("Hide Lockwren").IsChecked = false;
-		TextBox tbHotkey = d.GetVisualDescendants().OfType<TextBox>().Single(t => t.PlaceholderText == "None");
-		tbHotkey.Text = "Shift+Q";
+		CheckBox? Box(string strStart) => d.GetVisualDescendants().OfType<CheckBox>().SingleOrDefault(c => (c.Content as string)!.StartsWith(strStart));
 		Button Btn(string s) => d.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == s);
-		Btn("OK").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-		await Task.Delay(100);
-		Check(d.IsVisible && d.GetVisualDescendants().OfType<TextBlock>().Any(t => t.IsVisible && (t.Text ?? "").Contains("isn't a shortcut")),
-			"a shortcut without Ctrl or Alt was accepted");
-		tbHotkey.Text = "Ctrl+Alt+K";
+		if(bWindows)
+		{
+			Box("Hide Lockwren")!.IsChecked = false;
+			TextBox tbHotkey = d.GetVisualDescendants().OfType<TextBox>().Single(t => t.PlaceholderText == "None");
+			tbHotkey.Text = "Shift+Q";
+			Btn("OK").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+			await Task.Delay(100);
+			Check(d.IsVisible && d.GetVisualDescendants().OfType<TextBlock>().Any(t => t.IsVisible && (t.Text ?? "").Contains("isn't a shortcut")),
+				"a shortcut without Ctrl or Alt was accepted");
+			tbHotkey.Text = "Ctrl+Alt+K";
+		}
+		else
+		{
+			// Not offered where they don't work
+			Check(Box("Hide Lockwren") == null && Box("Lock when the computer") == null &&
+				!d.GetVisualDescendants().OfType<TextBox>().Any(t => t.PlaceholderText == "None"), "Windows-only settings shown");
+		}
 		Btn("OK").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
 		await tShow;
 		var s = AppSettings.Load();
-		Check(s.AutoLockMinutes == 10 && !s.ProtectFromCapture && s.AutoTypeHotkey == "Ctrl+Alt+K" && s.Language == "de", "settings not saved");
+		Check(s.AutoLockMinutes == 10 && s.Language == "de" && (!bWindows || (!s.ProtectFromCapture && s.AutoTypeHotkey == "Ctrl+Alt+K")),
+			"settings not saved");
 		Check(Lang.Code == "en", "the language changed before the next start");
 		Check(Affinity(w) == Expect(0), "still kept out of screenshots after switching it off");
 
@@ -1405,7 +1424,7 @@ internal static partial class Program
 		tShow = (Task)Call(w, "ShowSettingsAsync")!;
 		d = await Dialog(w);
 		Check(Affinity(d) == Expect(0), "a new window kept out of screenshots while switched off");
-		Box("Hide Lockwren").IsChecked = true;
+		if(bWindows) Box("Hide Lockwren")!.IsChecked = true;
 		Check(Combo("LanguageBox").SelectedIndex == iGerman, "the chosen language isn't shown");
 		Combo("LanguageBox").SelectedIndex = 0; // Same as the system
 		Btn("OK").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
@@ -1465,6 +1484,7 @@ internal static partial class Program
 
 	private static async Task LockWithWindows()
 	{
+		WindowsOnly();
 		(MainWindow w, DatabaseViewModel vm, _) = await OpenWindow(Create("winlock"));
 		SendMessage(w.TryGetPlatformHandle()!.Handle, 0x02B1, 0x7, 0); // Session locked
 		for(int i = 0; i < 60 && vm.Database.IsOpen; ++i) await Task.Delay(50);
@@ -1773,12 +1793,18 @@ internal static partial class Program
 	private static async Task Test(string strName, Func<Task> f)
 	{
 		try { await f(); ++g_nPassed; Console.WriteLine("ok    " + strName); }
-		catch(SkipException ex) { Console.WriteLine($"SKIP  {strName}: {ex.Message}"); }
+		catch(SkipException ex) { ++g_nSkipped; Console.WriteLine($"SKIP  {strName}: {ex.Message}"); }
 		catch(Exception ex) { ++g_nFailed; Console.WriteLine($"FAIL  {strName}: {(ex is TestException ? ex.Message : ex)}"); }
 	}
 
 	private sealed class TestException(string str) : Exception(str);
 	private sealed class SkipException(string str) : Exception(str);
+
+	/// <summary>For a test of something only Windows has.</summary>
+	private static void WindowsOnly()
+	{
+		if(!OperatingSystem.IsWindows()) throw new SkipException("Windows only");
+	}
 	private sealed class Disposer(Action a) : IDisposable { public void Dispose() => a(); }
 
 	[DllImport("user32.dll")] private static extern nint SendMessage(nint h, uint m, nint w, nint l);

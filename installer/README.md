@@ -14,10 +14,12 @@ Each one carries its own .NET runtime, so nothing needs installing first.
 
 ## When they're built
 
-- **Every push to main, and every pull request:** the tests run, and all
-  eight installers are built. They're kept for 14 days under **Artifacts** on
-  the run's page in the Actions tab. Their version is `<Version>-build.<run>`,
-  such as `26.2.0-build.12`.
+- **Every push to main, and every pull request:** the tests run on Windows
+  and on both kinds of Mac, and all eight installers are built. Each Mac
+  also opens its new `.dmg` and starts the app in it (see
+  [macos/TESTING.md](macos/TESTING.md)). The installers are kept for 14 days
+  under **Artifacts** on the run's page in the Actions tab. Their version is
+  `<Version>-build.<run>`, such as `26.2.0-build.12`.
 - **A version tag**, such as `v26.2.0`: the same, then a **draft release**
   with the installers and `SHA256SUMS.txt`. Check it on the Releases page and
   publish it by hand. The tag must match `<Version>` in
@@ -40,6 +42,7 @@ runners.
 | `stage.sh <rid> <folder>` | Builds the app for one platform (`win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `osx-x64`, `osx-arm64`) into a folder with its runtime, the browser proxy and the licences. Runs anywhere with the .NET 11 SDK (on Windows, in Git Bash). |
 | `windows/lockwren.iss` | The Inno Setup script. It installs for the current user without admin rights, or for everyone if chosen. |
 | `macos/make-dmg.sh` | Wraps the folder in `Lockwren.app`, signs it ad hoc and makes the `.dmg`. macOS only. |
+| `macos/smoke-test.sh <dmg> <arch>` | Opens a `.dmg`, checks the app in it and starts it with a made-up home folder. macOS only. [macos/TESTING.md](macos/TESTING.md) has the checks a person still makes on a real Mac. |
 | `linux/make-packages.sh` | Makes the `.deb` (installs to `/opt/lockwren`, starts as `lockwren`) and the `.tar.gz`. Linux only. |
 | `release-notes.md` | The notes at the top of each release: which file to pick, and the unsigned warnings. `@VERSION@` becomes the version. |
 

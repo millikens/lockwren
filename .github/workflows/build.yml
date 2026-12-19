@@ -1,5 +1,5 @@
 # Builds Lockwren's installers for Windows, macOS and Linux (x64 and arm64)
-# and runs the tests.
+# and runs the tests on Windows and on both kinds of Mac.
 #
 # - Every push to main and every pull request: build and test. The installers
 #   are kept for 14 days as downloads on the run's page (Summary > Artifacts).
@@ -150,6 +150,49 @@ jobs:
           retention-days: 14
           if-no-files-found: error
 
+  # On a Mac of each kind: the tests (those that need Windows say SKIP), then
+  # the disk image just made is opened and the app in it started. Both run
+  # natively: Apple silicon on macos-latest, Intel on macos-15-intel (GitHub
+  # retires Intel Macs in autumn 2027). Gatekeeper isn't checked: the app is
+  # signed ad hoc and not notarized. installer/macos/TESTING.md lists what
+  # still needs a person and a real Mac.
+  macos-check:
+    name: macOS ${{ matrix.arch }} tests and start
+    needs: macos
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-latest
+          - arch: x64
+            runner: macos-15-intel
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+      - name: Check the translations
+        run: dotnet run --project Tools/Lockwren.Strings -c Release -- --check
+      - name: Run the tests
+        run: dotnet run --project Lockwren.Tests -c Release
+      - uses: actions/download-artifact@v8
+        if: ${{ !cancelled() }}
+        with:
+          name: lockwren-macos-${{ matrix.arch }}
+          path: _dmg
+      - name: Open the disk image and start Lockwren
+        if: ${{ !cancelled() }}
+        run: bash installer/macos/smoke-test.sh _dmg/*.dmg ${{ matrix.arch }} _shots/macos-${{ matrix.arch }}.png
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: screenshot-macos-${{ matrix.arch }}
+          path: _shots/*
+          retention-days: 7
+          if-no-files-found: ignore
+
   linux:
     name: Linux ${{ matrix.arch }}
     needs: version
@@ -177,7 +220,7 @@ jobs:
   release:
     name: Draft the release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [version, test, windows, macos, linux]
+    needs: [version, test, windows, macos, macos-check, linux]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -189,6 +232,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           path: dist
+          pattern: lockwren-*
           merge-multiple: true
       - name: Checksums
         working-directory: dist
