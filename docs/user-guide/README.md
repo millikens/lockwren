@@ -13,11 +13,12 @@ pictures use a made-up database, so none of the names or passwords are real.
 
 ## Start here
 
-If you're new to Lockwren, read these three pages first:
+If you're new to Lockwren, read these pages first:
 
-1. [Getting started](getting-started.md): make a database, or open one you already have.
-2. [A tour of the main window](main-window.md): what each part of the window does.
-3. [Working with entries](entries.md): add, change, copy and delete your logins.
+1. [Installing Lockwren](installing.md): download and install it on Windows, Mac or Linux.
+2. [Getting started](getting-started.md): make a database, or open one you already have.
+3. [A tour of the main window](main-window.md): what each part of the window does.
+4. [Working with entries](entries.md): add, change, copy and delete your logins.
 
 ## Everything else
 

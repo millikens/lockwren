@@ -47,7 +47,9 @@ internal static class BrowserRegistration
 	/// <summary>The proxy as shipped, beside Lockwren.</summary>
 	private static string ShippedProxy => Path.Combine(AppContext.BaseDirectory, ProxyExe);
 
-	/// <summary>The files the proxy needs to run.</summary>
+	/// <summary>The files the proxy needs to run when it uses an installed .NET
+	/// (a development build). Installers ship it as one self-contained file,
+	/// without its runtimeconfig.json, so then only the program is copied.</summary>
 	private static readonly string[] g_vProxyFiles = { "lockwren-proxy.dll", "lockwren-proxy.runtimeconfig.json", "lockwren-proxy.deps.json" };
 
 	// The copy browsers start; set by Enable
@@ -127,7 +129,8 @@ internal static class BrowserRegistration
 	/// one going in, and older copies are cleared once nothing runs them.</summary>
 	private static string CopyProxy()
 	{
-		string[] vFiles = g_vProxyFiles.Prepend(ProxyExe).ToArray();
+		bool bSingleFile = !File.Exists(Path.Combine(AppContext.BaseDirectory, "lockwren-proxy.runtimeconfig.json"));
+		string[] vFiles = bSingleFile ? new[] { ProxyExe } : g_vProxyFiles.Prepend(ProxyExe).ToArray();
 		using var sha = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
 		foreach(string f in vFiles)
 		{

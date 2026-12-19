@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Lockwren
+GenericName=Password Manager
+Comment=Keep your passwords in an encrypted KeePass database
+Exec=lockwren %f
+Icon=lockwren
+Terminal=false
+Categories=Utility;Security;
+Keywords=password;keepass;kdbx;
+StartupWMClass=Lockwren

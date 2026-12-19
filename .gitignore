@@ -7,3 +7,8 @@ KeePass-2.62/Build/KeePassLib/
 KeePass-2.62/Build/KeePass_Distrib/
 KeePass-2.62/Build/KeePassMsi/
 Test_db/
+
+# Installer builds (installer/stage.sh)
+/_stage/
+/_stage.proxy/
+/_out/

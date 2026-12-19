@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Builds everything Lockwren needs for one platform into a folder, ready to
+# be packaged: the app with its own .NET runtime (nothing to install first),
+# the browser proxy as one self-contained file, and the licences.
+#
+#   installer/stage.sh <rid> <folder>
+#
+# <rid>: win-x64, win-arm64, linux-x64, linux-arm64, osx-x64 or osx-arm64.
+# Runs on Windows (Git Bash), macOS and Linux. Needs the .NET 11 SDK.
+set -euo pipefail
+
+rid=${1:?rid}
+out=${2:?folder}
+root=$(cd "$(dirname "$0")/.." && pwd)
+
+rm -rf "$out"
+mkdir -p "$out"
+common=(-c Release -r "$rid" --self-contained -p:DebugType=none -nologo)
+
+# The app. Its .NET runtime comes with it: Microsoft's runtime packs are the
+# only thing the build downloads.
+dotnet publish "$root/Lockwren/Lockwren.csproj" "${common[@]}" -o "$out"
+
+# The proxy that browsers start. It's copied into the user's profile and run
+# from there, away from the app's runtime, so it carries its own: one file,
+# trimmed to what it uses. Without its runtimeconfig.json beside it, Lockwren
+# knows to copy only this file (see BrowserRegistration.CopyProxy).
+tmp="$out.proxy"
+rm -rf "$tmp"
+dotnet publish "$root/Lockwren.BrowserProxy/Lockwren.BrowserProxy.csproj" "${common[@]}" \
+	-p:PublishSingleFile=true -p:PublishTrimmed=true -o "$tmp"
+exe=lockwren-proxy
+[[ $rid == win-* ]] && exe=lockwren-proxy.exe
+cp "$tmp/$exe" "$out/$exe"
+rm -rf "$tmp"
+# The app's own deps.json still lists lockwren-proxy.dll, so that stays
+rm -f "$out/lockwren-proxy.runtimeconfig.json" "$out/lockwren-proxy.deps.json"
+find "$out" -name '*.pdb' -delete
+
+# Licences: Lockwren's (GPL), KeePass's, the bundled libraries' and .NET's
+lic="$out/licenses"
+mkdir -p "$lic"
+cp "$root/LICENSE" "$lic/Lockwren-LICENSE.txt"
+cp "$root/KeePass-2.62/Docs/License.txt" "$lic/KeePass-License.txt"
+cp "$root/ThirdParty/README.md" "$lic/ThirdParty-README.md"
+cp "$root/ThirdParty/Avalonia/licence.md" "$lic/Avalonia-LICENSE.md"
+cp "$root/ThirdParty/Avalonia/external/XamlX/LICENSE" "$lic/XamlX-LICENSE.txt"
+cp "$root/ThirdParty/Avalonia/external/Avalonia.DBus/LICENSE.md" "$lic/Avalonia.DBus-LICENSE.md"
+cp "$root/ThirdParty/SkiaSharp/LICENSE.md" "$lic/SkiaSharp-LICENSE.md"
+cp "$root/ThirdParty/Tmds.DBus/COPYING" "$lic/Tmds.DBus-LICENSE.txt"
+cp "$root/ThirdParty/MicroCom/LICENSE" "$lic/MicroCom-LICENSE.txt"
+cp "$root/ThirdParty/Native/licenses/"* "$lic/"
+dotnet_root=${DOTNET_ROOT:-$(dirname "$(readlink -f "$(command -v dotnet)")")}
+for f in LICENSE.txt ThirdPartyNotices.txt; do
+	[[ -f "$dotnet_root/$f" ]] && cp "$dotnet_root/$f" "$lic/dotnet-$f"
+done
+
+echo "Staged $rid in $out"

@@ -1,0 +1,170 @@
+# Builds Lockwren's installers for Windows, macOS and Linux (x64 and arm64)
+# and runs the tests.
+#
+# - Every push to main and every pull request: build and test. The installers
+#   are kept for 14 days as downloads on the run's page (Summary > Artifacts).
+# - A tag such as v26.1.0: the same, then a draft GitHub Release with every
+#   installer and their SHA-256 checksums, to check and publish by hand. The
+#   tag must match <Version> in Lockwren/Lockwren.csproj.
+#
+# The installers aren't code-signed yet. See installer/README.md.
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_VERSION: '11.0.x'
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      numeric: ${{ steps.v.outputs.numeric }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: Lockwren/Lockwren.csproj
+          sparse-checkout-cone-mode: false
+      - id: v
+        run: |
+          base=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Lockwren/Lockwren.csproj)
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            if [[ "${GITHUB_REF_NAME#v}" != "$base" ]]; then
+              echo "::error::Tag $GITHUB_REF_NAME doesn't match <Version>$base</Version> in Lockwren/Lockwren.csproj"
+              exit 1
+            fi
+            version=$base
+          else
+            version="$base-build.$GITHUB_RUN_NUMBER"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "numeric=$base" >> "$GITHUB_OUTPUT"
+          echo "Building $version"
+
+  test:
+    name: Tests (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+      - name: Run the tests
+        run: dotnet run --project Lockwren.Tests -c Release
+
+  windows:
+    name: Windows ${{ matrix.arch }}
+    needs: version
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x64, arm64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+      - name: Build
+        shell: bash
+        run: bash installer/stage.sh win-${{ matrix.arch }} _stage
+      - name: Make the installer
+        shell: pwsh
+        run: |
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; if ($LASTEXITCODE) { exit $LASTEXITCODE } }
+          & $iscc /Qp "/DAppVersion=${{ needs.version.outputs.version }}" "/DNumericVersion=${{ needs.version.outputs.numeric }}" `
+            "/DArch=${{ matrix.arch }}" "/DSource=$((Resolve-Path _stage).Path)" "/O$PWD\_out" installer\windows\lockwren.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lockwren-win-${{ matrix.arch }}
+          path: _out/*
+          retention-days: 14
+          if-no-files-found: error
+
+  macos:
+    name: macOS ${{ matrix.arch }}
+    needs: version
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x64, arm64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+      - name: Build
+        run: bash installer/stage.sh osx-${{ matrix.arch }} _stage
+      - name: Make the disk image
+        run: bash installer/macos/make-dmg.sh osx-${{ matrix.arch }} "${{ needs.version.outputs.version }}" _stage _out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lockwren-macos-${{ matrix.arch }}
+          path: _out/*
+          retention-days: 14
+          if-no-files-found: error
+
+  linux:
+    name: Linux ${{ matrix.arch }}
+    needs: version
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x64, arm64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+      - name: Build
+        run: bash installer/stage.sh linux-${{ matrix.arch }} _stage
+      - name: Make the packages
+        run: bash installer/linux/make-packages.sh linux-${{ matrix.arch }} "${{ needs.version.outputs.version }}" _stage _out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lockwren-linux-${{ matrix.arch }}
+          path: _out/*
+          retention-days: 14
+          if-no-files-found: error
+
+  release:
+    name: Draft the release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [version, test, windows, macos, linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        working-directory: dist
+        run: sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - name: Create a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --draft \
+            --title "Lockwren ${{ needs.version.outputs.version }}" --generate-notes

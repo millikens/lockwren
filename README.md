@@ -129,7 +129,8 @@ Lockwren 26.1.0 is built on **KeePass 2.62** by Dominik Reichl.
 The [user guide](docs/user-guide/README.md) covers every feature in plain
 language, with pictures:
 
-- [Getting started](docs/user-guide/getting-started.md) ·
+- [Installing Lockwren](docs/user-guide/installing.md) ·
+  [Getting started](docs/user-guide/getting-started.md) ·
   [A tour of the main window](docs/user-guide/main-window.md) ·
   [Working with entries](docs/user-guide/entries.md)
 - [Groups, search and Needs attention](docs/user-guide/groups-and-search.md) ·
@@ -154,10 +155,17 @@ Lockwren is new, so set your expectations accordingly:
   December 2026 found 52 problems, now fixed or explained:
   [docs/security-review-2026-12.md](docs/security-review-2026-12.md).
 - **Not there yet:** auto-type outside Windows, plugins, translations, and
-  installers.
+  code-signed installers.
 
 Keep a backup of your database, and keep classic KeePass at hand while
 Lockwren matures.
+
+## Download
+
+Installers for Windows, macOS and Linux (x64 and arm64) are on the
+[Releases page](https://github.com/millikens/lockwren/releases). See
+[Installing Lockwren](docs/user-guide/installing.md) for which file to pick,
+and [installer/README.md](installer/README.md) for how they're built.
 
 ## Build and run
 
@@ -195,6 +203,7 @@ dotnet run --project Tools\Lockwren.SampleDb -c Release -- test.kdbx <password>
 | `ThirdParty/` | | Avalonia and its dependencies, built from source |
 | `branding/lockwren/` | | The app icon in every size, and `make-icons.ps1`, which draws it |
 | `docs/screenshots/` | | The screenshots in this README, taken with a sample database by `dotnet run --project Lockwren.Tests -c Release -- --readme-screenshots=docs\screenshots` |
+| `installer/` | | Scripts that build the installers, run by `.github/workflows/build.yml` |
 | `docs/user-guide/` | | The user guide. Its pictures are made by `dotnet run --project Lockwren.Tests -c Release -- --screenshots=docs\user-guide\images` |
 | `KeePass-2.62/` | | The rest of the original KeePass 2.62 source, kept for reference and not built |
 

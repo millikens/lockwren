@@ -98,6 +98,8 @@ Lockwren is new. These features aren't there yet:
 - **Editing window rules** for auto-type. Rules made in KeePass still work.
 - **Reading QR codes** for one-time codes. Use the setup key instead.
 - **Auto-type on Mac and Linux.**
-- **Translations** into other languages, **plugins**, and an **installer**.
+- **Translations** into other languages, and **plugins**.
+- **Signed installers.** Your computer warns you before installing. See
+  [Installing Lockwren](installing.md#why-you-see-a-warning).
 
 Keep a backup of your database while Lockwren grows up.

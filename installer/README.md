@@ -1,0 +1,73 @@
+# Installers
+
+Lockwren's installers are built by GitHub Actions
+([.github/workflows/build.yml](../.github/workflows/build.yml)):
+
+| Platform | x64 | arm64 | Made with |
+|---|---|---|---|
+| Windows 10 (1809) and later | `Lockwren-<version>-win-x64-setup.exe` | `…-win-arm64-setup.exe` | [Inno Setup 6](https://jrsoftware.org/isinfo.php) |
+| macOS 14 and later | `Lockwren-<version>-macos-x64.dmg` | `…-macos-arm64.dmg` | `codesign` and `hdiutil` |
+| Debian, Ubuntu and relatives | `lockwren_<version>_amd64.deb` | `…_arm64.deb` | `dpkg-deb` |
+| Other Linux (glibc 2.27 or later) | `lockwren-<version>-linux-x64.tar.gz` | `…-linux-arm64.tar.gz` | `tar` |
+
+Each one carries its own .NET runtime, so nothing needs installing first.
+
+## When they're built
+
+- **Every push to main, and every pull request:** the tests run, and all
+  eight installers are built. They're kept for 14 days under **Artifacts** on
+  the run's page in the Actions tab. Their version is `<Version>-build.<run>`,
+  such as `26.1.0-build.12`.
+- **A version tag**, such as `v26.1.0`: the same, then a **draft release**
+  with the installers and `SHA256SUMS.txt`. Check it on the Releases page and
+  publish it by hand. The tag must match `<Version>` in
+  `Lockwren/Lockwren.csproj`, or the build stops.
+
+To make a release:
+
+1. Set `<Version>` in `Lockwren/Lockwren.csproj` and push that to main.
+2. `git tag v26.1.0` and `git push origin v26.1.0`.
+3. When the run finishes, open the draft on the Releases page, check it and
+   click **Publish release**.
+
+The repository is public, so GitHub Actions minutes cost nothing on these
+runners.
+
+## The scripts
+
+| Script | What it does |
+|---|---|
+| `stage.sh <rid> <folder>` | Builds the app for one platform (`win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `osx-x64`, `osx-arm64`) into a folder with its runtime, the browser proxy and the licences. Runs anywhere with the .NET 11 SDK (on Windows, in Git Bash). |
+| `windows/lockwren.iss` | The Inno Setup script. It installs for the current user without admin rights, or for everyone if chosen. |
+| `macos/make-dmg.sh` | Wraps the folder in `Lockwren.app`, signs it ad hoc and makes the `.dmg`. macOS only. |
+| `linux/make-packages.sh` | Makes the `.deb` (installs to `/opt/lockwren`, starts as `lockwren`) and the `.tar.gz`. Linux only. |
+
+### The browser proxy
+
+Browsers start `lockwren-proxy`, which Lockwren copies into the user's
+profile. Away from the app's folder it can't use the app's runtime, so the
+installers ship it as one self-contained, trimmed file (about 13 MB).
+Lockwren sees that its `runtimeconfig.json` isn't there and copies only that
+file. A development build (`dotnet build`) still uses the installed .NET.
+
+### Downloads during the build
+
+Lockwren uses no NuGet packages. A self-contained build does download
+Microsoft's own .NET runtime packs and the trimming tool for the proxy, from
+nuget.org: they're the .NET runtime itself, as `dotnet` installs it. On
+Windows, Inno Setup comes from the runner image, or Chocolatey if it isn't
+there.
+
+## Not signed yet
+
+The installers aren't code-signed, so:
+
+- **Windows** SmartScreen says "Windows protected your PC" until the
+  installer has a reputation. Click **More info** › **Run anyway**.
+- **macOS** won't open the app the first time. The user opens **System
+  Settings › Privacy & Security** and clicks **Open Anyway**.
+
+The user guide explains this: [Installing Lockwren](../docs/user-guide/installing.md).
+To sign later: Windows through [SignPath Foundation](https://signpath.org)
+(free for open source) or Azure Trusted Signing; macOS through the Apple
+Developer Program, then notarization.
