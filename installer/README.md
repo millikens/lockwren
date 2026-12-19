@@ -17,8 +17,8 @@ Each one carries its own .NET runtime, so nothing needs installing first.
 - **Every push to main, and every pull request:** the tests run, and all
   eight installers are built. They're kept for 14 days under **Artifacts** on
   the run's page in the Actions tab. Their version is `<Version>-build.<run>`,
-  such as `26.1.0-build.12`.
-- **A version tag**, such as `v26.1.0`: the same, then a **draft release**
+  such as `26.2.0-build.12`.
+- **A version tag**, such as `v26.2.0`: the same, then a **draft release**
   with the installers and `SHA256SUMS.txt`. Check it on the Releases page and
   publish it by hand. The tag must match `<Version>` in
   `Directory.Build.props`, or the build stops.
@@ -26,7 +26,7 @@ Each one carries its own .NET runtime, so nothing needs installing first.
 To make a release:
 
 1. Set `<Version>` in `Directory.Build.props` and push that to main.
-2. `git tag v26.1.0` and `git push origin v26.1.0`.
+2. `git tag v26.2.0` and `git push origin v26.2.0`.
 3. When the run finishes, open the draft on the Releases page, check it and
    click **Publish release**.
 
@@ -79,7 +79,8 @@ Lockwren stands:
 
 - An OSI-approved licence for everything, and no closed-source parts:
   GPL-2.0-or-later, and the bundled libraries are MIT or BSD.
-- Already released, and actively maintained: v26.1.0 is published.
+- Already released, and actively maintained: v26.1.0 and v26.2.0 are
+  published.
 - Built from source by an automated build: `.github/workflows/build.yml`.
 - The same product name and version on every signed file: Lockwren and
   lockwren-proxy both take theirs from `Directory.Build.props`.

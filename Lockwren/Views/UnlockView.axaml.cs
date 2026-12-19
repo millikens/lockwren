@@ -14,7 +14,7 @@ namespace Lockwren.Views;
 
 public partial class UnlockView : UserControl
 {
-	/// <summary>The app version, as set in the project file (e.g. 26.1.0).</summary>
+	/// <summary>The app version, as set in the project file (e.g. 26.2.0).</summary>
 	private static string AppVersion => typeof(UnlockView).Assembly.GetName().Version?.ToString(3) ?? string.Empty;
 
 	private static FilePickerFileType Kdbx() => new FilePickerFileType(T("KeePass database"))

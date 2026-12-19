@@ -14,6 +14,6 @@
        files of its own, so this doesn't reach them. -->
   <PropertyGroup>
     <Product>Lockwren</Product>
-    <Version>26.1.0</Version>
+    <Version>26.2.0</Version>
   </PropertyGroup>
 </Project>
