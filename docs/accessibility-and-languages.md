@@ -46,6 +46,8 @@ problem fails the build, and a release can't be made from it.
 | Where | Languages | Result |
 |---|---|---|
 | Windows 11 (x64), the maintainer's PC | All 28 | No problems |
+| Windows Server 2025 (x64), GitHub Actions, 1024 × 768 screen | All 28 | No problems |
+| Ubuntu 26.04 (x64), GitHub Actions, 1920 × 1080 virtual screen | All 28 | No problems |
 
 What the first run found, and what was done:
 

@@ -885,10 +885,11 @@ internal static partial class Program
 			Check((await tSuffix)["response"]?["errorCode"] != null, "a passkey for a public suffix is refused");
 
 			// Locking from the browser locks the window and tells the browser
-			// Slow test machines get longer; the reply and the busy count say why if not
+			// Locked is the lock screen showing. With nothing to save, the database
+			// is also closed behind it, possibly before the reply gets here.
 			JsonObject rLock = await ext.SendAsync("lock-database", new JsonObject());
-			for(int i = 0; i < 200 && Field(w, "m_cover") == null; ++i) await Task.Delay(50);
-			Check(Field(w, "m_cover") != null, $"the browser's lock request locked the window: {rLock.ToJsonString()}, busy {Field(w, "m_nBusy")}");
+			for(int i = 0; i < 200 && Host(w) is not UnlockView; ++i) await Task.Delay(50);
+			Check(Host(w) is UnlockView, $"the browser's lock request locked the window: {rLock.ToJsonString()}, busy {Field(w, "m_nBusy")}");
 			for(int i = 0; i < 40 && !notices.Contains("database-locked"); ++i)
 			{
 				var tPing = ext.SendAsync("get-databasehash", new JsonObject());
