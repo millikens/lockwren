@@ -40,6 +40,20 @@ internal sealed class BrowserServer : IDisposable
 	/// <summary>Null if started, or why not (another Lockwren is listening).</summary>
 	public string? Start()
 	{
+		// On macOS and Linux the pipe is a socket file, and a new listener
+		// would quietly take it over from the Lockwren already there
+		if(!OperatingSystem.IsWindows())
+		{
+			try
+			{
+				using var probe = new NamedPipeClientStream(".", BrowserPipe.Name, PipeDirection.InOut, PipeOptions.CurrentUserOnly);
+				probe.Connect(250);
+				return T("Another Lockwren is already connected to your browsers.");
+			}
+			catch(UnauthorizedAccessException) { return T("Another program is using Lockwren's browser connection."); }
+			catch(Exception ex) when(ex is TimeoutException or IOException or System.Net.Sockets.SocketException) { } // No one there, or a file left over
+		}
+
 		NamedPipeServerStream p;
 		try { p = NewPipe(true); }
 		catch(IOException) { return T("Another Lockwren is already connected to your browsers."); }
