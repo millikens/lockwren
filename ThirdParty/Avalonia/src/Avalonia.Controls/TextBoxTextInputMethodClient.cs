@@ -39,7 +39,10 @@ namespace Avalonia.Controls
             }
         }
 
-        private bool IsMasked => _parent is { RevealPassword: false } && _parent.PasswordChar != default;
+        // KeePass fork: a password shown on request (a box with the "secret"
+        // class) stays as unreadable as a masked one
+        private bool IsMasked => _parent is not null &&
+            ((!_parent.RevealPassword && _parent.PasswordChar != default) || _parent.Classes.Contains("secret"));
 
         public override Rect CursorRectangle
         {

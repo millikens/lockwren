@@ -1,7 +1,9 @@
 using System.Buffers.Binary;
 using System.IO.Pipes;
 using System.Runtime.Versioning;
+using System.Security.Cryptography;
 using System.Security.Principal;
+using System.Text;
 
 namespace Lockwren.BrowserProxy;
 
@@ -29,8 +31,15 @@ internal static class BrowserPipe
 			using WindowsIdentity id = WindowsIdentity.GetCurrent();
 			if(id.User != null) return id.User.Value;
 		}
-		return Environment.UserName;
+		return ShortUserName(Environment.UserName);
 	}
+
+	/// <summary>Elsewhere the pipe is a socket in the temp folder, and its
+	/// path can be 104 bytes at most. On macOS that folder's path is long
+	/// already (about 60 bytes), so a long user name goes in as a hash.</summary>
+	internal static string ShortUserName(string strUser) =>
+		Encoding.UTF8.GetByteCount(strUser) <= 20 ? strUser :
+		Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(strUser)))[..20];
 
 	/// <summary>Null at the end of the stream. Waits as long as it takes for
 	/// a message to start; once it has, the rest has to come within

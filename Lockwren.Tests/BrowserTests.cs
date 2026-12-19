@@ -577,6 +577,17 @@ internal static partial class Program
 			"CBOR lengths and negative numbers");
 	}
 
+	/// <summary>A pipe of the tests' own. Short: on macOS it's a socket in a
+	/// long temp folder, and a socket's path can be 104 bytes at most.</summary>
+	private static string TestPipe()
+	{
+		// And a user's own pipe stays short on a Mac with a long user name
+		string strLong = Lockwren.BrowserProxy.BrowserPipe.ShortUserName("firstname.middlename.lastname.long");
+		Check(strLong.Length == 20 && strLong != Lockwren.BrowserProxy.BrowserPipe.ShortUserName("firstname.middlename.lastname.lonG") &&
+			Lockwren.BrowserProxy.BrowserPipe.ShortUserName("pat") == "pat", "pipe name for a long user name");
+		return "lockwren-test-" + Guid.NewGuid().ToString("N")[..12];
+	}
+
 	/// <summary>The proxy that the build put next to the tests.</summary>
 	private static string ProxyPath =>
 		Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "lockwren-proxy.exe" : "lockwren-proxy");
@@ -595,7 +606,7 @@ internal static partial class Program
 	private static async Task BrowserProxyLifetime()
 	{
 		string strProxy = ProxyPath;
-		Environment.SetEnvironmentVariable("LOCKWREN_BROWSER_PIPE", "lockwren-test-" + Guid.NewGuid().ToString("N"));
+		Environment.SetEnvironmentVariable("LOCKWREN_BROWSER_PIPE", TestPipe());
 		var psi = new ProcessStartInfo(strProxy, "chrome-extension://pdffhmdngciaglkoonimfcmckehcpafo/")
 		{
 			RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true
@@ -645,7 +656,7 @@ internal static partial class Program
 	{
 		string strProxy = ProxyPath;
 		Check(File.Exists(strProxy), "proxy built next to the app");
-		Environment.SetEnvironmentVariable("LOCKWREN_BROWSER_PIPE", "lockwren-test-" + Guid.NewGuid().ToString("N"));
+		Environment.SetEnvironmentVariable("LOCKWREN_BROWSER_PIPE", TestPipe());
 		var host = new FakeBrowserHost { Database = new PwDatabase() };
 		host.Database.New(IOConnectionInfo.FromPath(Path.Combine(g_strDir, "proxy.kdbx")), Key(Master));
 		using var server = new BrowserServer(new BrowserProtocol(host));
@@ -709,7 +720,7 @@ internal static partial class Program
 		pdNew.Save(null);
 		pdNew.Close();
 
-		Environment.SetEnvironmentVariable("LOCKWREN_BROWSER_PIPE", "lockwren-test-" + Guid.NewGuid().ToString("N"));
+		Environment.SetEnvironmentVariable("LOCKWREN_BROWSER_PIPE", TestPipe());
 		(MainWindow w, DatabaseViewModel vm, _) = await OpenWindow(strPath);
 		Process? proxy = null;
 		try

@@ -241,8 +241,11 @@ Short notes on the less obvious fixes:
   can leave Lockwren out of screenshots, recordings and screen sharing; this
   is on by default and can be switched off in the new Settings window. The
   one-time code shows as dots until clicked.
-- **D10.** Password boxes keep the input method off even when shown. IBus
-  is told the purpose is a password, with the private hint.
+- **D10.** On Windows, password boxes keep the input method off even when
+  shown. On macOS and Linux, where typing needs one, the input method is
+  told the box holds a password (IBus with the private hint) and can't
+  read it. (Until the macOS tests were added on 19 December 2026, it could
+  read a password while it was shown there.)
 - **D11.** Lockwren locks when the display turns off (the only sign Modern
   Standby gives) and registers for suspend and resume notices. It retries the
   session registration for five minutes after sign-in. Idle time is measured

@@ -14,8 +14,8 @@ Each one carries its own .NET runtime, so nothing needs installing first.
 
 ## When they're built
 
-- **Every push to main, and every pull request:** the tests run on Windows
-  and on both kinds of Mac, and all eight installers are built. Each Mac
+- **Every push to main, and every pull request:** the tests run on Windows,
+  Linux and both kinds of Mac, and all eight installers are built. Each Mac
   also opens its new `.dmg` and starts the app in it (see
   [macos/TESTING.md](macos/TESTING.md)). The installers are kept for 14 days
   under **Artifacts** on the run's page in the Actions tab. Their version is

@@ -1,5 +1,5 @@
 # Builds Lockwren's installers for Windows, macOS and Linux (x64 and arm64)
-# and runs the tests on Windows and on both kinds of Mac.
+# and runs the tests on Windows, Linux and both kinds of Mac.
 #
 # - Every push to main and every pull request: build and test. The installers
 #   are kept for 14 days as downloads on the run's page (Summary > Artifacts).
@@ -69,6 +69,19 @@ jobs:
         run: dotnet run --project Tools/Lockwren.Strings -c Release -- --check
       - name: Run the tests
         run: dotnet run --project Lockwren.Tests -c Release
+
+  # The same tests on Linux, on a virtual screen (Xvfb). Those that need
+  # Windows say SKIP.
+  test-linux:
+    name: Tests (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+      - name: Run the tests
+        run: xvfb-run --auto-servernum dotnet run --project Lockwren.Tests -c Release
 
   windows:
     name: Windows ${{ matrix.arch }}
@@ -220,7 +233,7 @@ jobs:
   release:
     name: Draft the release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [version, test, windows, macos, macos-check, linux]
+    needs: [version, test, test-linux, windows, macos, macos-check, linux]
     runs-on: ubuntu-latest
     permissions:
       contents: write

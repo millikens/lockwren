@@ -589,7 +589,8 @@ internal static partial class Program
 			new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
 		Check(await tGuess == null, "cancel");
 
-		// Settings › Forget asks again
+		// Settings › Forget asks again (auto-type is on Windows only)
+		if(!OperatingSystem.IsWindows()) { await CloseWindow(w); return; }
 		var s = (AppSettings)Field(w, "m_settings")!;
 		Task<bool> tSettings = SettingsDialog.ShowAsync(w, s);
 		Window ds = await Dialog(w);
@@ -1564,12 +1565,16 @@ internal static partial class Program
 		var c = (Avalonia.Input.TextInput.TextInputMethodClient)Field(tb, "_imClient")!;
 		Check(tb.Text == Secret && c.SurroundingText.Length == 0 && !c.SupportsSurroundingText, "readable");
 		Check(Avalonia.Input.TextInput.TextInputOptions.GetContentType(tb) == Avalonia.Input.TextInput.TextInputContentType.Password, "not marked");
-		// Shown, it still gets no input method
+		// Shown, it still gets no input method on Windows. Elsewhere typing
+		// needs one: it's told the box holds a password, and can't read it.
 		Find<Avalonia.Controls.Primitives.ToggleButton>(p, "RevealToggle").IsChecked = true;
 		Check(tb.PasswordChar == '\0', "not shown");
 		var e = new Avalonia.Input.TextInput.TextInputMethodClientRequestedEventArgs { RoutedEvent = Avalonia.Input.InputElement.TextInputMethodClientRequestedEvent };
 		tb.RaiseEvent(e);
-		Check(e.Client == null, "input method given the shown password");
+		if(OperatingSystem.IsWindows()) Check(e.Client == null, "input method given the shown password");
+		else Check(e.Client == c && c.SurroundingText.Length == 0 && !c.SupportsSurroundingText && c.Selection == default, "shown password readable");
+		Check(Avalonia.Input.TextInput.TextInputOptions.GetContentType(tb) == Avalonia.Input.TextInput.TextInputContentType.Password &&
+			Avalonia.Input.TextInput.TextInputOptions.GetIsSensitive(tb), "shown password not marked");
 		p.Cancel();
 		await CloseWindow(w);
 	}
