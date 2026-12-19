@@ -37,7 +37,7 @@ jobs:
       version: ${{ steps.v.outputs.version }}
       numeric: ${{ steps.v.outputs.numeric }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           sparse-checkout: Lockwren/Lockwren.csproj
           sparse-checkout-cone-mode: false
@@ -61,8 +61,8 @@ jobs:
     name: Tests (Windows)
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
       - name: Run the tests
@@ -77,8 +77,8 @@ jobs:
       matrix:
         arch: [x64, arm64]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
       - name: Build
@@ -92,7 +92,7 @@ jobs:
           & $iscc /Qp "/DAppVersion=${{ needs.version.outputs.version }}" "/DNumericVersion=${{ needs.version.outputs.numeric }}" `
             "/DArch=${{ matrix.arch }}" "/DSource=$((Resolve-Path _stage).Path)" "/O$PWD\_out" installer\windows\lockwren.iss
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: lockwren-win-${{ matrix.arch }}
           path: _out/*
@@ -108,15 +108,15 @@ jobs:
       matrix:
         arch: [x64, arm64]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
       - name: Build
         run: bash installer/stage.sh osx-${{ matrix.arch }} _stage
       - name: Make the disk image
         run: bash installer/macos/make-dmg.sh osx-${{ matrix.arch }} "${{ needs.version.outputs.version }}" _stage _out
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: lockwren-macos-${{ matrix.arch }}
           path: _out/*
@@ -132,15 +132,15 @@ jobs:
       matrix:
         arch: [x64, arm64]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
       - name: Build
         run: bash installer/stage.sh linux-${{ matrix.arch }} _stage
       - name: Make the packages
         run: bash installer/linux/make-packages.sh linux-${{ matrix.arch }} "${{ needs.version.outputs.version }}" _stage _out
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: lockwren-linux-${{ matrix.arch }}
           path: _out/*
@@ -155,7 +155,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
