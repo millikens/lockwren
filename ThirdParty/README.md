@@ -145,6 +145,16 @@ Security changes (behaviour differs from upstream on purpose):
   (For other imports see `Lockwren/Services/SystemLibraries.cs`.)
 * `OleDataObjectHelper.cs`: clipboard text is never read past its end.
 
+Accessibility changes (an addition; nothing upstream behaves differently):
+
+* `Avalonia.Win32.Automation/Announcements.cs` (new) and
+  `Interop/UiaCoreProviderApi.cs` (`UiaRaiseNotificationEvent`): the app can
+  have screen readers say something now, as a UI Automation notification from
+  an element's node. Upstream raises live-region events only from nodes a
+  screen reader has already asked for, so an error line that was empty until
+  then was never said; Narrator stayed silent. Used by
+  `Lockwren/Services/Announcer.cs`.
+
 SkiaSharp is 4.159.0, newer than the 3.119.4 that Avalonia 12.2.2 ships with.
 Avalonia supports SkiaSharp 4 from 12.1 on, but keeps 3.x as its default until
 version 13. It was updated for CVE-2026-3909 and CVE-2026-22693 (see "Known

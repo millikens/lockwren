@@ -61,6 +61,9 @@ public partial class DatabaseView : UserControl
 		vm.PropertyChanged += (_, e) =>
 		{
 			if(e.PropertyName == nameof(DatabaseViewModel.SelectedEntry)) DetailsPanel.ShowEntry(vm.SelectedEntry?.Entry);
+			// Screen readers say each new notice, but not the clipboard's countdown
+			else if(e.PropertyName == nameof(DatabaseViewModel.StatusMessage) && vm.StatusMessage is string strNotice && !m_bCountdown)
+				Announcer.Say(ToastText, strNotice, false);
 		};
 		DetailsPanel.EditRequested += () => OnEdit(this, new RoutedEventArgs());
 		DetailsPanel.DeleteRequested += () => OnDelete(this, new RoutedEventArgs());
@@ -377,9 +380,19 @@ public partial class DatabaseView : UserControl
 	private Window? Owner => TopLevel.GetTopLevel(this) as Window;
 	private EntryItem? Selected => m_vm?.SelectedEntry;
 
+	private bool m_bCountdown;
+
 	private void OnClipboardStatus(string? strStatus)
 	{
-		if(m_vm != null) m_vm.StatusMessage = strStatus;
+		if(m_vm == null) return;
+		m_bCountdown = !SecureClipboard.Instance.IsNewStatus;
+		try
+		{
+			// A new copy while the last one counts down: shown, and said, again
+			if(!m_bCountdown && m_vm.StatusMessage == strStatus) m_vm.StatusMessage = null;
+			m_vm.StatusMessage = strStatus;
+		}
+		finally { m_bCountdown = false; }
 	}
 
 	private void ShowStatus(string strMessage)

@@ -297,9 +297,9 @@
             Background="{DynamicResource KpToastBg}" BorderBrush="{DynamicResource KpBorder}"
             BoxShadow="0 6 20 0 #33000000">
       <StackPanel Orientation="Horizontal" Spacing="16">
-        <!-- Screen readers say each notice, such as "Password copied" -->
-        <TextBlock x:Name="ToastText" Text="{Binding ToastText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                   AutomationProperties.LiveSetting="Polite" />
+        <!-- Screen readers are told each new notice from the code behind: not a
+             live region, as the clipboard's countdown changes it every second -->
+        <TextBlock x:Name="ToastText" Text="{Binding ToastText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
         <Button Content="{l:T 'Undo'}" Click="OnUndo" IsVisible="{Binding ShowUndo}" ToolTip.Tip="{l:Keys 'Ctrl+Z'}"
                 Padding="0" MinHeight="0" Background="Transparent" BorderThickness="0"
                 Foreground="{DynamicResource KpLink}" FontWeight="SemiBold" Cursor="Hand" VerticalAlignment="Center" />

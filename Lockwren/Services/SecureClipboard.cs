@@ -32,12 +32,16 @@ public sealed class SecureClipboard
 	/// <summary>Status text to show, or null when nothing is pending.</summary>
 	public event Action<string?>? StatusChanged;
 
+	/// <summary>False while StatusChanged only counts down the seconds of a
+	/// copy already reported, which screen readers shouldn't say each time.</summary>
+	public bool IsNewStatus { get; private set; }
+
 	private SecureClipboard()
 	{
 		m_timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
 		m_timer.Tick += async (s, e) =>
 		{
-			if(--m_nSecondsLeft > 0) { Report(); return; }
+			if(--m_nSecondsLeft > 0) { Report(false); return; }
 			if(!await ClearAsync()) m_timer.Start(); // Clipboard busy: try again in a second
 		};
 	}
@@ -98,12 +102,13 @@ public sealed class SecureClipboard
 		m_nSecondsLeft = ClearAfterSeconds;
 		m_timer.Stop();
 		m_timer.Start();
-		Report();
+		Report(true);
 		return true;
 	}
 
 	private bool Failed(string strWhat)
 	{
+		IsNewStatus = true;
 		StatusChanged?.Invoke(T("{0} not copied: another program is using the clipboard. Try again.", strWhat));
 		return false;
 	}
@@ -176,6 +181,9 @@ public sealed class SecureClipboard
 		m_timer.Start();
 	}
 
-	private void Report() =>
+	private void Report(bool bNew)
+	{
+		IsNewStatus = bNew;
 		StatusChanged?.Invoke(T("{0} copied · clipboard clears in {1} s", m_strWhat, m_nSecondsLeft));
+	}
 }

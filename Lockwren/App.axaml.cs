@@ -16,6 +16,7 @@ public partial class App : Application
 		if(ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
 		{
 			SecureClipboard.RouteTextBoxes();
+			Announcer.Start();
 
 			// Command line: [database.kdbx] [--theme=system|light|dark] [--lang=de]
 			AppSettings s = AppSettings.Load();

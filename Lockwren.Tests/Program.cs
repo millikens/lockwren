@@ -38,6 +38,7 @@ internal static partial class Program
 		AppSettings.FilePath = Path.Combine(g_strDir, "settings.json");
 		Lockwren.Program.BuildAvaloniaApp().SetupWithoutStarting();
 		SecureClipboard.RouteTextBoxes();
+		Announcer.Start();
 
 		var cts = new CancellationTokenSource();
 		Dispatcher.UIThread.Post(async () =>
@@ -114,6 +115,7 @@ internal static partial class Program
 		await Test("Passkeys register and sign in as websites check them", BrowserPasskeys);
 		await Test("A browser goes through the proxy to the real window and its questions", BrowserRealWindow);
 		await Test("Accessibility tools aren't told a hidden password", Accessibility);
+		await Test("Screen readers are told errors and notices as they appear", Announcements);
 		await Test("Input methods can't read a hidden password", InputMethods);
 		await Test("Toolkit: sizes, bus addresses and network paths are checked", Toolkit);
 		if(bClipboard)
@@ -1751,6 +1753,51 @@ internal static partial class Program
 		p.Cancel();
 		Check(l.Count > 0 && !l.Any(s => s.Contains(Secret)), "told the password");
 		await CloseWindow(w);
+	}
+
+	private static async Task Announcements()
+	{
+		var l = new List<string>();
+		Action<string, bool> a = (s, b) => l.Add((b ? "!" : "") + s);
+		Announcer.Said += a;
+		try
+		{
+			// The unlock screen's error line is there all along, empty: a
+			// wrong password, then the same again after typing
+			string strPath = Create("announce");
+			MainWindow w = await ShowMain(new AppSettings(), strPath);
+			var u = (UnlockView)Host(w)!;
+			Call(u, "ShowError", "Wrong password");
+			await Settle();
+			Check(l.SequenceEqual(new[] { "!Wrong password" }), "a wrong password said: " + string.Join(" | ", l));
+			Call(u, "HideError");
+			Call(u, "ShowError", "Wrong password");
+			await Settle();
+			Check(l.Count == 2, "the same error said again: " + string.Join(" | ", l));
+			await CloseWindow(w);
+
+			// A notice; a copy, its countdown, and the same copy again
+			(MainWindow w2, DatabaseViewModel vm, _) = await OpenWindow(Create("announce2"));
+			await Settle();
+			l.Clear(); // Such as a shortcut that's taken
+			vm.StatusMessage = "Saved.";
+			SecureClipboard c = SecureClipboard.Instance;
+			SetField(c, "m_strWhat", "Password");
+			SetField(c, "m_nSecondsLeft", 12);
+			Call(c, "Report", true);
+			SetField(c, "m_nSecondsLeft", 11);
+			Call(c, "Report", false);
+			SetField(c, "m_nSecondsLeft", 12);
+			Call(c, "Report", true);
+			Call(c, "Report", true);
+			await Settle();
+			string strCopied = Lang.T("{0} copied · clipboard clears in {1} s", "Password", 12);
+			Check(l.SequenceEqual(new[] { "Saved.", strCopied, strCopied, strCopied }), "notices said: " + string.Join(" | ", l));
+			Check(vm.StatusMessage == strCopied, "the copy notice not shown");
+			vm.StatusMessage = null;
+			await CloseWindow(w2);
+		}
+		finally { Announcer.Said -= a; }
 	}
 
 	private static async Task InputMethods()

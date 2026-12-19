@@ -172,8 +172,8 @@ Lockwren is new, so set your expectations accordingly:
   [open an issue](https://github.com/millikens/lockwren/issues).
 - **Keyboard and screen readers:** every window is checked automatically, in
   every language, for text that's cut off, controls Tab can't reach and
-  controls without a name for screen readers, but nobody has tried it with
-  a real screen reader yet:
+  controls without a name for screen readers, but it has only been tried
+  briefly with a real screen reader (Narrator):
   [docs/accessibility-and-languages.md](docs/accessibility-and-languages.md).
 - **Not there yet:** auto-type outside Windows and code-signed installers.
   Plugins are left out on purpose.

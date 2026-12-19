@@ -40,11 +40,11 @@ passwords and browser integration. Auto-type works on Windows only. See
 
 Yes. Tab reaches every button, box and list, and each one has a name for
 screen readers. Notices such as "Password copied" and error messages are
-marked to be read out. [Keyboard shortcuts](keyboard-shortcuts.md) lists the
-quicker ways. These are checked automatically in every language, but nobody
-has tried Lockwren with a real screen reader yet (such as Narrator, NVDA,
-VoiceOver or Orca). If something doesn't work, please tell us on the
-[Issues page](https://github.com/millikens/lockwren/issues).
+read out as they appear. [Keyboard shortcuts](keyboard-shortcuts.md) lists
+the quicker ways. These are checked automatically in every language, but
+Lockwren has only been tried briefly with a screen reader (Narrator), and not
+yet with NVDA, VoiceOver or Orca. If something doesn't work, please tell us
+on the [Issues page](https://github.com/millikens/lockwren/issues).
 
 ### Can I make everything bigger?
 

@@ -87,5 +87,10 @@ namespace Avalonia.Win32.Automation.Interop
 
         [LibraryImport("UIAutomationCore.dll", StringMarshalling = StringMarshalling.Utf8)]
         public static partial int UiaDisconnectProvider(IRawElementProviderSimple? provider);
+
+        // KeePass fork: for Announcements.Notify
+        [LibraryImport("UIAutomationCore.dll")]
+        public static partial int UiaRaiseNotificationEvent(IRawElementProviderSimple? provider, int notificationKind, int notificationProcessing,
+            [MarshalAs(UnmanagedType.BStr)] string displayString, [MarshalAs(UnmanagedType.BStr)] string activityId);
     }
 }

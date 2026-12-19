@@ -64,9 +64,17 @@ What the first run found, and what was done:
   Cancel, History, Delete, the copy buttons and others) were still offered to
   screen readers. They're now hidden from them until they show.
 - **Notices and errors** (such as "Password copied", a wrong master password,
-  or a problem in a dialog) are now marked so that screen readers say them
-  when they appear. Whether they're said hasn't been tried with a real screen
-  reader (see below).
+  or a problem in a dialog) should be said by screen readers when they
+  appear. A first try with Narrator found they weren't: Avalonia tells
+  Windows about changed text only if a screen reader has already looked at
+  it, and an error line that was empty until then never has been. On Windows
+  they're now sent as announcements (UI Automation notifications) from the
+  text itself, which screen readers say at once; this needed a small
+  addition to Avalonia (see `ThirdParty/README.md`). A UI Automation
+  listener, which hears what a screen reader hears, got each error once, and
+  the clipboard's notice once for each copy rather than at every second of
+  its countdown. On the Mac and Linux they're only marked as live text, which
+  hasn't been tried.
 - **On a small screen**, the search box's hint in Greek and the Website
   column heading in Klingon didn't fit. They now end in "…", and screen
   readers still get all of the search box's hint.
@@ -96,10 +104,11 @@ never told a hidden password (`Accessibility` and `InputMethods` in
 
 ## Not checked yet
 
-- **A real screen reader.** Nobody has used Lockwren with Narrator, NVDA or
-  JAWS on Windows, VoiceOver on a Mac, or Orca on Linux. The check reads the
-  names Avalonia gives screen readers, but not what a screen reader actually
-  says, nor whether notices are said aloud.
+- **A real screen reader, properly.** Narrator on Windows 11 has been tried
+  only briefly: it said a wrong master password once that was fixed (see
+  above). Nobody has used Lockwren for real with Narrator, NVDA or JAWS on
+  Windows, VoiceOver on a Mac, or Orca on Linux. The check reads the names
+  Avalonia gives screen readers, but not what a screen reader actually says.
 - **Bigger text.** Lockwren follows the system's display scaling (Windows
   **Settings › System › Display › Scale**, and the Mac and Linux
   equivalents), which makes everything bigger. It doesn't follow Windows'
