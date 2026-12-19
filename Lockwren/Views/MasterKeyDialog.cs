@@ -104,6 +104,7 @@ public static class MasterKeyDialog
 		remove.Click += (_, _) => { strKeyFile = null; UpdateKeyFile(); };
 
 		var error = new TextBlock { TextWrapping = TextWrapping.Wrap, IsVisible = false };
+		Avalonia.Automation.AutomationProperties.SetLiveSetting(error, Avalonia.Automation.AutomationLiveSetting.Assertive); // Said by screen readers when it appears
 		if(owner.TryFindResource("KpBad", owner.ActualThemeVariant, out object? oBad) && oBad is IBrush brBad)
 			error.Foreground = brBad;
 

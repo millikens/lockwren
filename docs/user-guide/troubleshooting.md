@@ -36,6 +36,27 @@ hasn't yet checked everything on a real Mac or Linux desktop, such as copying
 passwords and browser integration. Auto-type works on Windows only. See
 [What's protected on your computer](locking-and-security.md#whats-protected-on-your-computer).
 
+### Can I use Lockwren with only the keyboard, or with a screen reader?
+
+Yes. Tab reaches every button, box and list, and each one has a name for
+screen readers. Notices such as "Password copied" and error messages are
+marked to be read out. [Keyboard shortcuts](keyboard-shortcuts.md) lists the
+quicker ways. These are checked automatically in every language, but nobody
+has tried Lockwren with a real screen reader yet (such as Narrator, NVDA,
+VoiceOver or Orca). If something doesn't work, please tell us on the
+[Issues page](https://github.com/millikens/lockwren/issues).
+
+### Can I make everything bigger?
+
+Use your system's display scaling, which makes Lockwren bigger too:
+
+- **Windows:** **Settings › System › Display › Scale**.
+- **Mac:** **System Settings › Displays**, then choose **Larger Text**.
+- **Linux:** your desktop's display or scaling settings.
+
+Lockwren doesn't follow Windows' separate **Accessibility › Text size**
+setting yet.
+
 ## Problems
 
 ### Ctrl+Alt+A doesn't work, or opens something else
@@ -122,6 +143,8 @@ Lockwren is new. These features aren't there yet:
 - **Editing window rules** for auto-type. Rules made in KeePass still work.
 - **Reading QR codes** for one-time codes. Use the setup key instead.
 - **Auto-type on Mac and Linux.**
+- **Windows' Text size setting.** Use display scaling instead. See
+  [Can I make everything bigger?](#can-i-make-everything-bigger)
 - **Plugins.** Lockwren leaves them out on purpose: a plugin can read
   every password in an open database.
 - **Signed installers.** Your computer warns you before installing. See

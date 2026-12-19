@@ -41,16 +41,37 @@ internal static partial class Program
 		{
 			try { await f(); Console.WriteLine("ok    " + strName); }
 			catch(Exception ex) { lFailed.Add(strName); Console.WriteLine($"FAIL  {strName}: {ex}"); }
-			foreach(Window w in OpenWindows().Reverse()) w.Close();
+			CloseAll();
 			Application.Current!.RequestedThemeVariant = ThemeVariant.Light;
 			await Task.Delay(150);
 		}
 		g_nFailed = lFailed.Count;
 	}
 
-	private static IEnumerable<Window> OpenWindows() =>
-		((Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime?)Application.Current!.ApplicationLifetime)?.Windows.ToList()
-		?? (IEnumerable<Window>)Array.Empty<Window>();
+	// The main windows ShowMain opened. The tests have no app lifetime, so
+	// nothing else lists them.
+	private static readonly List<Window> g_lShown = new();
+
+	/// <summary>Every open window, each after the one that owns it.</summary>
+	private static List<Window> OpenWindows()
+	{
+		var l = new List<Window>();
+		void Add(Window w) { if(l.Contains(w)) return; l.Add(w); foreach(Window o in w.OwnedWindows) Add(o); }
+		foreach(Window w in ((Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime?)Application.Current!.ApplicationLifetime)?.Windows
+			?? (IReadOnlyList<Window>)g_lShown.ToList()) Add(w);
+		return l;
+	}
+
+	/// <summary>Closes every window, dialogs first, without asking about
+	/// unsaved changes, so each is let go.</summary>
+	private static void CloseAll()
+	{
+		foreach(Window w in Enumerable.Reverse(OpenWindows()))
+		{
+			if(w is MainWindow) SetField(w, "m_bCloseConfirmed", true);
+			w.Close();
+		}
+	}
 
 	private static IEnumerable<(string, Func<Task>)> Shots()
 	{
@@ -396,6 +417,8 @@ internal static partial class Program
 			ShowActivated = false, ShowInTaskbar = false, Width = 1280, Height = dHeight, // The width MainWindow opens at
 			WindowStartupLocation = WindowStartupLocation.Manual, Position = new PixelPoint(-4000, -4000)
 		};
+		g_lShown.Add(w);
+		w.Closed += (_, _) => g_lShown.Remove(w);
 		w.Show();
 		await Settle();
 		return w;
@@ -417,7 +440,8 @@ internal static partial class Program
 
 	private static async Task Settle()
 	{
-		await Task.Delay(350);
+		// Checking needs less time than a picture: long enough for the 0.2 s fades
+		await Task.Delay(g_lLayout != null ? 150 : 350);
 		await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
 	}
 
@@ -432,26 +456,33 @@ internal static partial class Program
 	/// given, so a long translation that gets cut off shows up.</summary>
 	private static void ReportClipped(TopLevel tl, string strShot)
 	{
+		foreach(string s in Clipped(tl)) Console.WriteLine($"      {s} in {strShot}");
+	}
+
+	private static IEnumerable<string> Clipped(TopLevel tl)
+	{
 		var seen = new HashSet<string>();
 		foreach(TextBlock t in tl.GetVisualDescendants().OfType<TextBlock>())
 		{
 			string str = t.Text ?? string.Empty;
-			if(str.Length == 0 || !t.IsEffectivelyVisible || t.TextWrapping != TextWrapping.NoWrap || !seen.Add(str)) continue;
+			// Text that ends in "…" when it's long (names, addresses, paths) is cut short on purpose
+			if(str.Length == 0 || !t.IsEffectivelyVisible || t.TextWrapping != TextWrapping.NoWrap || t.TextTrimming != TextTrimming.None ||
+				!seen.Add(str)) continue;
 			var ft = new FormattedText(str, System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
 				new Typeface(t.FontFamily, t.FontStyle, t.FontWeight, t.FontStretch), t.FontSize, null);
 			double dNeed = ft.WidthIncludingTrailingWhitespace + t.Padding.Left + t.Padding.Right;
 			if(dNeed > t.Bounds.Width + 1)
-				Console.WriteLine($"      clipped in {strShot}: \"{str.Replace("\n", " / ")}\" needs {dNeed:0}, has {t.Bounds.Width:0}");
+				yield return $"clipped: \"{str.Replace("\n", " / ")}\" needs {dNeed:0}, has {t.Bounds.Width:0}";
 			// Or given the room, but cut off by what it's in, such as a text box's hint
 			else if(t.GetVisualAncestors().OfType<Control>().FirstOrDefault(c => c.ClipToBounds || c is Avalonia.Controls.Presenters.ScrollContentPresenter) is Control clip &&
 				t.TranslatePoint(new Point(), clip) is Point p && p.X + dNeed > clip.Bounds.Width + 1)
-				Console.WriteLine($"      cut off in {strShot}: \"{str.Replace("\n", " / ")}\" needs {p.X + dNeed:0}, has {clip.Bounds.Width:0}");
+				yield return $"cut off: \"{str.Replace("\n", " / ")}\" needs {p.X + dNeed:0}, has {clip.Bounds.Width:0}";
 		}
 		foreach(Control c in tl.GetVisualDescendants().OfType<Control>().Where(c => c is Button or TextBox or ComboBox && c.IsEffectivelyVisible))
 		{
 			if(c.GetVisualAncestors().Any(a => a is ScrollViewer)) continue;
 			if(c.TranslatePoint(new Point(c.Bounds.Width, 0), tl) is Point pRight && pRight.X > tl.ClientSize.Width + 1)
-				Console.WriteLine($"      off the window in {strShot}: {c.GetType().Name} {c.Name} {(c as ContentControl)?.Content as string}");
+				yield return $"off the window: {c.GetType().Name} {c.Name} {(c as ContentControl)?.Content as string}";
 		}
 	}
 
@@ -463,6 +494,12 @@ internal static partial class Program
 		await Settle();
 		foreach(Control t in tl.GetVisualDescendants().OfType<Control>().Where(c => c.Name == "Toast")) t.IsVisible = false; // Status notices
 		await Settle();
+		if(g_lLayout != null)
+		{
+			CheckLayout(tl, strName);
+			foreach(TopLevel pop in vPopups ?? Array.Empty<TopLevel>()) CheckLayout(pop, strName + ", menu");
+			return;
+		}
 		ReportClipped(tl, strName);
 		foreach(TopLevel pop in vPopups ?? Array.Empty<TopLevel>()) ReportClipped(pop, strName);
 		const double Scale = 2;

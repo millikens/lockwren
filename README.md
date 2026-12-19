@@ -159,8 +159,10 @@ You can also read it here on GitHub, in [docs/user-guide](docs/user-guide/README
 
 Lockwren is new, so set your expectations accordingly:
 
-- **Only Windows has been run so far.** macOS and Linux builds compile but
-  haven't been tested.
+- **Mac and Linux have had less use than Windows.** Their tests run after
+  every change, and each Mac and Linux download is installed and started
+  before it's published, but nobody has checked everything on a real Mac or
+  Linux desktop yet. Auto-type works on Windows only.
 - **It hasn't had an independent security audit.** The database engine is
   KeePass's, but the app around it is new code. An in-house review in
   December 2026 found 52 problems, now fixed or explained:
@@ -168,6 +170,11 @@ Lockwren is new, so set your expectations accordingly:
 - **The translations are new.** Native speakers haven't reviewed them yet.
   If something reads wrong in your language, please
   [open an issue](https://github.com/millikens/lockwren/issues).
+- **Keyboard and screen readers:** every window is checked automatically, in
+  every language, for text that's cut off, controls Tab can't reach and
+  controls without a name for screen readers, but nobody has tried it with
+  a real screen reader yet:
+  [docs/accessibility-and-languages.md](docs/accessibility-and-languages.md).
 - **Not there yet:** auto-type outside Windows and code-signed installers.
   Plugins are left out on purpose.
 

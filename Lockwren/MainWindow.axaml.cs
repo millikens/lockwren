@@ -483,6 +483,13 @@ public partial class MainWindow : Window
 		return true;
 	}
 
+	protected override void OnClosed(EventArgs e)
+	{
+		// A running timer is held by the dispatcher, and it holds this window
+		m_autoLockTimer.Stop();
+		base.OnClosed(e);
+	}
+
 	protected override async void OnClosing(WindowClosingEventArgs e)
 	{
 		base.OnClosing(e);

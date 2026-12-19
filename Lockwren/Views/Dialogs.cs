@@ -99,6 +99,8 @@ public static class Dialogs
 		ok.Click += (_, _) => { if(ok.IsEnabled && DateTime.UtcNow - dtOpened >= InputGrace) w.Close(tb.Text!.Trim()); };
 		cancel.Click += (_, _) => w.Close(null);
 
+		var label = new TextBlock { Text = strLabel, TextWrapping = TextWrapping.Wrap };
+		Avalonia.Automation.AutomationProperties.SetLabeledBy(tb, label); // What screen readers call the box
 		w.Content = new StackPanel
 		{
 			Margin = new Thickness(24),
@@ -106,7 +108,7 @@ public static class Dialogs
 			Children =
 			{
 				new TextBlock { Text = strTitle, FontSize = 18, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 0, 8) },
-				new TextBlock { Text = strLabel, TextWrapping = TextWrapping.Wrap },
+				label,
 				tb,
 				new StackPanel
 				{

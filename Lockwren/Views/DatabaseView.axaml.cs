@@ -658,6 +658,10 @@ public partial class DatabaseView : UserControl
 
 	private void OnEntryDoubleTapped(object? sender, TappedEventArgs e) => OnEdit(sender, e);
 
+	// Screen readers call the sort box by the order it shows, such as "Sort: Name"
+	private void OnSortChanged(object? sender, SelectionChangedEventArgs e) =>
+		Avalonia.Automation.AutomationProperties.SetName(SortBox, SortBox.SelectedItem as string);
+
 	private void OnNewEntry(object? sender, RoutedEventArgs e)
 	{
 		if(m_vm == null || m_vm.IsEditing) return;

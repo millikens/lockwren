@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
@@ -81,18 +82,27 @@ public static class SettingsDialog
 		trustedRow.Children.Add(forgetSequences);
 		trustedRow.Children.Add(trustedNote);
 		var error = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Brushes.IndianRed, IsVisible = false };
+		AutomationProperties.SetLiveSetting(error, AutomationLiveSetting.Assertive); // Said by screen readers when it appears
 
 		var ok = new Button { Content = T("OK"), MinWidth = 96, HorizontalContentAlignment = HorizontalAlignment.Center, IsDefault = true };
 		ok.Classes.Add("accent");
 		var cancel = new Button { Content = T("Cancel"), MinWidth = 96, HorizontalContentAlignment = HorizontalAlignment.Center, IsCancel = true };
 
+		// Screen readers name each box by the words beside or above it
 		var languageRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-		languageRow.Children.Add(new TextBlock { Text = T("Language"), VerticalAlignment = VerticalAlignment.Center });
+		var languageLabel = new TextBlock { Text = T("Language"), VerticalAlignment = VerticalAlignment.Center };
+		AutomationProperties.SetLabeledBy(language, languageLabel);
+		languageRow.Children.Add(languageLabel);
 		languageRow.Children.Add(language);
 
 		var lockRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-		lockRow.Children.Add(new TextBlock { Text = T("Lock after no use for"), VerticalAlignment = VerticalAlignment.Center });
+		var lockLabel = new TextBlock { Text = T("Lock after no use for"), VerticalAlignment = VerticalAlignment.Center };
+		AutomationProperties.SetLabeledBy(autoLock, lockLabel);
+		lockRow.Children.Add(lockLabel);
 		lockRow.Children.Add(autoLock);
+		var hotkeyLabel = new TextBlock { Text = T("Auto-type"), FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 6, 0, 0) };
+		AutomationProperties.SetLabeledBy(hotkey, hotkeyLabel);
+		AutomationProperties.SetHelpText(hotkey, hotkeyNote.Text);
 
 		var panel = new StackPanel { Margin = new Thickness(20), Spacing = 10 };
 		panel.Children.Add(new TextBlock { Text = T("Settings"), FontSize = 18, FontWeight = FontWeight.SemiBold });
@@ -103,7 +113,7 @@ public static class SettingsDialog
 		{
 			panel.Children.Add(lockWithSystem);
 			panel.Children.Add(capture);
-			panel.Children.Add(new TextBlock { Text = T("Auto-type"), FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 6, 0, 0) });
+			panel.Children.Add(hotkeyLabel);
 			panel.Children.Add(hotkey);
 			panel.Children.Add(hotkeyNote);
 			panel.Children.Add(trustedRow);

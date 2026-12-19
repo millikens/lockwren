@@ -1,0 +1,120 @@
+# Accessibility and translated layouts: what's been checked
+
+This page records what has been checked about using Lockwren with the
+keyboard, with a screen reader, at different sizes and in each of its 28
+languages, and what hasn't. Last updated 19 December 2026.
+
+## The automatic check
+
+`Lockwren.Tests --check-layout` opens every window, dialog and menu that the
+user guide's pictures show, in every language, with the made-up sample
+database. `--check-layout=de,fi` checks just those languages. It looks at:
+
+- **Text that's cut off:** a line of text that needs more room than it has,
+  or that runs past the edge of what it's in. Text that ends in "…" on
+  purpose (names, web addresses and paths, which can be any length) isn't
+  counted.
+- **Controls off the window:** a button or box that starts or ends past the
+  window's edge.
+- **Small screens:** a dialog bigger than 1093 × 576, the room on a
+  1366 × 768 laptop screen at 125% scaling, less the taskbar. The main window
+  is also checked at that size.
+- **Keyboard:** Tab, starting from the window's first control, reaches every
+  button, box, list and slider that's showing. A list's items are reached
+  with the arrow keys once Tab is in the list, and menus with the arrow keys.
+- **Screen-reader names:** every control a person uses has a name a screen
+  reader can say, and it isn't a program's internal type name.
+- **Hidden controls:** controls faded out until they're needed (such as Save
+  while you're only viewing an entry) aren't offered to screen readers.
+
+The windows checked: unlock, create a database, the main window (and on a
+small screen), entry details, history, the entry editor (and its extra
+fields), the password generator, weak passwords, the Database and group
+menus, one-time code setup, the auto-type question, Settings, browser
+integration, connecting a browser, a browser asking for a login, saving and
+choosing a passkey, changing the master key, the lock screen, and a save
+conflict.
+
+GitHub Actions runs the check on Windows and on Linux (on a 1920 × 1080
+virtual screen, with Japanese and Chinese fonts installed) for every change
+to main and every pull request, in a job of its own next to the tests. A
+problem fails the build, and a release can't be made from it.
+
+## Results, 19 December 2026
+
+| Where | Languages | Result |
+|---|---|---|
+| Windows 11 (x64), the maintainer's PC | All 28 | No problems |
+
+What the first run found, and what was done:
+
+- **Screen readers had no name** for the master password boxes, the
+  show-password button on the unlock screen, the search box, the group and
+  entry lists, the sort menu, the password length slider, the language,
+  auto-lock and auto-type shortcut settings, the browser connection name box,
+  and the auto-type and passkey lists. Each now has one, taken from the words
+  shown beside or above it where there are any.
+- **The group and entry lists read out an internal name**
+  ("Lockwren.ViewModels.NavItem") for every row. They now say the group's or
+  entry's name. Typing in those lists to jump to a row uses the same names.
+- **Buttons faded out** between viewing and editing an entry (Edit, Save,
+  Cancel, History, Delete, the copy buttons and others) were still offered to
+  screen readers. They're now hidden from them until they show.
+- **Notices and errors** (such as "Password copied", a wrong master password,
+  or a problem in a dialog) are now marked so that screen readers say them
+  when they appear. Whether they're said hasn't been tried with a real screen
+  reader (see below).
+- **On a small screen**, the search box's hint in Greek and the Website
+  column heading in Klingon didn't fit. They now end in "…", and screen
+  readers still get all of the search box's hint.
+
+## Checked before
+
+While Lockwren was being translated (commit `b151ed7`), the windows were
+looked at in German, one of the longest languages, from screenshots taken
+with `--screenshots=<folder> --lang=de`. That's when the toolbar learned to
+show only its icons when its labels don't fit, the sidebar's names to wrap,
+and the date column to be wider. The screenshot tool still prints any text
+that's cut off.
+
+The existing tests also check that screen readers and input methods are
+never told a hidden password (`Accessibility` and `InputMethods` in
+`Lockwren.Tests`).
+
+## Not checked yet
+
+- **A real screen reader.** Nobody has used Lockwren with Narrator, NVDA or
+  JAWS on Windows, VoiceOver on a Mac, or Orca on Linux. The check reads the
+  names Avalonia gives screen readers, but not what a screen reader actually
+  says, nor whether notices are said aloud.
+- **Bigger text.** Lockwren follows the system's display scaling (Windows
+  **Settings › System › Display › Scale**, and the Mac and Linux
+  equivalents), which makes everything bigger. It doesn't follow Windows'
+  separate **Accessibility › Text size** setting, because Avalonia, the
+  toolkit it's built with, doesn't support it yet. GNOME's **Large Text** on
+  Linux hasn't been tried.
+- **High contrast.** Windows' contrast themes haven't been checked.
+  Lockwren's own colours may not follow them.
+- **The focus outline.** It comes from Avalonia's standard theme, which
+  draws one around whatever has keyboard focus; text boxes and drop-down
+  menus show focus with their border instead. Lockwren doesn't turn either
+  off, but nobody has looked at it window by window.
+- **Mac.** The check hasn't been run on a Mac yet, where the fonts differ.
+- **Right-to-left languages.** None are offered yet, so right-to-left
+  layout hasn't been checked.
+
+## Running it
+
+```
+dotnet run --project Lockwren.Tests -c Release -- --check-layout
+dotnet run --project Lockwren.Tests -c Release -- --check-layout=de,fi
+```
+
+On Linux without a desktop, put `xvfb-run --auto-servernum` in front. Each
+language takes about 20 seconds on a fast PC. A problem is printed with the
+window it's in, such as:
+
+```
+FAIL  el: 1 problem(s)
+        main-window-small: cut off: "Αναζήτηση σε όλες τις καταχωρήσεις (Ctrl+F)" needs 286, has 253
+```

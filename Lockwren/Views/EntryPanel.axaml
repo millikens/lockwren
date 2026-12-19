@@ -90,6 +90,11 @@
       <Setter Property="KeyboardNavigation.TabNavigation" Value="None" />
       <Setter Property="Focusable" Value="False" />
     </Style>
+    <!-- Faded out, and what's in it, isn't there for screen readers either -->
+    <Style Selector="Grid#Root.view :is(Control).editOnly, Grid#Root.view :is(Control).editOnly :is(Control),
+                     Grid#Root:not(.view) :is(Control).viewOnly, Grid#Root:not(.view) :is(Control).viewOnly :is(Control)">
+      <Setter Property="AutomationProperties.AccessibilityView" Value="Raw" />
+    </Style>
   </UserControl.Styles>
 
   <Grid x:Name="Root" Classes="view" RowDefinitions="Auto,*,Auto">
@@ -159,7 +164,8 @@
                             <TextBlock Text="{l:T 'Length'}" VerticalAlignment="Center" />
                             <TextBlock x:Name="LengthText" Grid.Column="1" FontWeight="SemiBold" />
                           </Grid>
-                          <Slider x:Name="LengthSlider" Minimum="8" Maximum="64" Value="20" TickFrequency="1" IsSnapToTickEnabled="True" />
+                          <Slider x:Name="LengthSlider" Minimum="8" Maximum="64" Value="20" TickFrequency="1" IsSnapToTickEnabled="True"
+                                  AutomationProperties.Name="{l:T 'Length'}" />
                           <UniformGrid Columns="2">
                             <CheckBox x:Name="UpperCheck" Content="A–Z" IsChecked="True" />
                             <CheckBox x:Name="LowerCheck" Content="a–z" IsChecked="True" />
@@ -338,7 +344,8 @@
           </Button>
         </StackPanel>
 
-        <TextBlock x:Name="ErrorText" Foreground="{DynamicResource KpBad}" IsVisible="False" TextWrapping="Wrap" />
+        <TextBlock x:Name="ErrorText" Foreground="{DynamicResource KpBad}" IsVisible="False" TextWrapping="Wrap"
+                   AutomationProperties.LiveSetting="Assertive" />
       </StackPanel>
     </ScrollViewer>
 

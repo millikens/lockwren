@@ -47,7 +47,9 @@ internal static partial class Program
 			// Screenshots in another language: --lang=de (the tests themselves run in English)
 			string? strLang = args.FirstOrDefault(a => a.StartsWith("--lang=", StringComparison.Ordinal))?[7..];
 			if(strLang != null && (strShots != null || strReadme != null)) Lang.Load(strLang);
-			if(strShots != null) await TakeScreenshots(strShots, Shots());
+			string? strLayout = args.FirstOrDefault(a => a.StartsWith("--check-layout", StringComparison.Ordinal))?[14..].TrimStart('=');
+			if(strLayout != null) await CheckLayouts(strLayout);
+			else if(strShots != null) await TakeScreenshots(strShots, Shots());
 			else if(strReadme != null) await TakeScreenshots(strReadme, ReadmeShots());
 			else await RunAll(bPrivate);
 			cts.Cancel();
@@ -1969,6 +1971,8 @@ internal static partial class Program
 	private const BindingFlags All = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
 	private static object? Field(object o, string strName) =>
 		(o.GetType().GetField(strName, All) ?? throw new TestException("no field " + strName)).GetValue(o);
+	private static void SetField(object o, string strName, object? v) =>
+		(o.GetType().GetField(strName, All) ?? throw new TestException("no field " + strName)).SetValue(o, v);
 	private static object? Call(object o, string strName, params object?[] v) =>
 		(o.GetType().GetMethod(strName, All) ?? throw new TestException("no method " + strName)).Invoke(o, v);
 	private static object Static(string strAssembly, string strType, string strMethod, object o) =>

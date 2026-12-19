@@ -49,6 +49,10 @@ public sealed class EntryItem
 	public string DisplayHost => Host.Length > 0 ? Host : "—";
 	public string DisplayUserName => UserName.Length > 0 ? UserName : " ";
 
+	/// <summary>What screen readers say for the item, and what typing in the
+	/// list finds: its name, or without one its username or website.</summary>
+	public override string ToString() => Title.Length > 0 ? Title : UserName.Length > 0 ? UserName : Url;
+
 	public EntryItem(PwEntry pe, bool bRecycled, DateTime dtNowUtc)
 	{
 		Entry = pe;

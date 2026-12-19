@@ -35,6 +35,7 @@ public static class AutoTypePickDialog
 		};
 
 		var list = new ListBox { MaxHeight = 320 };
+		Avalonia.Automation.AutomationProperties.SetName(list, w.Title);
 		foreach(AutoTypeCandidate c in l)
 		{
 			PwEntry pe = c.Entry;

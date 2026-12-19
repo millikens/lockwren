@@ -13,6 +13,10 @@ public sealed class NavItem : ObservableObject
 	public NavKind Kind { get; }
 	public string Label { get; }
 	public PwGroup? Group { get; }
+
+	/// <summary>What screen readers say for the item, and what typing in the
+	/// list finds.</summary>
+	public override string ToString() => Label;
 	public Geometry? Icon { get; }
 	public Thickness Indent { get; }
 

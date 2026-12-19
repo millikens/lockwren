@@ -70,6 +70,7 @@ public static class OtpSetupDialog
 		var preview = new TextBlock { FontSize = 22, FontWeight = FontWeight.SemiBold, FontFamily = key.FontFamily };
 		var previewNote = new TextBlock { Classes = { "caption" }, TextWrapping = TextWrapping.Wrap };
 		var error = new TextBlock { TextWrapping = TextWrapping.Wrap, IsVisible = false };
+		Avalonia.Automation.AutomationProperties.SetLiveSetting(error, Avalonia.Automation.AutomationLiveSetting.Assertive); // Said by screen readers when it appears
 		if(owner.TryFindResource("KpBad", owner.ActualThemeVariant, out object? oBad) && oBad is IBrush brBad)
 			error.Foreground = brBad;
 

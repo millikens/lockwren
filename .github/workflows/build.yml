@@ -1,6 +1,7 @@
 # Builds Lockwren's installers for Windows, macOS and Linux (x64 and arm64)
 # and runs the tests on Windows, Linux and both kinds of Mac. Each Mac disk
-# image and Linux package is also installed and started as the guide says.
+# image and Linux package is also installed and started as the guide says,
+# and every window is checked in every language on Windows and Linux.
 #
 # - Every push to main and every pull request: build and test. The installers
 #   are kept for 14 days as downloads on the run's page (Summary > Artifacts).
@@ -83,6 +84,37 @@ jobs:
           dotnet-version: ${{ env.DOTNET_VERSION }}
       - name: Run the tests
         run: xvfb-run --auto-servernum dotnet run --project Lockwren.Tests -c Release
+
+  # Every window and dialog in every language: text that's cut off, a dialog
+  # too big for a small screen, a control Tab can't reach or a screen reader
+  # can't name (docs/accessibility-and-languages.md). Half the languages each.
+  layout:
+    name: Layouts (${{ matrix.system }}, part ${{ matrix.part }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: Windows, os: windows-latest, part: 1, languages: 'en,cs,da,de,es,eo,fr,hr,it,sw,hu,nl,nb,pl' }
+          - { system: Windows, os: windows-latest, part: 2, languages: 'pt-BR,pt-PT,ro,sk,fi,sv,tlh,tr,el,bg,ru,uk,ja,zh-Hans' }
+          - { system: Linux, os: ubuntu-latest, part: 1, languages: 'en,cs,da,de,es,eo,fr,hr,it,sw,hu,nl,nb,pl' }
+          - { system: Linux, os: ubuntu-latest, part: 2, languages: 'pt-BR,pt-PT,ro,sk,fi,sv,tlh,tr,el,bg,ru,uk,ja,zh-Hans' }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+      - name: Fonts for Japanese and Chinese
+        if: runner.os == 'Linux' && matrix.part == 2
+        run: sudo apt-get update -q && sudo apt-get install -y -q fonts-noto-cjk
+      - name: Check every window
+        if: runner.os == 'Windows'
+        run: dotnet run --project Lockwren.Tests -c Release -- --check-layout=${{ matrix.languages }}
+      - name: Check every window
+        if: runner.os == 'Linux'
+        run: >-
+          xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24"
+          dotnet run --project Lockwren.Tests -c Release -- --check-layout=${{ matrix.languages }}
 
   windows:
     name: Windows ${{ matrix.arch }}
@@ -276,7 +308,7 @@ jobs:
   release:
     name: Draft the release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [version, test, test-linux, windows, macos, macos-check, linux, linux-check]
+    needs: [version, test, test-linux, layout, windows, macos, macos-check, linux, linux-check]
     runs-on: ubuntu-latest
     permissions:
       contents: write

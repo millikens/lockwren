@@ -138,26 +138,29 @@
           <!-- Master password -->
           <StackPanel>
             <TextBlock Text="{l:T 'Master password'}" Classes="fieldLabel" />
-            <TextBox x:Name="PasswordBox" Classes="large secret" PasswordChar="•" IsUndoEnabled="False">
+            <TextBox x:Name="PasswordBox" Classes="large secret" PasswordChar="•" IsUndoEnabled="False"
+                     AutomationProperties.Name="{l:T 'Master password'}">
               <TextBox.InnerLeftContent>
                 <Path x:Name="KeyIcon" Classes="icon" Margin="12,0,2,0" Opacity="0.7" />
               </TextBox.InnerLeftContent>
               <TextBox.InnerRightContent>
                 <ToggleButton x:Name="RevealToggle" Classes="iconButton" IsCheckedChanged="OnRevealChanged"
-                              ToolTip.Tip="{l:T 'Show password'}">
+                              ToolTip.Tip="{l:T 'Show password'}" AutomationProperties.Name="{l:T 'Show password'}">
                   <Path x:Name="RevealIcon" Classes="icon" />
                 </ToggleButton>
               </TextBox.InnerRightContent>
             </TextBox>
             <!-- Always takes its line, so an error doesn't move anything -->
             <TextBlock x:Name="ErrorText" Foreground="{DynamicResource KpBad}" FontSize="12.5" TextWrapping="Wrap"
+                       AutomationProperties.LiveSetting="Assertive"
                        MinHeight="18" Margin="0,6,0,-14" />
           </StackPanel>
 
           <!-- New database: confirm password -->
           <StackPanel x:Name="ConfirmPanel" IsVisible="False">
             <TextBlock Text="{l:T 'Repeat master password'}" Classes="fieldLabel" />
-            <TextBox x:Name="ConfirmBox" Classes="large secret" PasswordChar="•" IsUndoEnabled="False" />
+            <TextBox x:Name="ConfirmBox" Classes="large secret" PasswordChar="•" IsUndoEnabled="False"
+                     AutomationProperties.Name="{l:T 'Repeat master password'}" />
             <ProgressBar x:Name="NewStrengthBar" Minimum="0" Maximum="1" Height="4" MinHeight="4" Margin="0,10,0,4" />
             <TextBlock x:Name="NewStrengthText" Classes="caption" />
           </StackPanel>
