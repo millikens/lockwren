@@ -18,7 +18,8 @@ database. `--check-layout=de,fi` checks just those languages. It looks at:
   window's edge.
 - **Small screens:** a dialog bigger than 1093 × 576, the room on a
   1366 × 768 laptop screen at 125% scaling, less the taskbar. The main window
-  is also checked at that size.
+  is also checked at its smallest, 960 × 600 (the size of a window snapped to
+  half of a 1920 × 1080 screen, roughly).
 - **Keyboard:** Tab, starting from the window's first control, reaches every
   button, box, list and slider that's showing. A list's items are reached
   with the arrow keys once Tab is in the list, and menus with the arrow keys.
@@ -67,6 +68,16 @@ What the first run found, and what was done:
 - **On a small screen**, the search box's hint in Greek and the Website
   column heading in Klingon didn't fit. They now end in "…", and screen
   readers still get all of the search box's hint.
+- **On Linux**, whose fonts are wider than Windows', headings were cut off
+  in French, Swahili, Portuguese, Slovak, Greek, Bulgarian and Russian: on
+  the Create a database screen, in the auto-type and passkey questions, the
+  version line, the password generator's strength and the one-time code
+  options. Every dialog heading now goes onto a second line when it needs
+  to.
+- **The list's title** (a group's name, or a heading such as "All entries")
+  was cut off at the window's smallest size in Greek, and a long group name
+  would be anywhere. It now ends in "…", as does a long file name in the
+  recent files list.
 
 ## Checked before
 

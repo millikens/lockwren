@@ -173,7 +173,7 @@ public static class HistoryDialog
 		};
 
 		var header = new StackPanel { Spacing = 2, Margin = new Thickness(0, 0, 0, 14) };
-		header.Children.Add(new TextBlock { Text = T("History"), FontSize = 18, FontWeight = FontWeight.SemiBold });
+		header.Children.Add(new TextBlock { Text = T("History"), FontSize = 18, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap });
 		header.Children.Add(new TextBlock { Text = strTitle, Classes = { "caption" }, TextTrimming = TextTrimming.CharacterEllipsis });
 
 		var right = new Border

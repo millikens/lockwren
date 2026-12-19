@@ -100,12 +100,12 @@ public static class SettingsDialog
 		AutomationProperties.SetLabeledBy(autoLock, lockLabel);
 		lockRow.Children.Add(lockLabel);
 		lockRow.Children.Add(autoLock);
-		var hotkeyLabel = new TextBlock { Text = T("Auto-type"), FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 6, 0, 0) };
+		var hotkeyLabel = new TextBlock { Text = T("Auto-type"), FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
 		AutomationProperties.SetLabeledBy(hotkey, hotkeyLabel);
 		AutomationProperties.SetHelpText(hotkey, hotkeyNote.Text);
 
 		var panel = new StackPanel { Margin = new Thickness(20), Spacing = 10 };
-		panel.Children.Add(new TextBlock { Text = T("Settings"), FontSize = 18, FontWeight = FontWeight.SemiBold });
+		panel.Children.Add(new TextBlock { Text = T("Settings"), FontSize = 18, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap });
 		panel.Children.Add(languageRow);
 		panel.Children.Add(languageNote);
 		panel.Children.Add(lockRow);

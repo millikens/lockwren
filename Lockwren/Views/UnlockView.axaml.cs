@@ -158,7 +158,7 @@ public partial class UnlockView : UserControl
 				{
 					Children =
 					{
-						new TextBlock { Text = Path.GetFileName(strRecent), FontWeight = FontWeight.SemiBold },
+						new TextBlock { Text = Path.GetFileName(strRecent), FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis },
 						new TextBlock { Text = Path.GetDirectoryName(strRecent), Classes = { "caption" } }
 					}
 				},

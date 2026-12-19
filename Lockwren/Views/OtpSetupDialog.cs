@@ -62,10 +62,11 @@ public static class OtpSetupDialog
 		Opt(T("Algorithm"), alg, 2);
 		var expander = new Expander
 		{
-			Header = T("Options (only if the site says so)"),
+			Header = new TextBlock { Text = T("Options (only if the site says so)"), TextWrapping = TextWrapping.Wrap },
 			Content = options,
 			HorizontalAlignment = HorizontalAlignment.Stretch
 		};
+		Avalonia.Automation.AutomationProperties.SetName(expander, T("Options (only if the site says so)"));
 
 		var preview = new TextBlock { FontSize = 22, FontWeight = FontWeight.SemiBold, FontFamily = key.FontFamily };
 		var previewNote = new TextBlock { Classes = { "caption" }, TextWrapping = TextWrapping.Wrap };
@@ -128,7 +129,7 @@ public static class OtpSetupDialog
 			Spacing = 10,
 			Children =
 			{
-				new TextBlock { Text = T("Set up one-time code"), FontSize = 18, FontWeight = FontWeight.SemiBold },
+				new TextBlock { Text = T("Set up one-time code"), FontSize = 18, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap },
 				new TextBlock
 				{
 					Text = strEntryTitle.Length > 0

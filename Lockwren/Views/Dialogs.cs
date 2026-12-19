@@ -62,7 +62,7 @@ public static class Dialogs
 			Margin = new Thickness(24),
 			Children =
 			{
-				new TextBlock { Text = strTitle, FontSize = 18, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 0, 10) },
+				new TextBlock { Text = strTitle, FontSize = 18, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) },
 				new TextBlock { Text = strMessage, TextWrapping = TextWrapping.Wrap, MaxWidth = 460 },
 				buttons
 			}
@@ -107,7 +107,7 @@ public static class Dialogs
 			Spacing = 8,
 			Children =
 			{
-				new TextBlock { Text = strTitle, FontSize = 18, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 0, 8) },
+				new TextBlock { Text = strTitle, FontSize = 18, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) },
 				label,
 				tb,
 				new StackPanel

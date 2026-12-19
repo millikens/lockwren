@@ -21,8 +21,14 @@ internal static partial class Program
 	// While set, Render checks the window instead of saving a picture
 	private static List<string>? g_lLayout;
 
-	// A 1366 × 768 laptop screen at 125%, less the taskbar, in window units
-	private const double SmallWidth = 1093, SmallHeight = 576;
+	// A 1366 × 768 laptop screen at 125%, less the taskbar, in window units:
+	// no dialog may be bigger
+	private const double ScreenWidth = 1093, ScreenHeight = 576;
+	// The main window at its smallest (MinWidth and MinHeight in
+	// MainWindow.axaml), which also fits test machines' 1024 × 768 screens:
+	// a window asked to be bigger than the screen is made smaller by the
+	// system, but laid out at the size asked for
+	private const double SmallWidth = 960, SmallHeight = 600;
 
 	private static async Task CheckLayouts(string strLangs)
 	{
@@ -75,8 +81,8 @@ internal static partial class Program
 		void Add(string s) => g_lLayout!.Add($"{strShot}: {s}");
 		foreach(string s in Clipped(tl)) Add(s);
 
-		if(tl is Window d && d is not MainWindow && (d.Bounds.Width > SmallWidth + 0.5 || d.Bounds.Height > SmallHeight + 0.5))
-			Add($"too big for a small screen: {d.Bounds.Width:0} × {d.Bounds.Height:0}, room for {SmallWidth:0} × {SmallHeight:0}");
+		if(tl is Window d && d is not MainWindow && (d.Bounds.Width > ScreenWidth + 0.5 || d.Bounds.Height > ScreenHeight + 0.5))
+			Add($"too big for a small screen: {d.Bounds.Width:0} × {d.Bounds.Height:0}, room for {ScreenWidth:0} × {ScreenHeight:0}");
 
 		List<Control> lControls = Interactive(tl).ToList();
 		// Menus are used with the arrow keys, not Tab; a list's items with the arrows once Tab is in the list

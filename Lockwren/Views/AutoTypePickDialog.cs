@@ -122,7 +122,7 @@ public static class AutoTypePickDialog
 			: (strProgram.Length > 0 ? T("Several entries fit the {0} window titled “{1}”. Lockwren will type the one you choose there.", strProgram, strTitled)
 				: T("Several entries fit the window titled “{0}”. Lockwren will type the one you choose there.", strTitled));
 		var panel = new StackPanel { Margin = new Thickness(24), Spacing = 8 };
-		panel.Children.Add(new TextBlock { Text = l.Count == 1 ? T("Type this login?") : T("Which entry?"), FontSize = 18, FontWeight = FontWeight.SemiBold });
+		panel.Children.Add(new TextBlock { Text = l.Count == 1 ? T("Type this login?") : T("Which entry?"), FontSize = 18, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap });
 		panel.Children.Add(new TextBlock
 		{
 			Text = strIntro,

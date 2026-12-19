@@ -159,7 +159,7 @@
                           <Border Background="{DynamicResource KpMonoBg}" CornerRadius="6" Padding="12,10">
                             <SelectableTextBlock x:Name="GeneratedText" FontFamily="{StaticResource KpMono}" FontSize="15" TextWrapping="Wrap" />
                           </Border>
-                          <TextBlock x:Name="GeneratedStrengthText" Classes="caption" />
+                          <TextBlock x:Name="GeneratedStrengthText" Classes="caption" TextWrapping="Wrap" />
                           <Grid ColumnDefinitions="*,Auto">
                             <TextBlock Text="{l:T 'Length'}" VerticalAlignment="Center" />
                             <TextBlock x:Name="LengthText" Grid.Column="1" FontWeight="SemiBold" />

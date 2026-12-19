@@ -146,7 +146,7 @@ public static class BrowserDialogs
 			var names = pd.CustomData.Select(kv => kv.Key)
 				.Where(k => k.StartsWith(BrowserProtocol.KeyPrefix, StringComparison.Ordinal))
 				.Select(k => k[BrowserProtocol.KeyPrefix.Length..]).OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase).ToList();
-			connected.Children.Add(new TextBlock { Text = T("Browsers connected to this database"), FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 12, 0, 0) });
+			connected.Children.Add(new TextBlock { Text = T("Browsers connected to this database"), FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 0) });
 			if(names.Count == 0) { connected.Children.Add(Text(T("None yet."))); return; }
 			foreach(string strName in names)
 			{
@@ -184,7 +184,7 @@ public static class BrowserDialogs
 			sites.Children.Clear();
 			if(pd == null) return;
 			int n = pd.RootGroup.GetEntries(true).Count(pe => pe.CustomData.Exists(BrowserProtocol.EntrySettings));
-			sites.Children.Add(new TextBlock { Text = T("Remembered answers"), FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 12, 0, 0) });
+			sites.Children.Add(new TextBlock { Text = T("Remembered answers"), FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 0) });
 			if(n == 0) { sites.Children.Add(Text(T("None. Lockwren asks each time a site wants a login."))); return; }
 			var forget = new Button { Content = T("Forget all"), VerticalAlignment = VerticalAlignment.Center };
 			forget.Click += (_, _) =>
@@ -219,7 +219,7 @@ public static class BrowserDialogs
 		WindowStartupLocation = WindowStartupLocation.CenterOwner
 	};
 
-	private static TextBlock Heading(string s) => new() { Text = s, FontSize = 18, FontWeight = FontWeight.SemiBold };
+	private static TextBlock Heading(string s) => new() { Text = s, FontSize = 18, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
 	private static TextBlock Text(string s) => new() { Text = s, TextWrapping = TextWrapping.Wrap };
 
 	private static Button Button(string s, bool bDefault)
