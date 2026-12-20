@@ -58,7 +58,9 @@ public static class SettingsDialog
 		// The size of text: the system's, or one chosen here
 		var vSizes = TextSize.Choices.Select(n => n == 0
 			? T("Same as the system ({0})", Percent(TextSize.SystemFactor * 100)) : Percent(n)).ToList();
-		var textSize = new ComboBox { Name = "TextSizeBox", ItemsSource = vSizes, MinWidth = 140 };
+		var textSize = new ComboBox { Name = "TextSizeBox", ItemsSource = vSizes, MinWidth = 140,
+			// Onto two lines with large text rather than cut off
+			ItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<string>((str, _) => new TextBlock { Text = str, TextWrapping = TextWrapping.Wrap }) };
 		textSize.SelectedIndex = Math.Max(0, Array.IndexOf(TextSize.Choices, s.TextSize));
 
 		var autoLock = new ComboBox { Name = "AutoLockBox", ItemsSource = g_vAutoLock.Select(AutoLockText).ToList(), MinWidth = 140 };
