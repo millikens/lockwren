@@ -9,8 +9,14 @@ internal static partial class Program
 	private static async Task MacLocksWithSystem()
 	{
 		if(!OperatingSystem.IsMacOS()) throw new SkipException("macOS only");
-		foreach(string strName in new[] { MacNative.ScreenLocked, MacNative.WillSleep, MacNative.ScreensDidSleep, MacNative.SessionResigned })
-			await LocksOn(strName, () => MacNative.PostSessionNotification(strName));
+		// Each one, and all that didn't lock said together
+		var lMissed = new List<string>();
+		foreach(string strName in new[] { MacNative.WillSleep, MacNative.ScreensDidSleep, MacNative.SessionResigned, MacNative.ScreenLocked })
+		{
+			try { await LocksOn(strName, () => MacNative.PostSessionNotification(strName)); }
+			catch(TestException) { lMissed.Add(strName); }
+		}
+		Check(lMissed.Count == 0, "not locked on " + string.Join(", ", lMissed));
 		await StaysOpenWhenOff(() => MacNative.PostSessionNotification(MacNative.ScreensDidSleep));
 	}
 
@@ -36,7 +42,12 @@ internal static partial class Program
 			w.WriteSignalHeader(path: strPath, @interface: strIface, member: strMember, signature: "b");
 			w.WriteBool(b);
 			Check(send.TrySendMessage(w.CreateMessage()), "couldn't send " + strMember);
-			await Task.Delay(300);
+			// Heard within 3 seconds; for what mustn't be heard, half a second
+			for(int i = 0; i < (b ? 60 : 10); ++i)
+			{
+				await Task.Delay(50);
+				lock(lHeard) if(lHeard.Count > 0) break;
+			}
 			lock(lHeard) return string.Join(",", lHeard);
 		}
 
@@ -47,17 +58,18 @@ internal static partial class Program
 		Check(await Heard("/org/gnome/ScreenSaver", "org.gnome.ScreenSaver", "ActiveChanged", false) == "", "the screensaver ending taken for leaving");
 
 		// And an open database locks on what Lockwren hears
+		using var listen2 = new DBusConnection(DBusAddress.Session!);
 		await LocksOn("the screensaver", () => _ = Heard("/org/gnome/ScreenSaver", "org.gnome.ScreenSaver", "ActiveChanged", true),
-			w => _ = LinuxSession.WatchAsync(s => Avalonia.Threading.Dispatcher.UIThread.Post(() => Call(w, "LeftBySystem")), listen, listen));
+			w => LinuxSession.WatchAsync(s => Avalonia.Threading.Dispatcher.UIThread.Post(() => Call(w, "LeftBySystem")), listen2, listen2));
 	}
 
 	/// <summary>An open database is covered by the lock screen after aLeave.</summary>
-	private static async Task LocksOn(string strWhat, Action aLeave, Action<MainWindow>? aWatch = null)
+	private static async Task LocksOn(string strWhat, Action aLeave, Func<MainWindow, Task>? fWatch = null)
 	{
 		(MainWindow w, _, _) = await OpenWindow(Create("system-lock"));
 		try
 		{
-			aWatch?.Invoke(w);
+			if(fWatch != null) await fWatch(w); // Listening before anything is sent
 			Check(Field(w, "m_cover") == null, "locked already");
 			aLeave();
 			for(int i = 0; i < 40 && Field(w, "m_cover") == null; ++i) await Task.Delay(50);

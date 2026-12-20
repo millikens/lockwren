@@ -65,7 +65,7 @@
             BorderThickness="0,0,0,1" Padding="12,8">
       <!-- When the buttons don't fit (a long translation, a narrow window),
            FitCommandBar shows the "optional" labels as tooltips instead -->
-      <Grid x:Name="CommandBar" ColumnDefinitions="Auto,*,Auto">
+      <Grid x:Name="CommandBar" ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
         <StackPanel x:Name="CommandButtons" Orientation="Horizontal" Spacing="2" IsEnabled="{Binding IsBrowsing}">
           <Button Classes="accent" Click="OnNewEntry" ToolTip.Tip="{l:Keys 'Ctrl+N'}" Margin="0,0,8,0">
             <StackPanel Orientation="Horizontal" Spacing="8">
@@ -132,7 +132,7 @@
           <Button x:Name="DatabaseMenuButton" Classes="command" ToolTip.Tip="{l:T 'Database settings'}">
             <StackPanel Orientation="Horizontal" Spacing="8">
               <Path Classes="icon" Data="{x:Static svc:Icons.Database}" />
-              <TextBlock Text="{l:T 'Database'}" VerticalAlignment="Center" />
+              <TextBlock Classes="lastResort" Text="{l:T 'Database'}" VerticalAlignment="Center" />
               <Path Classes="icon" Width="10" Height="10" Data="{x:Static svc:Icons.ChevronDown}" />
             </StackPanel>
             <Button.Flyout>
@@ -175,7 +175,7 @@
           <Button Classes="command" Click="OnLock" ToolTip.Tip="{l:Keys 'Ctrl+L'}">
             <StackPanel Orientation="Horizontal" Spacing="8">
               <Path Classes="icon" Data="{x:Static svc:Icons.Lock}" />
-              <TextBlock Text="{l:T 'Lock'}" VerticalAlignment="Center" />
+              <TextBlock Classes="lastResort" Text="{l:T 'Lock'}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
         </StackPanel>

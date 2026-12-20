@@ -564,30 +564,45 @@ public partial class DatabaseView : UserControl
 		hint.Measure(Size.Infinity);
 		double dHint = Math.Max(SearchMinWidth, hint.DesiredSize.Width + 72); // With the icon and padding
 		double dWant = Math.Max(SearchWidth, dHint);
-		var vLabels = CommandButtons.GetVisualDescendants().OfType<TextBlock>().Where(t => t.Classes.Contains("optional")).ToList();
+		List<TextBlock> Labels(string strClass) => CommandButtons.GetVisualDescendants().OfType<TextBlock>().Where(t => t.Classes.Contains(strClass)).ToList();
+		List<TextBlock> vLabels = Labels("optional"), vLast = Labels("lastResort");
 		// Sizes are kept from the last layout: remeasure from each label up
 		double MeasureButtons()
 		{
-			foreach(TextBlock t in vLabels)
+			foreach(TextBlock t in vLabels.Concat(vLast))
 				for(Visual? v = t; v != null && v != CommandBar; v = v.GetVisualParent()) (v as Layoutable)?.InvalidateMeasure();
 			CommandButtons.Measure(Size.Infinity);
 			return CommandButtons.DesiredSize.Width;
 		}
-		foreach(TextBlock t in vLabels) t.IsVisible = true;
-		double dButtons = MeasureButtons();
-		bool bCompact = dButtons + 12 + dHint > dRoom;
-		foreach(TextBlock t in vLabels)
+		void ShowLabels(List<TextBlock> l, bool bShow)
 		{
-			if(t.FindAncestorOfType<Button>() is not Button b) continue;
-			AutomationProperties.SetName(b, t.Text);
-			t.IsVisible = !bCompact;
-			if(b == AutoTypeButton) continue; // Its tooltip already says it all
-			if(!m_dTips.ContainsKey(b)) m_dTips[b] = ToolTip.GetTip(b); // The shortcut, such as Ctrl+B
-			ToolTip.SetTip(b, bCompact ? t.Text + " (" + m_dTips[b] + ")" : m_dTips[b]);
+			foreach(TextBlock t in l)
+			{
+				if(t.FindAncestorOfType<Button>() is not Button b) continue;
+				AutomationProperties.SetName(b, t.Text);
+				t.IsVisible = bShow;
+				// Their tooltips already say it all
+				if(b == AutoTypeButton || b == DatabaseMenuButton) continue;
+				if(!m_dTips.ContainsKey(b)) m_dTips[b] = ToolTip.GetTip(b); // The shortcut, such as Ctrl+B
+				ToolTip.SetTip(b, bShow ? m_dTips[b] : t.Text + " (" + m_dTips[b] + ")");
+			}
 		}
-		if(bCompact) dButtons = MeasureButtons();
-		// Narrower still if it must (large text on a small screen): its hint ends in "…"
-		SearchBox.Width = Math.Min(dWant, Math.Max(dRoom - dButtons - 12, Math.Min(SearchMinWidth, SearchLeastWidth)));
+		ShowLabels(vLabels, true);
+		ShowLabels(vLast, true);
+		double dButtons = MeasureButtons();
+		// First the labels of buttons with icons people know; then, with large
+		// text, the rest; and then the search box goes onto a line of its own
+		bool bCompact = dButtons + 12 + dHint > dRoom;
+		if(bCompact) { ShowLabels(vLabels, false); dButtons = MeasureButtons(); }
+		bool bLast = bCompact && dButtons + 12 + SearchLeastWidth > dRoom;
+		if(bLast) { ShowLabels(vLast, false); dButtons = MeasureButtons(); }
+		bool bOwnLine = dButtons + 12 + SearchLeastWidth > dRoom;
+		Grid.SetRow(SearchBox, bOwnLine ? 1 : 0);
+		Grid.SetColumn(SearchBox, bOwnLine ? 0 : 2);
+		Grid.SetColumnSpan(SearchBox, bOwnLine ? 3 : 1);
+		SearchBox.Margin = bOwnLine ? new Thickness(0, 8, 0, 0) : default;
+		// Narrower if it must, its hint ending in "…"; on its own line, as wide as the bar
+		SearchBox.Width = bOwnLine ? double.NaN : Math.Min(dWant, Math.Max(dRoom - dButtons - 12, Math.Min(SearchMinWidth, SearchLeastWidth)));
 	}
 
 	/// <summary>"Inbox - Mail - Firefox" → "Firefox": titles usually end with

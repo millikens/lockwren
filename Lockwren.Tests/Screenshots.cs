@@ -483,12 +483,14 @@ internal static partial class Program
 
 	private static IEnumerable<string> Clipped(TopLevel tl)
 	{
+		// Faded out to nothing, as the entry panel's other mode is: not there to see
+		static bool Faded(Visual v) => v.GetSelfAndVisualAncestors().Any(a => a.Opacity == 0);
 		var seen = new HashSet<string>();
 		foreach(TextBlock t in tl.GetVisualDescendants().OfType<TextBlock>())
 		{
 			string str = t.Text ?? string.Empty;
 			// Text that ends in "…" when it's long (names, addresses, paths) is cut short on purpose
-			if(str.Length == 0 || !t.IsEffectivelyVisible || t.TextWrapping != TextWrapping.NoWrap || t.TextTrimming != TextTrimming.None ||
+			if(str.Length == 0 || !t.IsEffectivelyVisible || Faded(t) || t.TextWrapping != TextWrapping.NoWrap || t.TextTrimming != TextTrimming.None ||
 				!seen.Add(str)) continue;
 			var ft = new FormattedText(str, System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
 				new Typeface(t.FontFamily, t.FontStyle, t.FontWeight, t.FontStretch), t.FontSize, null);
@@ -503,11 +505,12 @@ internal static partial class Program
 				t.TranslatePoint(new Point(), clip) is Point p && p.X + dNeed > clip.Bounds.Width + 1)
 				yield return $"cut off: \"{str.Replace("\n", " / ")}\" needs {p.X + dNeed:0}, has {clip.Bounds.Width:0} in {clip.GetType().Name} {clip.Name}".TrimEnd();
 		}
-		foreach(Control c in tl.GetVisualDescendants().OfType<Control>().Where(c => c is Button or TextBox or ComboBox && c.IsEffectivelyVisible))
+		foreach(Control c in tl.GetVisualDescendants().OfType<Control>().Where(c => c is Button or TextBox or ComboBox && c.IsEffectivelyVisible && !Faded(c)))
 		{
 			if(c.GetVisualAncestors().Any(a => a is ScrollViewer)) continue;
 			if(c.TranslatePoint(new Point(c.Bounds.Width, 0), tl) is Point pRight && pRight.X > tl.ClientSize.Width + 1)
-				yield return $"off the window: {c.GetType().Name} {c.Name} {(c as ContentControl)?.Content as string}";
+				yield return $"off the window: {c.GetType().Name} {c.Name} {(c as ContentControl)?.Content as string} " +
+					$"({Avalonia.Automation.AutomationProperties.GetName(c)}, in {c.GetVisualAncestors().OfType<Control>().FirstOrDefault(x => !string.IsNullOrEmpty(x.Name))?.Name})";
 		}
 	}
 

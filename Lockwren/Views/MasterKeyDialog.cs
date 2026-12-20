@@ -48,7 +48,7 @@ public static class MasterKeyDialog
 			confirm.PasswordChar = ch;
 			confirm.IsEnabled = show.IsChecked != true; // Visible, so it needn't be typed twice
 		};
-		var strength = new TextBlock { Classes = { "caption" } };
+		var strength = new TextBlock { Classes = { "caption" }, TextWrapping = TextWrapping.Wrap };
 		newPw.TextChanged += (_, _) =>
 		{
 			uint u = PasswordStrength.EstimateBits(newPw.Text);
@@ -185,9 +185,9 @@ public static class MasterKeyDialog
 		// The error and the buttons stay in sight below the options, which scroll
 		var bottom = new StackPanel { Margin = new Thickness(24, 8, 24, 24), Spacing = 6 };
 		bottom.Children.Add(error);
-		bottom.Children.Add(new StackPanel
+		bottom.Children.Add(new WrapPanel
 		{
-			Orientation = Orientation.Horizontal, Spacing = 8,
+			ItemSpacing = 8, LineSpacing = 8,
 			HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 6, 0, 0),
 			Children = { cancel, ok }
 		});

@@ -29,6 +29,18 @@ public static class Dialogs
 		Control buttons = p.Children[^1];
 		w.Content = null;
 		p.Children.RemoveAt(p.Children.Count - 1);
+		// A row of buttons goes onto two lines rather than off the side
+		if(buttons is StackPanel { Orientation: Orientation.Horizontal } row)
+		{
+			var wrap = new WrapPanel { ItemSpacing = row.Spacing, LineSpacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Margin = row.Margin };
+			while(row.Children.Count > 0)
+			{
+				Control c = row.Children[0];
+				row.Children.RemoveAt(0);
+				wrap.Children.Add(c);
+			}
+			buttons = wrap;
+		}
 		Thickness m = p.Margin;
 		p.Margin = new Thickness(m.Left, m.Top, m.Right, 0);
 		var bottom = new Border { Padding = new Thickness(m.Left, p.Spacing, m.Right, m.Bottom), Child = buttons };
