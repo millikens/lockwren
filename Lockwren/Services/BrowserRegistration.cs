@@ -43,6 +43,39 @@ internal static class BrowserRegistration
 			".config/vivaldi/NativeMessagingHosts", "Library/Application Support/Vivaldi/NativeMessagingHosts"),
 	};
 
+	/// <summary>Browsers installed as a Flatpak, by their Flatpak ID: each has
+	/// its own folder under ~/.var/app, and can't start a program outside its
+	/// sandbox. Lockwren puts a manifest there that starts a small script, which
+	/// asks Flatpak to start the proxy outside (flatpak-spawn --host). That only
+	/// works once the user lets the browser do so (see the guide), since it
+	/// lets the browser start any program.</summary>
+	internal sealed record FlatpakBrowser(string AppId, string Name, bool Firefox, string Dir);
+
+	internal static readonly FlatpakBrowser[] FlatpakBrowsers =
+	{
+		new("org.mozilla.firefox", "Firefox", true, ".mozilla/native-messaging-hosts"),
+		new("com.google.Chrome", "Chrome", false, "config/google-chrome/NativeMessagingHosts"),
+		new("org.chromium.Chromium", "Chromium", false, "config/chromium/NativeMessagingHosts"),
+		new("com.microsoft.Edge", "Edge", false, "config/microsoft-edge/NativeMessagingHosts"),
+		new("com.brave.Browser", "Brave", false, "config/BraveSoftware/Brave-Browser/NativeMessagingHosts"),
+		new("com.vivaldi.Vivaldi", "Vivaldi", false, "config/vivaldi/NativeMessagingHosts"),
+	};
+
+	private static string FlatpakHome(FlatpakBrowser b) => Path.Combine(Home, ".var", "app", b.AppId);
+	private static string FlatpakManifest(FlatpakBrowser b) => Path.Combine(FlatpakHome(b), b.Dir, HostName + ".json");
+	private static string FlatpakScript(FlatpakBrowser b) => Path.Combine(FlatpakHome(b), "data", "lockwren", "lockwren-proxy.sh");
+
+	/// <summary>The Flatpak browsers on this computer.</summary>
+	public static IEnumerable<FlatpakBrowser> FlatpakBrowsersHere() =>
+		OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? Array.Empty<FlatpakBrowser>() : FlatpakBrowsers.Where(b => Directory.Exists(FlatpakHome(b)));
+
+	/// <summary>Whether to register for a browser: it's there. Ubuntu's
+	/// Firefox is a Snap, which starts the proxy through a desktop portal
+	/// that reads ~/.mozilla, even though its profile is under ~/snap.</summary>
+	private static bool BrowserHere(Target t, string strDir) =>
+		Directory.Exists(Path.GetDirectoryName(strDir)) ||
+		(t.Firefox && OperatingSystem.IsLinux() && Directory.Exists(Path.Combine(Home, "snap", "firefox")));
+
 	private static string ProxyExe => OperatingSystem.IsWindows() ? "lockwren-proxy.exe" : "lockwren-proxy";
 
 	/// <summary>The proxy as shipped, beside Lockwren.</summary>
@@ -71,15 +104,18 @@ internal static class BrowserRegistration
 
 	private static string Key(Target t) => KeyPrefix + t.WinKey;
 
-	private static string Home => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+	private static string Home => HomeForTests ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
-	internal static string Manifest(bool bFirefox)
+	/// <summary>For tests: the home folder browsers' folders are looked for in.</summary>
+	internal static string? HomeForTests { get; set; }
+
+	internal static string Manifest(bool bFirefox, string? strPath = null)
 	{
 		var o = new JsonObject
 		{
 			["name"] = HostName,
 			["description"] = "Lockwren, answering for KeePassXC (browser integration)",
-			["path"] = ProxyPath,
+			["path"] = strPath ?? ProxyPath,
 			["type"] = "stdio"
 		};
 		if(bFirefox) o["allowed_extensions"] = new JsonArray(FirefoxId);
@@ -116,12 +152,18 @@ internal static class BrowserRegistration
 				{
 					string strDir = Path.Combine(Home, OperatingSystem.IsMacOS() ? t.MacDir : t.LinuxDir);
 					// Only for browsers that are there
-					if(!Directory.Exists(Path.GetDirectoryName(strDir))) continue;
-					Directory.CreateDirectory(strDir);
-					string strFile = Path.Combine(strDir, HostName + ".json");
-					if(File.Exists(strFile) && !IsOurs(strFile) && !File.Exists(strFile + ".before-lockwren"))
-						File.Move(strFile, strFile + ".before-lockwren");
-					File.WriteAllText(strFile, Manifest(t.Firefox));
+					if(!BrowserHere(t, strDir)) continue;
+					WriteManifest(Path.Combine(strDir, HostName + ".json"), Manifest(t.Firefox));
+				}
+				foreach(FlatpakBrowser b in FlatpakBrowsersHere())
+				{
+					string strScript = FlatpakScript(b);
+					Directory.CreateDirectory(Path.GetDirectoryName(strScript)!);
+					// The proxy's path, quoted for the shell
+					File.WriteAllText(strScript, "#!/bin/sh\n# Written by Lockwren: starts its browser proxy outside this browser's sandbox\n" +
+						"exec flatpak-spawn --host '" + ProxyPath.Replace("'", "'\\''") + "' \"$@\"\n");
+					if(!OperatingSystem.IsWindows()) File.SetUnixFileMode(strScript, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+					WriteManifest(FlatpakManifest(b), Manifest(b.Firefox, strScript));
 				}
 			}
 		}
@@ -130,6 +172,22 @@ internal static class BrowserRegistration
 			return T("Couldn't register with the browsers: {0}", ex.Message);
 		}
 		return null;
+	}
+
+	/// <summary>Puts a manifest in place, keeping one from another app beside it.</summary>
+	private static void WriteManifest(string strFile, string strJson)
+	{
+		Directory.CreateDirectory(Path.GetDirectoryName(strFile)!);
+		if(File.Exists(strFile) && !IsOurs(strFile) && !File.Exists(strFile + ".before-lockwren"))
+			File.Move(strFile, strFile + ".before-lockwren");
+		File.WriteAllText(strFile, strJson);
+	}
+
+	private static void RemoveManifest(string strFile)
+	{
+		if(!File.Exists(strFile) || !IsOurs(strFile)) return;
+		File.Delete(strFile);
+		if(File.Exists(strFile + ".before-lockwren")) File.Move(strFile + ".before-lockwren", strFile);
 	}
 
 	/// <summary>Copies the proxy into the profile, in a folder named after its
@@ -196,10 +254,15 @@ internal static class BrowserRegistration
 			{
 				foreach(Target t in g_vTargets)
 				{
-					string strFile = Path.Combine(Home, OperatingSystem.IsMacOS() ? t.MacDir : t.LinuxDir, HostName + ".json");
-					if(!File.Exists(strFile) || !IsOurs(strFile)) continue;
-					File.Delete(strFile);
-					if(File.Exists(strFile + ".before-lockwren")) File.Move(strFile + ".before-lockwren", strFile);
+					RemoveManifest(Path.Combine(Home, OperatingSystem.IsMacOS() ? t.MacDir : t.LinuxDir, HostName + ".json"));
+				}
+				foreach(FlatpakBrowser b in FlatpakBrowsersHere())
+				{
+					RemoveManifest(FlatpakManifest(b));
+					string strScript = FlatpakScript(b);
+					if(File.Exists(strScript)) File.Delete(strScript);
+					string strDir = Path.GetDirectoryName(strScript)!;
+					if(Directory.Exists(strDir) && !Directory.EnumerateFileSystemEntries(strDir).Any()) Directory.Delete(strDir);
 				}
 			}
 			s.BrowserReplaced.Clear();
@@ -251,6 +314,7 @@ internal static class BrowserRegistration
 				return false;
 			}
 			return g_vTargets.Select(t => Path.Combine(Home, OperatingSystem.IsMacOS() ? t.MacDir : t.LinuxDir, HostName + ".json"))
+				.Concat(FlatpakBrowsersHere().Select(FlatpakManifest))
 				.Any(f => File.Exists(f) && !IsOurs(f));
 		}
 		catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or System.Security.SecurityException) { return false; }

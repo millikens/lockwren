@@ -46,11 +46,51 @@ You only need to do this once for each browser.
 > question pops up when you didn't ask for it, click **Cancel**. Another
 > program could be trying to get at your passwords.
 
-**On Linux,** a browser installed as a Snap or a Flatpak (Ubuntu's own Firefox
-is a Snap) is kept apart from other programs, and may not be able to reach
-Lockwren. A browser installed from your system's own packages, or from the
-browser maker's website, can. Browser integration hasn't been checked by a
-person on a Mac or on Linux yet.
+**On Linux,** a browser installed from your system's own packages, or from
+the browser maker's website, works as on Windows. A browser installed as a
+Snap or a Flatpak is kept apart from other programs, so it needs a little
+more. See [Snap and Flatpak browsers](#snap-and-flatpak-browsers-on-linux).
+Browser integration hasn't been checked by a person on a Mac or on Linux
+yet.
+
+### Snap and Flatpak browsers on Linux
+
+**Firefox as a Snap** (the Firefox that comes with Ubuntu) asks your desktop
+to start Lockwren's helper for it. Lockwren registers for it when browser
+integration is on. The first time, your desktop may ask whether Firefox may
+start it: choose **Allow**. If the extension still says it can't connect:
+
+1. In Firefox, go to `about:config` and check that
+   `widget.use-xdg-desktop-portal.native-messaging` is **2**.
+2. If you once said no, allow it again by running this in a terminal:
+
+   ```
+   flatpak permission-set webextensions org.keepassxc.keepassxc_browser snap.firefox yes
+   ```
+
+**Chromium as a Snap** can't start programs outside its sandbox at all, so
+it can't use Lockwren. Install Chromium or Chrome from its maker's website
+or your system's packages instead.
+
+**Flatpak browsers** (Firefox, Chrome, Chromium, Edge, Brave and Vivaldi
+from Flathub) can't start programs outside their sandbox unless you let
+them. Lockwren puts what each one needs in its folder when browser
+integration is on, so the only step left is yours. For Firefox, run:
+
+```
+flatpak override --user --talk-name=org.freedesktop.Flatpak org.mozilla.firefox
+```
+
+For another browser, use its ID instead of `org.mozilla.firefox`:
+`com.google.Chrome`, `org.chromium.Chromium`, `com.microsoft.Edge`,
+`com.brave.Browser` or `com.vivaldi.Vivaldi`. Then restart the browser.
+
+> **Think before you do this.** It lets the browser start any program on
+> your computer, not just Lockwren's helper, so a flaw in the browser could
+> reach further. If that worries you, use a browser that isn't a Flatpak.
+> To undo it, run `flatpak override --user --reset org.mozilla.firefox`
+> (with your browser's ID). That also undoes any other permission changes
+> you made for that browser.
 
 ## Fill in a login
 
