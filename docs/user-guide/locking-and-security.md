@@ -138,6 +138,11 @@ computer:
 - **On a Mac, the protection is weaker than on Windows.** macOS can tie a
   keychain item to your fingerprints itself, but only for apps signed by
   Apple, and Lockwren isn't yet. Here Lockwren does that check itself.
+- **A key file isn't needed either.** If your database uses a key file
+  as well as a password, Windows Hello or Touch ID unlocks it without the
+  key file, because what's kept already includes it. If you keep the key
+  file somewhere else (such as a USB stick) so that the computer alone
+  can't open the database, leave this off.
 - **Your database file is as safe as before.** Someone who copies it to
   another computer still needs your master password.
 

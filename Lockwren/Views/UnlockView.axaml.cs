@@ -139,6 +139,8 @@ public partial class UnlockView : UserControl
 		}
 		QuickUnlockButton.IsVisible = st == QuickUnlock.KeptState.Ready;
 		QuickUnlockText.Text = T("Unlock with {0}", QuickUnlock.Name);
+		// Its words are inside a panel, which screen readers don't look into
+		Avalonia.Automation.AutomationProperties.SetName(QuickUnlockButton, QuickUnlockText.Text);
 		// Over unsaved changes, that's still said first
 		if(st == QuickUnlock.KeptState.Expired)
 			Subheading.Text = m_fResume != null ? Subheading.Text + "\n" + QuickUnlock.ExpiredMessage : QuickUnlock.ExpiredMessage;
