@@ -278,6 +278,61 @@ internal static partial class Program
 		finally { EndFakeHello(); }
 	}
 
+	/// <summary>The list of entries can't take focus itself, only its rows:
+	/// after an unlock a row must have it, or Ctrl+L and the other keys went
+	/// nowhere. With nothing focused at all, they still reach the database.</summary>
+	private static async Task ShortcutsAfterUnlock()
+	{
+		FakeHello f = UseFakeHello();
+		try
+		{
+			string strPath = Create("shortcuts");
+			var s = new AppSettings { WarnWeakKeySettings = false, QuickUnlock = true };
+			var w = new MainWindow(s, strPath)
+			{
+				ShowInTaskbar = false,
+				WindowStartupLocation = WindowStartupLocation.Manual, Position = new Avalonia.PixelPoint(-4000, -4000)
+			};
+			w.Show();
+			w.Activate();
+			await Task.Delay(250);
+			Avalonia.Input.IFocusManager fm = w.FocusManager!;
+			bool InDatabase() => fm.GetFocusedElement() is Avalonia.Visual f && Host(w) is DatabaseView d && d.IsVisualAncestorOf(f);
+			async Task CtrlL()
+			{
+				// Where the keyboard sends it: what has focus, or else the window
+				var target = fm.GetFocusedElement() as Avalonia.Interactivity.Interactive ?? w;
+				target.RaiseEvent(new Avalonia.Input.KeyEventArgs { RoutedEvent = Avalonia.Input.InputElement.KeyDownEvent,
+					Key = Avalonia.Input.Key.L, KeyModifiers = Avalonia.Input.KeyModifiers.Control });
+				await Until(() => Host(w) is UnlockView);
+			}
+
+			var v = (UnlockView)Host(w)!;
+			Unlock(v, Master);
+			await Until(() => Host(w) is DatabaseView && InDatabase());
+			Check(InDatabase(), "nothing has focus after the master password");
+			await CtrlL();
+			Check(Host(w) is UnlockView, "Ctrl+L didn't lock after the master password");
+
+			v = (UnlockView)Host(w)!;
+			Find<Button>(v, "QuickUnlockButton").Focus();
+			await QuickUnlockClick(v);
+			await Until(() => Host(w) is DatabaseView && InDatabase());
+			Check(InDatabase(), "nothing has focus after Fake ID");
+			await CtrlL();
+			Check(Host(w) is UnlockView, "Ctrl+L didn't lock after Fake ID");
+
+			await QuickUnlockClick((UnlockView)Host(w)!);
+			await Until(() => Host(w) is DatabaseView && InDatabase());
+			fm.Focus(null);
+			Check(fm.GetFocusedElement() == null, "focus wasn't cleared");
+			await CtrlL();
+			Check(Host(w) is UnlockView, "Ctrl+L didn't lock with nothing focused");
+			await CloseWindow(w);
+		}
+		finally { EndFakeHello(); }
+	}
+
 	private static async Task QuickUnlockSettings()
 	{
 		FakeHello f = UseFakeHello();

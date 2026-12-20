@@ -103,6 +103,7 @@ internal static partial class Program
 		await Test("A master key change that can't be saved is undone", MasterKeyFailedSave);
 		await Test("Quick unlock keeps keys encrypted, bound to their database, for two weeks", QuickUnlockStore);
 		await Test("The lock screen offers Windows Hello or Touch ID once the master password has been used", QuickUnlockScreen);
+		await Test("Ctrl+L locks after every unlock, even with nothing focused", ShortcutsAfterUnlock);
 		await Test("Quick unlock is switched on and off in Settings, and follows a new master key", QuickUnlockSettings);
 		await Test("Windows Hello and Touch ID are found where the system has them", QuickUnlockSystem);
 		await Test("CSV: quotes, line breaks, delimiters and byte order marks", CsvParsing);

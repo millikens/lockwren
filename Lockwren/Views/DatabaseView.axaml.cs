@@ -53,7 +53,6 @@ public partial class DatabaseView : UserControl
 		CommandBar.SizeChanged += (_, _) => FitCommandBar();
 		AutoTypeButton.IsVisible = OperatingSystem.IsWindows(); // Windows only so far
 
-		AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
 		// Typing a name jumps to it; the list's headings are passed over
 		TypeToFind.Attach(NavList, o => o is NavItem { IsSelectable: true } n ? n.Label : null);
 		TypeToFind.Attach(EntryList);
@@ -97,10 +96,18 @@ public partial class DatabaseView : UserControl
 		{
 			SecureClipboard.Instance.StatusChanged += OnClipboardStatus;
 			if(OperatingSystem.IsWindows()) WinAutoType.TargetChanged += UpdateAutoTypeTarget;
-			if(TopLevel.GetTopLevel(this) is Window w) { m_wActivated = w; w.Activated += OnWindowActivated; }
+			// The shortcuts are the window's: they still work when nothing in it has focus
+			if(TopLevel.GetTopLevel(this) is Window w)
+			{
+				m_wActivated = w;
+				w.Activated += OnWindowActivated;
+				w.AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
+			}
 			UpdateAutoTypeTarget();
-			EntryList.Focus();
 		};
+		// Focus once the view is really shown: focus set as it's put in the window
+		// is lost, and with nothing focused Ctrl+L and the other keys don't reach it
+		Loaded += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(FocusEntries, Avalonia.Threading.DispatcherPriority.Input);
 		DetachedFromVisualTree += (_, _) =>
 		{
 			SecureClipboard.Instance.StatusChanged -= OnClipboardStatus;
@@ -108,7 +115,12 @@ public partial class DatabaseView : UserControl
 			// Already detached here, so the window can't be looked up again: without
 			// the one remembered, the handler would keep this view (and its
 			// database) alive after closing
-			if(m_wActivated != null) { m_wActivated.Activated -= OnWindowActivated; m_wActivated = null; }
+			if(m_wActivated != null)
+			{
+				m_wActivated.Activated -= OnWindowActivated;
+				m_wActivated.RemoveHandler(KeyDownEvent, OnPreviewKeyDown);
+				m_wActivated = null;
+			}
 		};
 	}
 
@@ -375,7 +387,7 @@ public partial class DatabaseView : UserControl
 			m_vm.MoveEntry(item, nav.Group);
 			ShowUndoable(T("Moved “{0}” to {1}.", item.Title, nav.Label));
 		}
-		EntryList.Focus();
+		FocusEntries();
 	}
 
 	// --------------------------------------------------------------------
@@ -407,7 +419,20 @@ public partial class DatabaseView : UserControl
 	/// (and Ctrl+Z works) for a few seconds.</summary>
 	private void ShowUndoable(string strMessage) => m_vm?.OfferUndo(strMessage);
 
-	private void OnUndo(object? sender, RoutedEventArgs e) { m_vm?.Undo(); EntryList.Focus(); }
+	/// <summary>Focuses the selected row, or the first: the list itself can't
+	/// take focus. With no rows, the search box.</summary>
+	private void FocusEntries()
+	{
+		if(EntryList.ItemCount > 0)
+		{
+			int i = Math.Max(EntryList.SelectedIndex, 0);
+			EntryList.ScrollIntoView(i);
+			if(EntryList.ContainerFromIndex(i) is Control c && c.Focus()) return;
+		}
+		SearchBox.Focus();
+	}
+
+	private void OnUndo(object? sender, RoutedEventArgs e) { m_vm?.Undo(); FocusEntries(); }
 
 	private async void OnPreviewKeyDown(object? sender, KeyEventArgs e)
 	{
@@ -454,12 +479,12 @@ public partial class DatabaseView : UserControl
 		else if(e.Key == Key.Escape && SearchBox.IsFocused && m_vm != null)
 		{
 			m_vm.SearchText = string.Empty;
-			EntryList.Focus();
+			FocusEntries();
 			e.Handled = true;
 		}
 		else if(e.Key == Key.Down && SearchBox.IsFocused)
 		{
-			EntryList.Focus();
+			FocusEntries();
 			e.Handled = true;
 		}
 		else if(!bInText && e.Key == Key.Enter && Selected != null) { OnEdit(this, e); e.Handled = true; }
@@ -712,7 +737,7 @@ public partial class DatabaseView : UserControl
 		m_vm.IsEditing = false;
 		if(peSaved != null) AfterEdit(peSaved, bNew);
 		DetailsPanel.ShowEntry(m_vm.SelectedEntry?.Entry); // Saved values, or back to what it was
-		EntryList.Focus();
+		FocusEntries();
 	}
 
 	private void AfterEdit(PwEntry pe, bool bNew)
@@ -751,7 +776,7 @@ public partial class DatabaseView : UserControl
 
 		m_vm.DeleteEntry(item);
 		ShowUndoable(bPermanent ? T("Deleted “{0}”.", item.Title) : T("Moved “{0}” to the recycle bin.", item.Title));
-		EntryList.Focus();
+		FocusEntries();
 	}
 
 	// ---- Groups --------------------------------------------------------
