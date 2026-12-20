@@ -120,6 +120,8 @@ Lockwren 26.2.0 is built on **KeePass 2.62** by Dominik Reichl.
   the master password has opened the database on that computer. The key is
   kept encrypted for Windows Hello or Touch ID to give back, never the
   password, and the master password is asked for again every two weeks.
+  On a Mac the kept key is protected by the Mac's password until Lockwren
+  is signed for Mac ([why](docs/user-guide/locking-and-security.md#whats-kept-and-how-safe-it-is)).
 - Offers stronger key settings when a database has weak ones.
 - Browser integration through the KeePassXC-Browser extension (Chrome, Edge,
   Brave, Vivaldi, Firefox), switched on under Database › Browser

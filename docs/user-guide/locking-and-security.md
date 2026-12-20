@@ -113,15 +113,18 @@ You still need the master password:
 
 Lockwren never keeps your master password. It keeps the key that KeePass
 makes from your master password and key file. That key opens only that one
-database. It's encrypted, and only Windows Hello or Touch ID can give it back:
+database. It's encrypted, and what decrypts it is kept by the system:
 
 - **Windows:** the key that decrypts it is in Windows Hello, in the
   computer's security chip (TPM) if it has one, and can't be copied out.
   Windows asks for your face, finger or PIN each time and remembers nothing
   in between.
-- **Mac:** it's in your login keychain. Other apps can't read it without
-  your Mac password. Lockwren reads it only after Touch ID recognises your
-  finger, and not if the fingerprints have changed since.
+- **Mac:** it's in your login keychain, which your Mac password protects.
+  Other apps can't read it without your Mac password. Lockwren itself
+  uses it only after Touch ID recognises your finger, and not if the
+  fingerprints have changed since. But macOS doesn't tie it to your
+  finger (see below), so **on a Mac it's your Mac password that really
+  protects it**, not Touch ID.
 
 The encrypted keys are in `%LOCALAPPDATA%\Lockwren\quick-unlock.json` on
 Windows and in `~/Library/Application Support/Lockwren/quick-unlock.json` on
@@ -133,11 +136,16 @@ computer:
 
 - **Your Windows PIN unlocks Lockwren too.** Windows Hello always takes the
   PIN instead of a face or finger. Anyone who knows your PIN and sits at
-  your computer can open your database. Don't share your PIN. On a Mac,
-  only Touch ID works, not your Mac's password.
-- **On a Mac, the protection is weaker than on Windows.** macOS can tie a
-  keychain item to your fingerprints itself, but only for apps signed by
-  Apple, and Lockwren isn't yet. Here Lockwren does that check itself.
+  your computer can open your database. Don't share your PIN.
+- **On a Mac, your Mac password unlocks it too.** Lockwren's own lock
+  screen offers only Touch ID. But macOS can tie a keychain item to your
+  fingerprints only for apps signed with an Apple developer certificate,
+  and Lockwren isn't yet, so Lockwren checks the finger itself. Someone
+  who knows your Mac password and sits at your Mac can read the kept key
+  from the keychain with other tools, and open your database without your
+  finger or your master password. If anyone else knows your Mac password,
+  leave this off. Once Lockwren is signed for Mac, macOS itself will ask
+  for your finger.
 - **A key file isn't needed either.** If your database uses a key file
   as well as a password, Windows Hello or Touch ID unlocks it without the
   key file, because what's kept already includes it. If you keep the key

@@ -12,7 +12,9 @@ namespace Lockwren.Services;
 ///
 /// Each kept key is an item in the login keychain, which other apps can't
 /// read without the user's Mac password. Lockwren reads it only after Touch
-/// ID recognises a finger. With it is a hash of the enrolled fingerprints
+/// ID recognises a finger, but that check is Lockwren's own: anyone with the
+/// Mac password can read the item with other tools, so the Mac password is
+/// what really protects it (the guide says so). With it is a hash of the enrolled fingerprints
 /// (LocalAuthentication's domain state): a finger added later can't use it,
 /// as with the keychain's own "current set" rule. That rule itself needs an
 /// app signed with an Apple developer identity, which Lockwren isn't yet.

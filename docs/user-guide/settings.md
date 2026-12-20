@@ -56,7 +56,8 @@ with Touch ID): unlocks with your face, finger or PIN instead of the master
 password. It works for a database once the master password has opened it
 on this computer. This is off at first. You'll still need the master
 password every two weeks, and after it changes. Turning it off removes
-every key it kept. See
+every key it kept. On a Mac, anyone who knows your Mac password can open
+the database too. See
 [Locking and security](locking-and-security.md#unlock-with-windows-hello-or-touch-id).
 
 ## Privacy
