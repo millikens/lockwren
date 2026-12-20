@@ -498,7 +498,7 @@ internal static partial class Program
 			// Or given the room, but cut off by what it's in, such as a text box's hint
 			else if(t.GetVisualAncestors().OfType<Control>().FirstOrDefault(c => c.ClipToBounds || c is Avalonia.Controls.Presenters.ScrollContentPresenter) is Control clip &&
 				t.TranslatePoint(new Point(), clip) is Point p && p.X + dNeed > clip.Bounds.Width + 1)
-				yield return $"cut off: \"{str.Replace("\n", " / ")}\" needs {p.X + dNeed:0}, has {clip.Bounds.Width:0} in {clip.GetType().Name} {clip.Name}".TrimEnd();
+				yield return $"cut off: \"{str.Replace("\n", " / ")}\" needs {p.X + dNeed:0}, has {clip.Bounds.Width:0} in {clip.GetType().Name} {clip.Name} (its bounds {clip.Bounds}, the text's {t.Bounds}, the window {tl.ClientSize})";
 		}
 		foreach(Control c in tl.GetVisualDescendants().OfType<Control>().Where(c => c is Button or TextBox or ComboBox && c.IsEffectivelyVisible))
 		{

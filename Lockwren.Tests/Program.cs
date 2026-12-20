@@ -1621,8 +1621,8 @@ internal static partial class Program
 		}
 		else
 		{
-			// Not offered where they don't work
-			Check(Box("Hide Lockwren") == null && Box("Lock when the computer") == null &&
+			// Not offered where they don't work (a Mac can hide from screen capture)
+			Check((Box("Hide Lockwren") != null) == MainWindow.CanExcludeFromCapture && Box("Lock when the computer") == null &&
 				!d.GetVisualDescendants().OfType<TextBox>().Any(t => t.PlaceholderText == "None"), "Windows-only settings shown");
 		}
 		Btn("OK").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));

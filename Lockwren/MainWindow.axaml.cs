@@ -53,13 +53,13 @@ public partial class MainWindow : Window
 		m_autoLockTimer.Tick += async (s, e) => await CheckAutoLockAsync();
 		m_autoLockTimer.Start();
 		Opened += (_, _) => StartBrowserIntegration();
+		Opened += (_, _) => ProtectWindows(); // Screen capture: Windows and macOS
 
 		if(OperatingSystem.IsWindows())
 			Opened += (_, _) =>
 			{
 				if(OperatingSystem.IsWindows())
 				{
-					ProtectWindows();
 					WinSession.Watch(this, () => { if(m_settings.LockWithSystem) _ = LockUnattendedAsync(); });
 					WinAutoType.Watch(); // Remembers the window auto-type should type into
 					RegisterAutoTypeHotkey();

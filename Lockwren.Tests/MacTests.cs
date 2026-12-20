@@ -28,6 +28,12 @@ internal static partial class Program
 			w.Show();
 			w.Activate();
 			await Task.Delay(250);
+			if(!w.IsActive)
+			{
+				// Some test machines (macOS and Linux in CI) can't bring a window to the front
+				await CloseWindow(w);
+				throw new SkipException("a window can't be made active here");
+			}
 			var v = (UnlockView)Host(w)!;
 			TextBox pw = Find<TextBox>(v, "PasswordBox");
 
@@ -71,6 +77,12 @@ internal static partial class Program
 		var w = new MainWindow(s, strPath);
 		w.Show();
 		await Task.Delay(300);
+		try { await MacChecks(w); }
+		finally { await CloseWindow(w); }
+	}
+
+	private static async Task MacChecks(MainWindow w)
+	{
 		Check(MacNative.IsExcludedFromCapture(w) == true, "the main window can be captured");
 		var d = new Window { Width = 200, Height = 100 };
 		_ = d.ShowDialog(w);
@@ -95,7 +107,6 @@ internal static partial class Program
 		Check(MacNative.IsSecureInputOn, "Secure Event Input didn't turn on");
 		MacNative.SetSecureInput(false);
 		Check(MacNative.IsSecureInputOn == bBefore, "Secure Event Input didn't turn off");
-		await CloseWindow(w);
 	}
 }
 
