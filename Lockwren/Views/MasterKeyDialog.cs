@@ -24,6 +24,7 @@ public static class MasterKeyDialog
 			Title = T("Change master key"),
 			SizeToContent = SizeToContent.Height,
 			Width = 480,
+			MaxHeight = 560, // A small laptop screen; the rest scrolls
 			CanResize = false,
 			ShowInTaskbar = false,
 			WindowStartupLocation = WindowStartupLocation.CenterOwner
@@ -159,7 +160,7 @@ public static class MasterKeyDialog
 		w.Closed += (_, _) => { foreach(TextBox tb in new[] { current, newPw, confirm }) tb.Text = string.Empty; };
 
 		TextBlock Label(string s) => new TextBlock { Text = s, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
-		var panel = new StackPanel { Margin = new Thickness(24), Spacing = 6 };
+		var panel = new StackPanel { Margin = new Thickness(24, 24, 24, 0), Spacing = 6 };
 		panel.Children.Add(new TextBlock { Text = T("Change master key"), FontSize = 18, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap });
 		panel.Children.Add(new TextBlock
 		{
@@ -181,14 +182,20 @@ public static class MasterKeyDialog
 		keyRow.Children.Add(keyButtons);
 		panel.Children.Add(keyRow);
 		panel.Children.Add(keyFileNote);
-		panel.Children.Add(error);
-		panel.Children.Add(new StackPanel
+		// The error and the buttons stay in sight below the options, which scroll
+		var bottom = new StackPanel { Margin = new Thickness(24, 8, 24, 24), Spacing = 6 };
+		bottom.Children.Add(error);
+		bottom.Children.Add(new StackPanel
 		{
 			Orientation = Orientation.Horizontal, Spacing = 8,
-			HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0),
+			HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 6, 0, 0),
 			Children = { cancel, ok }
 		});
-		w.Content = panel;
+		var root = new DockPanel();
+		DockPanel.SetDock(bottom, Dock.Bottom);
+		root.Children.Add(bottom);
+		root.Children.Add(new ScrollViewer { Content = panel, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled });
+		w.Content = root;
 
 		return w.ShowDialog<MasterKeyChoice?>(owner);
 	}

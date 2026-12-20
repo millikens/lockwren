@@ -36,9 +36,9 @@ integration, connecting a browser, a browser asking for a login, saving and
 choosing a passkey, changing the master key, the lock screen, and a save
 conflict.
 
-GitHub Actions runs the check on Windows and on Linux (on a 1920 × 1080
-virtual screen, with Japanese and Chinese fonts installed) for every change
-to main and every pull request, in a job of its own next to the tests. A
+GitHub Actions runs the check on Windows, on a Mac, and on Linux (on a
+1920 × 1080 virtual screen, with Japanese and Chinese fonts installed) for
+every change to main and every pull request, in a job of its own next to the tests. A
 problem fails the build, and a release can't be made from it.
 
 ## Results, 19 December 2026
@@ -94,6 +94,19 @@ What the first run found, and what was done:
   was cut off at the window's smallest size in Greek, and a long group name
   would be anywhere. It now ends in "…", as does a long file name in the
   recent files list.
+
+## On a Mac, 20 December 2026
+
+The check now runs on a Mac too (Apple silicon, the system's own fonts), in
+all 28 languages. It found one problem: in Japanese and Chinese, **Change
+master key** was 590–594 pixels tall, more than a small laptop screen has
+room for (576). Its options now scroll, with the error and the buttons
+staying in sight below them, as in Settings.
+
+The first window of a run on GitHub's Macs never gets a size, so nothing in
+it can be measured against what it's in. Text there is still checked
+against its own width, and the same panel is checked properly in the next
+window (creating a database).
 
 ## Contrast themes, 20 December 2026
 
@@ -153,7 +166,6 @@ never told a hidden password (`Accessibility` and `InputMethods` in
   draws one around whatever has keyboard focus; text boxes and drop-down
   menus show focus with their border instead. Lockwren doesn't turn either
   off, but nobody has looked at it window by window.
-- **Mac.** The check hasn't been run on a Mac yet, where the fonts differ.
 - **Right-to-left languages.** None are offered yet, so right-to-left
   layout hasn't been checked.
 
