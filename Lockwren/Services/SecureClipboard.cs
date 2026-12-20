@@ -86,6 +86,11 @@ public sealed class SecureClipboard
 			IntPtr hWnd = top.TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
 			if(!WinClipboard.TrySetText(hWnd, strText, out uSequence)) return Failed(strWhat);
 		}
+		else if(OperatingSystem.IsMacOS())
+		{
+			// Written directly, so it stays on this Mac (no Universal Clipboard)
+			if(!MacNative.TrySetClipboardText(strText)) return Failed(strWhat);
+		}
 		else
 		{
 			IClipboard? cb = top.Clipboard;
@@ -123,16 +128,13 @@ public sealed class SecureClipboard
 	private static byte[] Tag(byte[] pbUtf16) => HMACSHA256.HashData(g_pbTagKey, pbUtf16);
 
 	/// <summary>The text, marked for clipboard managers that honour it (KDE's
-	/// Klipper; on macOS the nspasteboard.org convention) as a secret to
-	/// leave out of their history.</summary>
+	/// Klipper) as a secret to leave out of their history. macOS has its own
+	/// way: MacNative.TrySetClipboardText.</summary>
 	private static DataTransfer Concealed(string strText)
 	{
 		var item = new DataTransferItem();
 		item.SetText(strText);
-		if(OperatingSystem.IsMacOS())
-			item.Set(DataFormat.CreateBytesPlatformFormat("org.nspasteboard.ConcealedType"), Array.Empty<byte>());
-		else
-			item.Set(DataFormat.CreateBytesPlatformFormat("x-kde-passwordManagerHint"), Encoding.ASCII.GetBytes("secret"));
+		item.Set(DataFormat.CreateBytesPlatformFormat("x-kde-passwordManagerHint"), Encoding.ASCII.GetBytes("secret"));
 		var dt = new DataTransfer();
 		dt.Add(item);
 		return dt;

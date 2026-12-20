@@ -14,8 +14,8 @@ no server. Nothing is sent over the internet.
 
 ## What's protected on your computer
 
-Some protections need help from the computer's system, and Lockwren has them
-only on Windows so far.
+Some protections need help from the computer's system, so they differ
+between Windows, Mac and Linux.
 
 | Protection | Windows | Mac | Linux |
 |---|---|---|---|
@@ -24,13 +24,20 @@ only on Windows so far.
 | Unlocks with your face or finger, if you turn it on | Yes: [Windows Hello](#unlock-with-windows-hello-or-touch-id) | Yes: [Touch ID](#unlock-with-windows-hello-or-touch-id) | No |
 | Clears copied passwords after 12 seconds, and when it locks | Yes | Yes | Yes |
 | Keeps copied passwords out of clipboard history | Yes | Only in apps that respect it | Only in KDE's clipboard |
-| Keeps copied passwords from going to your other devices | Yes | No: see [the clipboard](#the-clipboard) | Depends on your apps |
-| Hides its windows from screenshots and screen sharing | Yes | No | No |
+| Keeps copied passwords from going to your other devices | Yes | Yes | Depends on your apps |
+| Hides its windows from screenshots and screen sharing | Yes | Yes, from most apps: see [hiding from screenshots](#hiding-from-screenshots) | No |
+| Stops other apps reading what you type into a password box | Windows has no way to | Yes | Linux has no common way to |
 
 Lockwren's tests run automatically on Windows, Mac and Linux after every
-change. Locking after a time without use is tested on all three. The
-clipboard protections can only be tested that way on Windows: on a real Mac
-or Linux desktop, a person hasn't checked them yet.
+change. Locking after a time without use is tested on all three. On a Mac,
+the tests check that Lockwren asks the system for each protection, but a
+person hasn't tried them on a real Mac yet. On Linux, the clipboard
+protections haven't been checked on a real desktop either.
+
+On a Mac, while you type in a password box, macOS stops other apps from
+reading your typing (this is called Secure Event Input). Keyboard shortcuts
+of other apps don't work during that time; they work again as soon as you
+leave the box.
 
 ## Locking
 
@@ -190,25 +197,28 @@ What else happens depends on your computer:
 - **Windows:** the password stays **out of clipboard history** (the one you open
   with Windows key + V), and isn't **sent to your other devices** by
   clipboard sync.
-- **Mac:** the password is marked as secret, so clipboard managers that
-  respect that mark leave it out of their history. Not all of them do: check
-  yours. **Universal Clipboard** can still send it to your iPhone, iPad or
-  other Mac nearby. To stop that, turn off Handoff in **System Settings ›
-  General › AirDrop & Handoff**.
+- **Mac:** the password stays on this Mac: **Universal Clipboard** doesn't
+  send it to your iPhone, iPad or other Mac nearby. It's also marked as
+  secret, so clipboard managers that respect that mark leave it out of their
+  history. Not all of them do: check yours.
 - **Linux:** KDE's clipboard (Klipper) leaves it out of its history. Other
   clipboard managers may keep it, and apps that share your clipboard with
   your phone or other computers may send it there.
 
 ## Hiding from screenshots
 
-On Windows, Lockwren at first hides its windows from screenshots, screen
-recordings and screen sharing. During a video call, for example, others see
-a blank space instead of your passwords. You can turn this off in
+On Windows and Mac, Lockwren at first hides its windows from screenshots,
+screen recordings and screen sharing. During a video call, for example,
+others see a blank space instead of your passwords. You can turn this off in
 [Settings](settings.md). It can't stop someone taking a photo of your
 screen.
 
-On a Mac or Linux, Lockwren can't hide itself. Before you share your screen,
-lock Lockwren, or share just one window or app instead of the whole screen.
+On a Mac, some newer screen recording and sharing apps can still see
+Lockwren, because recent versions of macOS let them. Before you share your
+screen on a Mac, check what others see, or lock Lockwren first.
+
+On Linux, Lockwren can't hide itself. Before you share your screen, lock
+Lockwren, or share just one window or app instead of the whole screen.
 
 ## Change your master password or key file
 

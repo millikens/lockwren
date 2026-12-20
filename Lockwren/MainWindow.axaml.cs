@@ -69,28 +69,34 @@ public partial class MainWindow : Window
 
 	private static bool g_bWindowsProtected;
 
-	/// <summary>Every Lockwren window (dialogs too) shows the app's icon in
-	/// taskbar previews, and stays out of screen capture if that's on.</summary>
+	/// <summary>Every Lockwren window (dialogs too) stays out of screen
+	/// capture if that's on, and on Windows shows the app's icon in taskbar
+	/// previews.</summary>
 	private void ProtectWindows()
 	{
-		if(!OperatingSystem.IsWindows()) return;
-		WinWindow.HidePreviews(this);
-		WinWindow.ExcludeFromCapture(this, m_settings.ProtectFromCapture);
+		if(!CanExcludeFromCapture) return;
+		if(OperatingSystem.IsWindows()) WinWindow.HidePreviews(this);
+		ExcludeFromCapture(this, m_settings.ProtectFromCapture);
 		if(g_bWindowsProtected) return;
 		g_bWindowsProtected = true;
 		Control.LoadedEvent.AddClassHandler<Window>((w, _) =>
 		{
-			if(!OperatingSystem.IsWindows()) return;
-			WinWindow.HidePreviews(w);
+			if(OperatingSystem.IsWindows()) WinWindow.HidePreviews(w);
 			bool bExclude = (w as MainWindow)?.m_settings.ProtectFromCapture ??
 				(w.Owner as MainWindow)?.m_settings.ProtectFromCapture ?? g_bExcludeOthers;
-			WinWindow.ExcludeFromCapture(w, bExclude);
+			ExcludeFromCapture(w, bExclude);
 		});
 		// Flyouts such as the password generator are windows of their own
-		Control.LoadedEvent.AddClassHandler<Avalonia.Controls.Primitives.PopupRoot>((p, _) =>
-		{
-			if(OperatingSystem.IsWindows()) WinWindow.ExcludeFromCapture(p, g_bExcludeOthers);
-		});
+		Control.LoadedEvent.AddClassHandler<Avalonia.Controls.Primitives.PopupRoot>((p, _) => ExcludeFromCapture(p, g_bExcludeOthers));
+	}
+
+	/// <summary>Windows and macOS can keep a window out of screen capture; Linux can't.</summary>
+	public static bool CanExcludeFromCapture => OperatingSystem.IsWindows() || OperatingSystem.IsMacOS();
+
+	private static void ExcludeFromCapture(TopLevel w, bool bExclude)
+	{
+		if(OperatingSystem.IsWindows()) WinWindow.ExcludeFromCapture(w, bExclude);
+		else if(OperatingSystem.IsMacOS()) MacNative.ExcludeFromCapture(w, bExclude);
 	}
 
 	private static bool g_bExcludeOthers = true;
@@ -111,10 +117,10 @@ public partial class MainWindow : Window
 			catch(Exception ex) { vm.StatusMessage = T("{0} didn't work: {1}", QuickUnlock.Name, ex.Message); }
 		}
 		g_bExcludeOthers = m_settings.ProtectFromCapture;
-		if(OperatingSystem.IsWindows())
+		if(CanExcludeFromCapture)
 		{
-			WinWindow.ExcludeFromCapture(this, m_settings.ProtectFromCapture);
-			foreach(Window w in OwnedWindows) WinWindow.ExcludeFromCapture(w, m_settings.ProtectFromCapture);
+			ExcludeFromCapture(this, m_settings.ProtectFromCapture);
+			foreach(Window w in OwnedWindows) ExcludeFromCapture(w, m_settings.ProtectFromCapture);
 		}
 		NoteInput();
 	}

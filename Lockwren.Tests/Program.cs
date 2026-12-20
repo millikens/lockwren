@@ -39,6 +39,7 @@ internal static partial class Program
 		QuickUnlock.FilePath = Path.Combine(g_strDir, "quick-unlock.json");
 		Lockwren.Program.BuildAvaloniaApp().SetupWithoutStarting();
 		SecureClipboard.RouteTextBoxes();
+		SecureInput.Start();
 		Announcer.Start();
 
 		var cts = new CancellationTokenSource();
@@ -104,6 +105,8 @@ internal static partial class Program
 		await Test("Quick unlock keeps keys encrypted, bound to their database, for two weeks", QuickUnlockStore);
 		await Test("The lock screen offers Windows Hello or Touch ID once the master password has been used", QuickUnlockScreen);
 		await Test("Ctrl+L locks after every unlock, even with nothing focused", ShortcutsAfterUnlock);
+		await Test("Typing in a password box is kept from other programs only while it has focus", SecureInputFollowsFocus);
+		await Test("On a Mac, windows stay out of screen capture and copied passwords stay on this Mac", MacProtections);
 		await Test("Quick unlock is switched on and off in Settings, and follows a new master key", QuickUnlockSettings);
 		await Test("Windows Hello and Touch ID are found where the system has them", QuickUnlockSystem);
 		await Test("CSV: quotes, line breaks, delimiters and byte order marks", CsvParsing);

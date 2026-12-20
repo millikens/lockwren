@@ -111,11 +111,13 @@ Lockwren 26.3.0 is built on **KeePass 2.62** by Dominik Reichl.
 - Auto-save, with Undo for moves and deletes. If the file changed somewhere
   else, it asks first and can merge both versions.
 - Copied passwords are cleared from the clipboard after 12 seconds. On
-  Windows they also stay out of clipboard history and cloud clipboard sync.
+  Windows they also stay out of clipboard history and cloud clipboard sync,
+  and on a Mac they stay off Universal Clipboard.
 - Locks after 5 minutes without input, counting time asleep, and on Windows
   also when Windows locks or the computer sleeps. Unsaved changes wait
-  behind the lock screen. On Windows, its windows are also hidden from
-  screenshots and screen sharing.
+  behind the lock screen. On Windows and Mac, its windows are also hidden
+  from screenshots and screen sharing, and on a Mac other apps can't read
+  what's typed into a password box.
 - Unlock with Windows Hello or Touch ID, once switched on in Settings and
   the master password has opened the database on that computer. The key is
   kept encrypted for Windows Hello or Touch ID to give back, never the

@@ -63,10 +63,12 @@ the database too. See
 ## Privacy
 
 **Hide Lockwren from screenshots, screen recording and screen sharing**
-(Windows only): when this is on, other people on a video call can't see your
-passwords, and screen recording apps record a blank window. This is on at
-first. Turn it off if you need to take a screenshot of Lockwren yourself. A
-Mac or Linux has no way for Lockwren to do this, so the setting isn't there.
+(Windows and Mac): when this is on, other people on a video call can't see
+your passwords, and screen recording apps record a blank window. This is on
+at first. Turn it off if you need to take a screenshot of Lockwren yourself.
+On a Mac, some newer recording apps may still see it: see
+[Hiding from screenshots](locking-and-security.md#hiding-from-screenshots).
+Linux has no way for Lockwren to do this, so the setting isn't there.
 
 ## Auto-type
 

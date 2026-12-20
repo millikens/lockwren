@@ -26,6 +26,7 @@ public static class SettingsDialog
 	public static async Task<bool> ShowAsync(Window owner, AppSettings s)
 	{
 		bool bWindows = OperatingSystem.IsWindows();
+		bool bCapture = MainWindow.CanExcludeFromCapture;
 		var w = new Window
 		{
 			Title = T("Settings"),
@@ -91,7 +92,8 @@ public static class SettingsDialog
 		DockPanel.SetDock(forgetSequences, Dock.Right);
 		trustedRow.Children.Add(forgetSequences);
 		trustedRow.Children.Add(trustedNote);
-		var error = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Brushes.IndianRed, IsVisible = false };
+		var error = new TextBlock { TextWrapping = TextWrapping.Wrap, IsVisible = false };
+		error.Bind(TextBlock.ForegroundProperty, error.GetResourceObservable("KpBad"));
 		AutomationProperties.SetLiveSetting(error, AutomationLiveSetting.Assertive); // Said by screen readers when it appears
 
 		var ok = new Button { Content = T("OK"), MinWidth = 96, HorizontalContentAlignment = HorizontalAlignment.Center, IsDefault = true };
@@ -119,11 +121,8 @@ public static class SettingsDialog
 		panel.Children.Add(languageRow);
 		panel.Children.Add(languageNote);
 		panel.Children.Add(lockRow);
-		if(bWindows)
-		{
-			panel.Children.Add(lockWithSystem);
-			panel.Children.Add(capture);
-		}
+		if(bWindows) panel.Children.Add(lockWithSystem);
+		if(bCapture) panel.Children.Add(capture);
 		if(bQuick)
 		{
 			panel.Children.Add(quick);
@@ -195,9 +194,9 @@ public static class SettingsDialog
 			if(bWindows)
 			{
 				s.LockWithSystem = lockWithSystem.IsChecked == true;
-				s.ProtectFromCapture = capture.IsChecked == true;
 				s.AutoTypeHotkey = strHotkey;
 			}
+			if(bCapture) s.ProtectFromCapture = capture.IsChecked == true;
 			if(bForgetSequences) s.TrustedAutoTypeSequences.Clear();
 			s.Save();
 			bChanged = true;
