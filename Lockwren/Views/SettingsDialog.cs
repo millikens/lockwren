@@ -31,6 +31,8 @@ public static class SettingsDialog
 			Title = T("Settings"),
 			SizeToContent = SizeToContent.Height,
 			Width = 520,
+			// Fits a 1366 × 768 laptop screen at 125%; more options scroll
+			MaxHeight = 560,
 			CanResize = false,
 			ShowInTaskbar = false,
 			WindowStartupLocation = WindowStartupLocation.CenterOwner
@@ -112,7 +114,7 @@ public static class SettingsDialog
 		AutomationProperties.SetLabeledBy(hotkey, hotkeyLabel);
 		AutomationProperties.SetHelpText(hotkey, hotkeyNote.Text);
 
-		var panel = new StackPanel { Margin = new Thickness(20), Spacing = 10 };
+		var panel = new StackPanel { Margin = new Thickness(20, 20, 20, 0), Spacing = 10 };
 		panel.Children.Add(new TextBlock { Text = T("Settings"), FontSize = 18, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap });
 		panel.Children.Add(languageRow);
 		panel.Children.Add(languageNote);
@@ -135,12 +137,18 @@ public static class SettingsDialog
 			panel.Children.Add(trustedRow);
 		}
 		panel.Children.Add(weak);
-		panel.Children.Add(error);
-		var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
+		var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
 		buttons.Children.Add(ok);
 		buttons.Children.Add(cancel);
-		panel.Children.Add(buttons);
-		w.Content = panel;
+		// Always in view, below the options however far they're scrolled
+		var bottom = new StackPanel { Margin = new Thickness(20, 12, 20, 20), Spacing = 10 };
+		bottom.Children.Add(error);
+		bottom.Children.Add(buttons);
+		var root = new DockPanel();
+		DockPanel.SetDock(bottom, Dock.Bottom);
+		root.Children.Add(bottom);
+		root.Children.Add(new ScrollViewer { Content = panel, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled });
+		w.Content = root;
 
 		bool bChanged = false, bWorking = false;
 		ok.Click += async (_, _) =>
