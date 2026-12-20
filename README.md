@@ -74,7 +74,7 @@ building it. I hope someone else finds it useful too.
 
 ## What stays from KeePass
 
-Lockwren 26.2.0 is built on **KeePass 2.62** by Dominik Reichl.
+Lockwren 26.3.0 is built on **KeePass 2.62** by Dominik Reichl.
 
 - `KeePassLib/` is the KeePass 2.62 source, imported unmodified in the first
   commit (`a113786`). Since then it has changed in 17 files, about 650 lines,

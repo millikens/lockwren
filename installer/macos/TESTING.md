@@ -30,7 +30,7 @@ Run the same checks on your own Mac:
 
 ```sh
 dotnet run --project Lockwren.Tests -c Release
-bash installer/macos/smoke-test.sh Lockwren-26.2.0-macos-arm64.dmg arm64
+bash installer/macos/smoke-test.sh Lockwren-26.3.0-macos-arm64.dmg arm64
 ```
 
 ### Tests that say SKIP on a Mac

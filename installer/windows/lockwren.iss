@@ -1,6 +1,6 @@
 ; Lockwren's Windows installer, built with Inno Setup 6 (jrsoftware.org).
 ;
-;   ISCC /DAppVersion=26.2.0-build.7 /DNumericVersion=26.2.0 /DArch=x64 /DSource=<staged folder> /O<output folder> lockwren.iss
+;   ISCC /DAppVersion=26.3.0-build.7 /DNumericVersion=26.3.0 /DArch=x64 /DSource=<staged folder> /O<output folder> lockwren.iss
 ;
 ; Arch: x64 or arm64. Source: a folder made by installer/stage.sh.
 ; It installs for the current user without asking for admin rights; the

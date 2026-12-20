@@ -43,7 +43,7 @@ for n in 16 24 32 48 64 128 256 512; do
 done
 cp "$root/LICENSE" "$pkg/usr/share/doc/lockwren/copyright"
 
-# Debian versions sort "~" before anything, so 26.2.0~build5 < 26.2.0
+# Debian versions sort "~" before anything, so 26.3.0~build5 < 26.3.0
 debversion=${version//-/\~}
 size=$(du -sk "$pkg" | cut -f1)
 cat > "$pkg/DEBIAN/control" <<EOF

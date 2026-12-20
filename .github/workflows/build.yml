@@ -5,7 +5,7 @@
 #
 # - Every push to main and every pull request: build and test. The installers
 #   are kept for 14 days as downloads on the run's page (Summary > Artifacts).
-# - A tag such as v26.2.0: the same, then a draft GitHub Release with every
+# - A tag such as v26.3.0: the same, then a draft GitHub Release with every
 #   installer and their SHA-256 checksums, to check and publish by hand. The
 #   tag must match <Version> in Directory.Build.props.
 #

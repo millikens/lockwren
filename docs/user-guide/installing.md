@@ -121,7 +121,7 @@ update, install the newer `.deb` the same way.
 
 3. To add Lockwren to your app menu, open `lockwren.desktop` from that
    folder in a text editor. Change the `Exec=` line to the full path of
-   `Lockwren`, such as `Exec=/home/alex/lockwren-26.2.0-linux-x64/Lockwren %f`,
+   `Lockwren`, such as `Exec=/home/alex/lockwren-26.3.0-linux-x64/Lockwren %f`,
    and the `Icon=` line to the full path of `lockwren.png` in the same folder.
    Then save a copy of it in `~/.local/share/applications`.
 
