@@ -28,7 +28,10 @@ can't tell who made them. That's normal for a new free app.
   Privacy & Security**, scroll down and click **Open Anyway**.
 
 Only download Lockwren from this page. To check that a download wasn't
-changed, compare its SHA-256 checksum with the one in `SHA256SUMS.txt`. How
+changed, compare its SHA-256 checksum with the one in `SHA256SUMS.txt`.
+To check that it was built by this repository's GitHub Actions build, run
+`gh attestation verify <file> --repo millikens/lockwren` with the
+[GitHub CLI](https://cli.github.com). How
 releases are built and signed is in the
 [Code signing policy](https://github.com/millikens/lockwren/blob/main/docs/code-signing-policy.md).
 

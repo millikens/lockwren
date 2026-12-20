@@ -314,6 +314,10 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      # For the build provenance attestations: a short-lived signing identity
+      # for this workflow run, and permission to store the attestations
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@v7
         with:
@@ -327,6 +331,14 @@ jobs:
       - name: Checksums
         working-directory: dist
         run: sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      # Records that each file was built by this workflow from this tag, so
+      # anyone can check a download with `gh attestation verify`. These must
+      # be the final files: if signing is added, attest after it, since
+      # signing changes a file's checksum.
+      - name: Attest where each file came from
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: dist/*
       - name: Create a draft release
         env:
           GH_TOKEN: ${{ github.token }}

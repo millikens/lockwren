@@ -28,6 +28,23 @@ What every release has today:
   so you can check that the file you got is the one that was built.
 - The maintainer checks the draft and publishes it by hand.
 
+Starting with the release after 26.3.0, every file also has a **build
+provenance attestation**: a record, signed through GitHub, that says which
+workflow run in this repository built the file, from which version tag. It
+proves where a download came from, not who made it, so it doesn't stop the
+Windows or Mac warnings. To check a file, install the
+[GitHub CLI](https://cli.github.com) and run:
+
+```
+gh attestation verify <file> --repo millikens/lockwren
+```
+
+with the downloaded file's name in place of `<file>`. It should say the
+file was verified and name `.github/workflows/build.yml` in this
+repository. If it doesn't, don't run
+the file, and please tell us on the
+[Issues page](https://github.com/millikens/lockwren/issues).
+
 ## Planned: Windows signing through SignPath Foundation
 
 Lockwren plans to sign its Windows files through
@@ -72,7 +89,8 @@ sign those. The .NET files come already signed by Microsoft.
 There's no plan yet to sign the Mac app with an Apple Developer ID or to
 have it notarized: both need a paid Apple Developer Program membership.
 There's no plan yet to sign the Linux packages either. Until then, compare
-their checksums with `SHA256SUMS.txt`.
+their checksums with `SHA256SUMS.txt`, or check their attestations as shown
+above.
 
 ## Team and roles
 
