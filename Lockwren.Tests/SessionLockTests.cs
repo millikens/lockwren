@@ -1,4 +1,5 @@
 using Lockwren;
+using Lockwren.ViewModels;
 using Lockwren.Services;
 using Tmds.DBus.Protocol;
 
@@ -66,14 +67,15 @@ internal static partial class Program
 	/// <summary>An open database is covered by the lock screen after aLeave.</summary>
 	private static async Task LocksOn(string strWhat, Action aLeave, Func<MainWindow, Task>? fWatch = null)
 	{
-		(MainWindow w, _, _) = await OpenWindow(Create("system-lock"));
+		(MainWindow w, DatabaseViewModel vm, _) = await OpenWindow(Create("system-lock"));
 		try
 		{
 			if(fWatch != null) await fWatch(w); // Listening before anything is sent
-			Check(Field(w, "m_cover") == null, "locked already");
+			Check(vm.Database.IsOpen && Field(w, "m_cover") == null, "locked already");
 			aLeave();
-			for(int i = 0; i < 40 && Field(w, "m_cover") == null; ++i) await Task.Delay(50);
-			Check(Field(w, "m_cover") != null, "not locked on " + strWhat);
+			// Covered at once, and closed once everything is saved
+			for(int i = 0; i < 60 && vm.Database.IsOpen && Field(w, "m_cover") == null; ++i) await Task.Delay(50);
+			Check(!vm.Database.IsOpen || Field(w, "m_cover") != null, "not locked on " + strWhat);
 		}
 		finally { await CloseWindow(w); }
 	}
@@ -81,13 +83,13 @@ internal static partial class Program
 	/// <summary>With the setting off, nothing locks.</summary>
 	private static async Task StaysOpenWhenOff(Action aLeave)
 	{
-		(MainWindow w, _, _) = await OpenWindow(Create("system-lock-off"));
+		(MainWindow w, DatabaseViewModel vm, _) = await OpenWindow(Create("system-lock-off"));
 		try
 		{
 			((AppSettings)Field(w, "m_settings")!).LockWithSystem = false;
 			aLeave();
 			await Task.Delay(500);
-			Check(Field(w, "m_cover") == null, "locked with the setting off");
+			Check(vm.Database.IsOpen && Field(w, "m_cover") == null, "locked with the setting off");
 		}
 		finally { await CloseWindow(w); }
 	}

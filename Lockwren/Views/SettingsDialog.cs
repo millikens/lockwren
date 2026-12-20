@@ -110,20 +110,20 @@ public static class SettingsDialog
 		var cancel = new Button { Content = T("Cancel"), MinWidth = 96, HorizontalContentAlignment = HorizontalAlignment.Center, IsCancel = true };
 
 		// Screen readers name each box by the words beside or above it
-		var languageRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-		var languageLabel = new TextBlock { Text = T("Language"), VerticalAlignment = VerticalAlignment.Center };
+		var languageRow = new WrapPanel { ItemSpacing = 8, LineSpacing = 6 }; // The box under its label if they don't fit side by side
+		var languageLabel = new TextBlock { Text = T("Language"), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
 		AutomationProperties.SetLabeledBy(language, languageLabel);
 		languageRow.Children.Add(languageLabel);
 		languageRow.Children.Add(language);
 
-		var sizeRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-		var sizeLabel = new TextBlock { Text = T("Text size"), VerticalAlignment = VerticalAlignment.Center };
+		var sizeRow = new WrapPanel { ItemSpacing = 8, LineSpacing = 6 }; // The box under its label if they don't fit side by side
+		var sizeLabel = new TextBlock { Text = T("Text size"), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
 		AutomationProperties.SetLabeledBy(textSize, sizeLabel);
 		sizeRow.Children.Add(sizeLabel);
 		sizeRow.Children.Add(textSize);
 
-		var lockRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-		var lockLabel = new TextBlock { Text = T("Lock after no use for"), VerticalAlignment = VerticalAlignment.Center };
+		var lockRow = new WrapPanel { ItemSpacing = 8, LineSpacing = 6 }; // The box under its label if they don't fit side by side
+		var lockLabel = new TextBlock { Text = T("Lock after no use for"), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
 		AutomationProperties.SetLabeledBy(autoLock, lockLabel);
 		lockRow.Children.Add(lockLabel);
 		lockRow.Children.Add(autoLock);
