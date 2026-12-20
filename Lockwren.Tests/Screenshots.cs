@@ -518,6 +518,9 @@ internal static partial class Program
 		await Settle();
 		if(g_lLayout != null)
 		{
+			// On a Mac the first window can still be sizing itself here
+			for(int i = 0; i < 60 && tl.ClientSize.Width < 1; ++i) await Task.Delay(50);
+			await Settle();
 			CheckLayout(tl, strName);
 			foreach(TopLevel pop in vPopups ?? Array.Empty<TopLevel>()) CheckLayout(pop, strName + ", menu");
 			return;

@@ -101,12 +101,16 @@ internal static partial class Program
 		Check(await SecureClipboard.Instance.ClearAsync(), "not cleared");
 		Check(await w.Clipboard!.TryGetTextAsync() != strSecret, "still there after clearing");
 
-		// Secure Event Input switches on and off
-		bool bBefore = MacNative.IsSecureInputOn;
+		// Secure Event Input switches on and off (the unlock screen's password
+		// box may have it on already), and is left as it was
+		bool bOurs = MacNative.IsSecureInputOnByLockwren;
+		MacNative.SetSecureInput(false);
+		bool bOthers = MacNative.IsSecureInputOn; // Another app's, if any
 		MacNative.SetSecureInput(true);
 		Check(MacNative.IsSecureInputOn, "Secure Event Input didn't turn on");
 		MacNative.SetSecureInput(false);
-		Check(MacNative.IsSecureInputOn == bBefore, "Secure Event Input didn't turn off");
+		Check(MacNative.IsSecureInputOn == bOthers, "Secure Event Input didn't turn off");
+		MacNative.SetSecureInput(bOurs);
 	}
 }
 

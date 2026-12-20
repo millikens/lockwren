@@ -111,6 +111,9 @@ internal static class MacNative
 		else DisableSecureEventInput();
 	}
 
+	/// <summary>Whether Lockwren has asked for Secure Event Input.</summary>
+	public static bool IsSecureInputOnByLockwren => g_bSecureInput;
+
 	/// <summary>Whether Secure Event Input is on, here or in another app.</summary>
 	public static bool IsSecureInputOn => IsSecureEventInputEnabled() != 0;
 
