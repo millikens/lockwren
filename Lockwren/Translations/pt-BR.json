@@ -556,6 +556,8 @@
 	},
 	"Settings": "Configurações",
 	"Same as the system": "Igual ao sistema",
+	"Same as the system ({0})": "Igual ao sistema ({0})",
+	"Text size": "Tamanho do texto",
 	"Lockwren uses the new language from its next start.": "O Lockwren usa o novo idioma a partir da próxima inicialização.",
 	"Lock when the computer is locked, goes to sleep or its screen turns off": "Bloquear quando o computador for bloqueado, entrar em suspensão ou desligar a tela",
 	"Hide Lockwren from screenshots, screen recording and screen sharing": "Ocultar o Lockwren em capturas de tela, gravações de tela e compartilhamento de tela",

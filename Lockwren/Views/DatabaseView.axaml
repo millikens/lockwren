@@ -205,7 +205,7 @@
                 <TextBlock Grid.Column="1" Text="{Binding Label}" IsVisible="{Binding !IsHeader}"
                            VerticalAlignment="Center" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
                 <TextBlock Grid.Column="1" Text="{Binding Label}" IsVisible="{Binding IsHeader}"
-                           FontSize="12" FontWeight="SemiBold" Margin="0,8,0,0" />
+                           FontSize="{DynamicResource KpSize12}" FontWeight="SemiBold" Margin="0,8,0,0" TextWrapping="Wrap" />
                 <TextBlock Grid.Column="2" Text="{Binding Count}" IsVisible="{Binding ShowCount}"
                            Classes="caption" Classes.warn="{Binding IsAttention}" VerticalAlignment="Center" />
               </Grid>
@@ -215,10 +215,10 @@
       </ListBox>
       <Button Grid.Row="1" Classes="command" Margin="8,4,8,10" HorizontalAlignment="Stretch"
               Click="OnNewGroup" ToolTip.Tip="{l:T 'New group inside the selected group'}">
-        <StackPanel Orientation="Horizontal" Spacing="10">
-          <Path x:Name="NewGroupIcon" Classes="icon" />
-          <TextBlock Text="{l:T 'New group'}" VerticalAlignment="Center" />
-        </StackPanel>
+        <DockPanel>
+          <Path x:Name="NewGroupIcon" Classes="icon" Margin="0,0,10,0" />
+          <TextBlock Text="{l:T 'New group'}" VerticalAlignment="Center" TextWrapping="Wrap" />
+        </DockPanel>
       </Button>
       </Grid>
 
@@ -228,8 +228,8 @@
         <Grid RowDefinitions="Auto,Auto,*">
           <Grid ColumnDefinitions="*,Auto" Margin="16,14,16,8">
             <StackPanel>
-              <TextBlock Text="{Binding ListTitle}" FontSize="20" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-              <TextBlock Text="{Binding ListCountText}" Classes="caption" />
+              <TextBlock Text="{Binding ListTitle}" FontSize="{DynamicResource KpSize20}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+              <TextBlock Text="{Binding ListCountText}" Classes="caption" TextWrapping="Wrap" />
             </StackPanel>
             <!-- Its name for screen readers is the order shown, such as "Sort: Name" -->
             <ComboBox x:Name="SortBox" Grid.Column="1" VerticalAlignment="Center" ItemsSource="{Binding SortOptions}"
@@ -246,9 +246,9 @@
                    DoubleTapped="OnEntryDoubleTapped">
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="vm:EntryItem">
-                <Grid ColumnDefinitions="44,2*,1.3*,160" Height="40">
+                <Grid ColumnDefinitions="44,2*,1.3*,160" MinHeight="40">
                   <Border Width="30" Height="30" CornerRadius="15" Background="{Binding AvatarBrush}" HorizontalAlignment="Left">
-                    <TextBlock Text="{Binding Initial}" Foreground="White" FontWeight="SemiBold"
+                    <TextBlock Text="{Binding Initial}" Foreground="White" FontWeight="SemiBold" FontSize="14"
                                HorizontalAlignment="Center" VerticalAlignment="Center" />
                   </Border>
                   <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">

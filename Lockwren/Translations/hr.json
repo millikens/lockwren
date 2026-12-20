@@ -582,6 +582,8 @@
 	},
 	"Settings": "Postavke",
 	"Same as the system": "Kao u sustavu",
+	"Same as the system ({0})": "Kao u sustavu ({0})",
+	"Text size": "Veličina teksta",
 	"Lockwren uses the new language from its next start.": "Lockwren će novi jezik koristiti od sljedećeg pokretanja.",
 	"Lock when the computer is locked, goes to sleep or its screen turns off": "Zaključaj kada se računalo zaključa, prijeđe u stanje mirovanja ili mu se zaslon isključi",
 	"Hide Lockwren from screenshots, screen recording and screen sharing": "Sakrij Lockwren od snimki zaslona, snimanja zaslona i dijeljenja zaslona",

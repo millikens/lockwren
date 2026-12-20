@@ -530,6 +530,8 @@
 	},
 	"Settings": "设置",
 	"Same as the system": "跟随系统",
+	"Same as the system ({0})": "跟随系统 ({0})",
+	"Text size": "文字大小",
 	"Lockwren uses the new language from its next start.": "Lockwren 将在下次启动时使用新语言。",
 	"Lock when the computer is locked, goes to sleep or its screen turns off": "电脑锁定、进入睡眠或屏幕关闭时锁定",
 	"Hide Lockwren from screenshots, screen recording and screen sharing": "在屏幕截图、屏幕录制和屏幕共享中隐藏 Lockwren",

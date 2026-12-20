@@ -161,7 +161,7 @@ public static class MasterKeyDialog
 
 		TextBlock Label(string s) => new TextBlock { Text = s, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
 		var panel = new StackPanel { Margin = new Thickness(24, 24, 24, 0), Spacing = 6 };
-		panel.Children.Add(new TextBlock { Text = T("Change master key"), FontSize = 18, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap });
+		panel.Children.Add(new TextBlock { Text = T("Change master key"), Classes = { "heading" }, TextWrapping = TextWrapping.Wrap });
 		panel.Children.Add(new TextBlock
 		{
 			Text = T("Lockwren saves with the new key straight away; if that save fails, the old key stays. Copies of the file made before now, such as backups or synced copies, still open with the old key."),

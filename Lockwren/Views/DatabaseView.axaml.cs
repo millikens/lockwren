@@ -95,6 +95,7 @@ public partial class DatabaseView : UserControl
 		AttachedToVisualTree += (_, _) =>
 		{
 			SecureClipboard.Instance.StatusChanged += OnClipboardStatus;
+			TextSize.Changed += OnTextSizeChanged;
 			if(OperatingSystem.IsWindows()) WinAutoType.TargetChanged += UpdateAutoTypeTarget;
 			// The shortcuts are the window's: they still work when nothing in it has focus
 			if(TopLevel.GetTopLevel(this) is Window w)
@@ -111,6 +112,7 @@ public partial class DatabaseView : UserControl
 		DetachedFromVisualTree += (_, _) =>
 		{
 			SecureClipboard.Instance.StatusChanged -= OnClipboardStatus;
+			TextSize.Changed -= OnTextSizeChanged;
 			if(OperatingSystem.IsWindows()) WinAutoType.TargetChanged -= UpdateAutoTypeTarget;
 			// Already detached here, so the window can't be looked up again: without
 			// the one remembered, the handler would keep this view (and its
@@ -542,7 +544,11 @@ public partial class DatabaseView : UserControl
 		FitCommandBar();
 	}
 
-	private const double SearchWidth = 340, SearchMinWidth = 180;
+	// Larger or smaller labels: fitted again once they're laid out
+	private void OnTextSizeChanged() =>
+		Avalonia.Threading.Dispatcher.UIThread.Post(FitCommandBar, Avalonia.Threading.DispatcherPriority.Background);
+
+	private const double SearchWidth = 340, SearchMinWidth = 180, SearchLeastWidth = 120;
 	private readonly Dictionary<Button, object?> m_dTips = new();
 
 	/// <summary>Keeps the command bar on screen when its labels are long (some
@@ -580,7 +586,8 @@ public partial class DatabaseView : UserControl
 			ToolTip.SetTip(b, bCompact ? t.Text + " (" + m_dTips[b] + ")" : m_dTips[b]);
 		}
 		if(bCompact) dButtons = MeasureButtons();
-		SearchBox.Width = Math.Clamp(dRoom - dButtons - 12, SearchMinWidth, dWant);
+		// Narrower still if it must (large text on a small screen): its hint ends in "…"
+		SearchBox.Width = Math.Min(dWant, Math.Max(dRoom - dButtons - 12, Math.Min(SearchMinWidth, SearchLeastWidth)));
 	}
 
 	/// <summary>"Inbox - Mail - Firefox" → "Firefox": titles usually end with

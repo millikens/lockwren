@@ -556,6 +556,8 @@
 	},
 	"Settings": "Beállítások",
 	"Same as the system": "A rendszer szerint",
+	"Same as the system ({0})": "A rendszer szerint ({0})",
+	"Text size": "Szövegméret",
 	"Lockwren uses the new language from its next start.": "A Lockwren a következő indításától használja az új nyelvet.",
 	"Lock when the computer is locked, goes to sleep or its screen turns off": "Zárolás a számítógép zárolásakor, alvó állapotba lépésekor vagy a képernyő kikapcsolásakor",
 	"Hide Lockwren from screenshots, screen recording and screen sharing": "A Lockwren elrejtése a képernyőképek, a képernyőfelvételek és a képernyőmegosztás elől",

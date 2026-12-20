@@ -556,6 +556,8 @@
 	},
 	"Settings": "Ayarlar",
 	"Same as the system": "Sistemle aynı",
+	"Same as the system ({0})": "Sistemle aynı ({0})",
+	"Text size": "Metin boyutu",
 	"Lockwren uses the new language from its next start.": "Yeni dil, Lockwren bir sonraki açılışında kullanılır.",
 	"Lock when the computer is locked, goes to sleep or its screen turns off": "Bilgisayar kilitlendiğinde, uyku moduna geçtiğinde ya da ekranı kapandığında kilitle",
 	"Hide Lockwren from screenshots, screen recording and screen sharing": "Lockwren'i ekran görüntülerinden, ekran kaydından ve ekran paylaşımından gizle",

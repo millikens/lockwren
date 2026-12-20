@@ -559,6 +559,8 @@
 	},
 	"Settings": "Mipangilio",
 	"Same as the system": "Sawa na mfumo",
+	"Same as the system ({0})": "Sawa na mfumo ({0})",
+	"Text size": "Ukubwa wa maandishi",
 	"Lockwren uses the new language from its next start.": "Lockwren itatumia lugha mpya kuanzia itakapofunguliwa tena.",
 	"Lock when the computer is locked, goes to sleep or its screen turns off": "Funga hifadhidata kompyuta inapofungwa, inapolala au skrini yake inapozimika",
 	"Hide Lockwren from screenshots, screen recording and screen sharing": "Ficha Lockwren isionekane kwenye picha za skrini, rekodi za skrini na skrini inayoshirikiwa",

@@ -49,14 +49,16 @@ on the [Issues page](https://github.com/millikens/lockwren/issues).
 
 ### Can I make everything bigger?
 
-Use your system's display scaling, which makes Lockwren bigger too:
+To make just the text bigger, use **Text size** in
+[Settings](settings.md#text-size). It follows Windows' **Settings ›
+Accessibility › Text size** and GNOME's **Large Text** at first, or you can
+pick a size for Lockwren alone, up to 200%.
+
+To make everything bigger, icons too, use your system's display scaling:
 
 - **Windows:** **Settings › System › Display › Scale**.
 - **Mac:** **System Settings › Displays**, then choose **Larger Text**.
 - **Linux:** your desktop's display or scaling settings.
-
-Lockwren doesn't follow Windows' separate **Accessibility › Text size**
-setting yet.
 
 ### Does Lockwren work with Windows' contrast themes?
 
@@ -151,8 +153,6 @@ Lockwren is new. These features aren't there yet:
 - **Editing window rules** for auto-type. Rules made in KeePass still work.
 - **Reading QR codes** for one-time codes. Use the setup key instead.
 - **Auto-type on Mac and Linux.**
-- **Windows' Text size setting.** Use display scaling instead. See
-  [Can I make everything bigger?](#can-i-make-everything-bigger)
 - **Plugins.** Lockwren leaves them out on purpose: a plugin can read
   every password in an open database.
 - **Signed installers.** Your computer warns you before installing. See

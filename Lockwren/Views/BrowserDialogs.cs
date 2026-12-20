@@ -29,7 +29,7 @@ public static class BrowserDialogs
 			var text = new StackPanel();
 			text.Children.Add(new TextBlock { Text = strUser.Length > 0 ? $"{strTitle} · {strUser}" : strTitle, TextTrimming = TextTrimming.CharacterEllipsis });
 			if(strEntryHost != null && strEntryHost != strHost)
-				text.Children.Add(new TextBlock { Text = T("Saved for {0}", strEntryHost), Opacity = 0.7, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis });
+				text.Children.Add(new TextBlock { Text = T("Saved for {0}", strEntryHost), Opacity = 0.7, Classes = { "small" }, TextTrimming = TextTrimming.CharacterEllipsis });
 			var cb = new CheckBox { IsChecked = l.Count == 1, Content = text };
 			checks.Add((cb, pe));
 			list.Children.Add(cb);
@@ -59,6 +59,7 @@ public static class BrowserDialogs
 			remember,
 			Buttons(deny, allow));
 
+		Dialogs.FitScreen(w);
 		bool? bAllow = await w.ShowDialog<bool?>(owner);
 		if(bAllow == null) return (Array.Empty<PwEntry>(), false);
 		return (bAllow == true ? Chosen() : Array.Empty<PwEntry>(), remember.IsChecked == true);
@@ -98,6 +99,7 @@ public static class BrowserDialogs
 			Text(l.Count == 1 ? T("{0} wants to sign you in with your passkey.", strSite) : T("{0} wants to sign you in. Choose the passkey to use:", strSite)),
 			list,
 			Buttons(cancel, ok));
+		Dialogs.FitScreen(w);
 		return w.ShowDialog<Passkey?>(owner);
 	}
 
@@ -170,7 +172,7 @@ public static class BrowserDialogs
 					Children =
 					{
 						new TextBlock { Text = strName, TextTrimming = TextTrimming.CharacterEllipsis },
-						new TextBlock { Text = strWhen.Length > 0 ? T("Connected {0}", strWhen) : string.Empty, Opacity = 0.7, IsVisible = strWhen.Length > 0 }
+						new TextBlock { Text = strWhen.Length > 0 ? T("Connected {0}", strWhen) : string.Empty, Opacity = 0.7, TextWrapping = TextWrapping.Wrap, IsVisible = strWhen.Length > 0 }
 					}
 				});
 				connected.Children.Add(row);
@@ -207,6 +209,7 @@ public static class BrowserDialogs
 		close.Click += (_, _) => w.Close();
 		w.KeyDown += (_, e) => { if(e.Key == Key.Escape) { w.Close(); e.Handled = true; } };
 		w.Content = Panel(Heading(T("Browser integration")), enable, status, problem, connected, sites, Buttons(close));
+		Dialogs.FitScreen(w);
 		return w.ShowDialog(owner);
 	}
 
@@ -220,7 +223,7 @@ public static class BrowserDialogs
 		WindowStartupLocation = WindowStartupLocation.CenterOwner
 	};
 
-	private static TextBlock Heading(string s) => new() { Text = s, FontSize = 18, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+	private static TextBlock Heading(string s) => new() { Text = s, Classes = { "heading" }, TextWrapping = TextWrapping.Wrap };
 	private static TextBlock Text(string s) => new() { Text = s, TextWrapping = TextWrapping.Wrap };
 	private static TextBlock Warning(TextBlock t) { t.Bind(TextBlock.ForegroundProperty, t.GetResourceObservable("KpWarn")); return t; }
 

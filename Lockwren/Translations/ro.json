@@ -582,6 +582,8 @@
 	},
 	"Settings": "Setări",
 	"Same as the system": "La fel ca sistemul",
+	"Same as the system ({0})": "La fel ca sistemul ({0})",
+	"Text size": "Dimensiunea textului",
 	"Lockwren uses the new language from its next start.": "Lockwren folosește noua limbă de la următoarea pornire.",
 	"Lock when the computer is locked, goes to sleep or its screen turns off": "Blochează când computerul este blocat, intră în repaus sau i se stinge ecranul",
 	"Hide Lockwren from screenshots, screen recording and screen sharing": "Ascunde Lockwren din capturile de ecran, înregistrările ecranului și partajarea ecranului",

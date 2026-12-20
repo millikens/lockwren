@@ -556,6 +556,8 @@
 	},
 	"Settings": "Indstillinger",
 	"Same as the system": "Samme som systemet",
+	"Same as the system ({0})": "Samme som systemet ({0})",
+	"Text size": "Tekststørrelse",
 	"Lockwren uses the new language from its next start.": "Lockwren bruger det nye sprog fra næste start.",
 	"Lock when the computer is locked, goes to sleep or its screen turns off": "Lås når computeren låses, går i dvale eller skærmen slukkes",
 	"Hide Lockwren from screenshots, screen recording and screen sharing": "Skjul Lockwren i skærmbilleder, skærmoptagelser og skærmdeling",

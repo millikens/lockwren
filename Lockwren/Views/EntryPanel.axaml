@@ -134,7 +134,7 @@
         <StackPanel>
           <Grid ColumnDefinitions="*,Auto">
             <TextBlock Text="{l:T 'Password'}" Classes="fieldLabel" />
-            <TextBlock x:Name="StrengthText" Grid.Column="1" FontSize="12" FontWeight="SemiBold" />
+            <TextBlock x:Name="StrengthText" Grid.Column="1" FontSize="{DynamicResource KpSize12}" FontWeight="SemiBold" />
           </Grid>
           <TextBox x:Name="PasswordBox" Classes="field secret" IsUndoEnabled="False" FontFamily="{StaticResource KpMono}"
                    AutomationProperties.Name="{l:T 'Password'}">
@@ -155,9 +155,9 @@
                     <Button.Flyout>
                       <Flyout Placement="BottomEdgeAlignedRight">
                         <StackPanel Width="320" Spacing="12" Margin="4">
-                          <TextBlock Text="{l:T 'Generate password'}" FontSize="15" FontWeight="SemiBold" />
+                          <TextBlock Text="{l:T 'Generate password'}" FontSize="{DynamicResource KpSize15}" FontWeight="SemiBold" />
                           <Border Background="{DynamicResource KpMonoBg}" CornerRadius="6" Padding="12,10">
-                            <SelectableTextBlock x:Name="GeneratedText" FontFamily="{StaticResource KpMono}" FontSize="15" TextWrapping="Wrap" />
+                            <SelectableTextBlock x:Name="GeneratedText" FontFamily="{StaticResource KpMono}" FontSize="{DynamicResource KpSize15}" TextWrapping="Wrap" />
                           </Border>
                           <TextBlock x:Name="GeneratedStrengthText" Classes="caption" TextWrapping="Wrap" />
                           <Grid ColumnDefinitions="*,Auto">
@@ -192,10 +192,10 @@
         <StackPanel x:Name="OtpSection" IsVisible="False">
           <Grid ColumnDefinitions="*,Auto">
             <TextBlock Text="{l:T 'One-time code'}" Classes="fieldLabel" />
-            <TextBlock x:Name="OtpSecondsText" Grid.Column="1" FontSize="12" FontWeight="SemiBold" />
+            <TextBlock x:Name="OtpSecondsText" Grid.Column="1" FontSize="{DynamicResource KpSize12}" FontWeight="SemiBold" />
           </Grid>
           <Grid ColumnDefinitions="*,Auto" MinHeight="34">
-            <TextBlock x:Name="OtpCodeText" FontFamily="{StaticResource KpMono}" FontSize="20" FontWeight="SemiBold"
+            <TextBlock x:Name="OtpCodeText" FontFamily="{StaticResource KpMono}" FontSize="{DynamicResource KpSize20}" FontWeight="SemiBold"
                        VerticalAlignment="Center" Margin="11,0,0,0" AutomationProperties.Name="{l:T 'One-time code'}" />
             <StackPanel Grid.Column="1" Orientation="Horizontal">
               <ToggleButton x:Name="OtpRevealToggle" Classes="iconButton" Click="OnOtpReveal" ToolTip.Tip="{l:T 'Show code'}"
@@ -220,10 +220,10 @@
         </StackPanel>
         <Button x:Name="SetUpOtpButton" Click="OnSetUpOtp" HorizontalAlignment="Left" Margin="11,0,0,0" IsVisible="False"
                 ToolTip.Tip="{l:T 'Add the two-factor code a site gives you, so Lockwren shows it here'}">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <Path Classes="icon" Data="{x:Static svc:Icons.Clock}" />
-            <TextBlock Text="{l:T 'Set up one-time code'}" VerticalAlignment="Center" />
-          </StackPanel>
+          <DockPanel>
+            <Path Classes="icon" Data="{x:Static svc:Icons.Clock}" Margin="0,0,8,0" />
+            <TextBlock Text="{l:T 'Set up one-time code'}" VerticalAlignment="Center" TextWrapping="Wrap" />
+          </DockPanel>
         </Button>
 
         <!-- Auto-type: while viewing, shown only when the entry types something other than the usual login,
@@ -231,9 +231,9 @@
         <StackPanel x:Name="AutoTypeSection" IsVisible="False">
           <TextBlock Text="{l:T 'Auto-type'}" Classes="fieldLabel" />
           <!-- Tooltip set in code: the sequence in it isn't translated -->
-          <TextBox x:Name="AutoTypeBox" Classes="field" FontFamily="{StaticResource KpMono}" IsVisible="False"
+          <TextBox x:Name="AutoTypeBox" Classes="field" FontFamily="{StaticResource KpMono}" IsVisible="False" TextWrapping="Wrap"
                    AutomationProperties.Name="{l:T 'Auto-type sequence'}" />
-          <TextBlock x:Name="AutoTypeText" Margin="11,4,0,0" TextWrapping="Wrap" FontSize="12"
+          <TextBlock x:Name="AutoTypeText" Margin="11,4,0,0" TextWrapping="Wrap" FontSize="{DynamicResource KpSize12}"
                      FontFamily="{StaticResource KpMono}" />
         </StackPanel>
 
@@ -312,7 +312,7 @@
 
         <StackPanel>
           <TextBlock Text="{l:T 'Tags'}" Classes="fieldLabel" />
-          <TextBox x:Name="TagsBox" Classes="field" AutomationProperties.Name="{l:T 'Tags'}" />
+          <TextBox x:Name="TagsBox" Classes="field" TextWrapping="Wrap" AutomationProperties.Name="{l:T 'Tags'}" />
         </StackPanel>
 
         <StackPanel>

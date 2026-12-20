@@ -582,6 +582,8 @@
 	},
 	"Settings": "Nastavení",
 	"Same as the system": "Podle systému",
+	"Same as the system ({0})": "Podle systému ({0})",
+	"Text size": "Velikost textu",
 	"Lockwren uses the new language from its next start.": "Lockwren použije nový jazyk po příštím spuštění.",
 	"Lock when the computer is locked, goes to sleep or its screen turns off": "Uzamknout při zamčení počítače, přechodu do režimu spánku nebo vypnutí obrazovky",
 	"Hide Lockwren from screenshots, screen recording and screen sharing": "Skrýt Lockwren na snímcích obrazovky, záznamech obrazovky a při sdílení obrazovky",

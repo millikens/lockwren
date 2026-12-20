@@ -7,9 +7,10 @@ namespace Lockwren.Services;
 
 /// <summary>What Lockwren asks of macOS itself: windows kept out of screen
 /// capture, copied passwords kept on this Mac, and typing kept from other
-/// programs while a password is entered.</summary>
+/// programs while a password is entered; and when the Mac is locked or
+/// goes to sleep (MacNative.Session.cs).</summary>
 [SupportedOSPlatform("macos")]
-internal static class MacNative
+internal static partial class MacNative
 {
 	private const string LibObjC = "/usr/lib/libobjc.A.dylib";
 	private const string AppKit = "/System/Library/Frameworks/AppKit.framework/AppKit";

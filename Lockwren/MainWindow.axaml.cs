@@ -60,11 +60,21 @@ public partial class MainWindow : Window
 			{
 				if(OperatingSystem.IsWindows())
 				{
-					WinSession.Watch(this, () => { if(m_settings.LockWithSystem) _ = LockUnattendedAsync(); });
+					WinSession.Watch(this, LeftBySystem);
 					WinAutoType.Watch(); // Remembers the window auto-type should type into
 					RegisterAutoTypeHotkey();
 				}
 			};
+		// The same on a Mac and on Linux, told on the system's own thread
+		void Leaving(string _) => Dispatcher.UIThread.Post(LeftBySystem);
+		if(OperatingSystem.IsMacOS()) Opened += (_, _) => { if(OperatingSystem.IsMacOS()) MacNative.WatchSession(Leaving); };
+		if(OperatingSystem.IsLinux()) Opened += (_, _) => { if(OperatingSystem.IsLinux()) _ = LinuxSession.WatchAsync(Leaving); };
+	}
+
+	/// <summary>The computer was locked, went to sleep or switched user.</summary>
+	private void LeftBySystem()
+	{
+		if(m_settings.LockWithSystem) _ = LockUnattendedAsync();
 	}
 
 	private static bool g_bWindowsProtected;

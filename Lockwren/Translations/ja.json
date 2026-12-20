@@ -530,6 +530,8 @@
 	},
 	"Settings": "設定",
 	"Same as the system": "システムと同じ",
+	"Same as the system ({0})": "システムと同じ ({0})",
+	"Text size": "文字のサイズ",
 	"Lockwren uses the new language from its next start.": "新しい言語は、Lockwrenの次回起動時から使用されます。",
 	"Lock when the computer is locked, goes to sleep or its screen turns off": "コンピューターのロック時、スリープ時、画面オフ時にロックする",
 	"Hide Lockwren from screenshots, screen recording and screen sharing": "スクリーンショット、画面録画、画面共有にLockwrenを映さない",

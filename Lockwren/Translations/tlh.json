@@ -533,6 +533,8 @@
 	},
 	"Settings": "SeHlaw",
 	"Same as the system": "De'wI' rur",
+	"Same as the system ({0})": "De'wI' rur ({0})",
+	"Text size": "ghItlh juv",
 	"Lockwren uses the new language from its next start.": "taghqa'DI' Lockwren, Hol chu' lo'.",
 	"Lock when the computer is locked, goes to sleep or its screen turns off": "De'wI' ngaQchoHDI', QongDI', pagh jIHDaj chu'Ha'lu'DI', yIngaQmoH",
 	"Hide Lockwren from screenshots, screen recording and screen sharing": "jIH mIllogh, jIH HaSta ta, jIH 'angmeH mIw je: bIHvo' Lockwren yISo'",

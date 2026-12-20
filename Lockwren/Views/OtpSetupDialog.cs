@@ -68,7 +68,7 @@ public static class OtpSetupDialog
 		};
 		Avalonia.Automation.AutomationProperties.SetName(expander, T("Options (only if the site says so)"));
 
-		var preview = new TextBlock { FontSize = 22, FontWeight = FontWeight.SemiBold, FontFamily = key.FontFamily };
+		var preview = new TextBlock { Classes = { "code" }, FontFamily = key.FontFamily };
 		var previewNote = new TextBlock { Classes = { "caption" }, TextWrapping = TextWrapping.Wrap };
 		var error = new TextBlock { TextWrapping = TextWrapping.Wrap, IsVisible = false };
 		Avalonia.Automation.AutomationProperties.SetLiveSetting(error, Avalonia.Automation.AutomationLiveSetting.Assertive); // Said by screen readers when it appears
@@ -129,7 +129,7 @@ public static class OtpSetupDialog
 			Spacing = 10,
 			Children =
 			{
-				new TextBlock { Text = T("Set up one-time code"), FontSize = 18, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap },
+				new TextBlock { Text = T("Set up one-time code"), Classes = { "heading" }, TextWrapping = TextWrapping.Wrap },
 				new TextBlock
 				{
 					Text = strEntryTitle.Length > 0
@@ -156,6 +156,7 @@ public static class OtpSetupDialog
 			}
 		};
 
+		Dialogs.FitScreen(w);
 		return w.ShowDialog<TotpSettings?>(owner);
 	}
 }
