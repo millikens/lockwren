@@ -495,10 +495,13 @@ internal static partial class Program
 			double dNeed = ft.WidthIncludingTrailingWhitespace + t.Padding.Left + t.Padding.Right;
 			if(dNeed > t.Bounds.Width + 1)
 				yield return $"clipped: \"{str.Replace("\n", " / ")}\" needs {dNeed:0}, has {t.Bounds.Width:0}";
-			// Or given the room, but cut off by what it's in, such as a text box's hint
+			// Or given the room, but cut off by what it's in, such as a text box's hint.
+			// Something with no size yet hasn't been laid out (the first window of a
+			// run on CI's Macs never gets one), so it can't say
 			else if(t.GetVisualAncestors().OfType<Control>().FirstOrDefault(c => c.ClipToBounds || c is Avalonia.Controls.Presenters.ScrollContentPresenter) is Control clip &&
+				clip.Bounds.Width > 0 &&
 				t.TranslatePoint(new Point(), clip) is Point p && p.X + dNeed > clip.Bounds.Width + 1)
-				yield return $"cut off: \"{str.Replace("\n", " / ")}\" needs {p.X + dNeed:0}, has {clip.Bounds.Width:0} in {clip.GetType().Name} {clip.Name} (its bounds {clip.Bounds}, the text's {t.Bounds}, the window {tl.ClientSize})";
+				yield return $"cut off: \"{str.Replace("\n", " / ")}\" needs {p.X + dNeed:0}, has {clip.Bounds.Width:0} in {clip.GetType().Name} {clip.Name}".TrimEnd();
 		}
 		foreach(Control c in tl.GetVisualDescendants().OfType<Control>().Where(c => c is Button or TextBox or ComboBox && c.IsEffectivelyVisible))
 		{
