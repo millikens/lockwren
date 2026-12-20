@@ -24,6 +24,10 @@
     <Style Selector="TextBlock.caption.warn">
       <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
     </Style>
+    <!-- Its own colour on a selected row: a contrast theme's highlight text -->
+    <Style Selector="ListBoxItem:selected TextBlock.caption.warn">
+      <Setter Property="Foreground" Value="{DynamicResource KpWarnSelected}" />
+    </Style>
     <Style Selector="Border.navRow">
       <Setter Property="CornerRadius" Value="4" />
       <Setter Property="BorderThickness" Value="1" />

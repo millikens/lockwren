@@ -58,6 +58,13 @@ Use your system's display scaling, which makes Lockwren bigger too:
 Lockwren doesn't follow Windows' separate **Accessibility › Text size**
 setting yet.
 
+### Does Lockwren work with Windows' contrast themes?
+
+Yes. With a contrast theme on (**Settings › Accessibility › Contrast
+themes**), Lockwren uses the theme's colours for text, backgrounds, links
+and the selected row. The coloured circles with each entry's first letter
+keep their colours.
+
 ## Problems
 
 ### Ctrl+Alt+A doesn't work, or opens something else

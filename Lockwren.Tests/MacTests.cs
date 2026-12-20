@@ -1,5 +1,6 @@
 using Avalonia.Input.Platform;
 using Avalonia.Controls;
+using Avalonia.VisualTree;
 using Lockwren;
 using Lockwren.Services;
 using Lockwren.Views;
@@ -95,5 +96,48 @@ internal static partial class Program
 		MacNative.SetSecureInput(false);
 		Check(MacNative.IsSecureInputOn == bBefore, "Secure Event Input didn't turn off");
 		await CloseWindow(w);
+	}
+}
+
+internal static partial class Program
+{
+	private static async Task ContrastTheme()
+	{
+		var app = Avalonia.Application.Current!;
+		Avalonia.Media.Color? Brush(string strKey, Avalonia.Styling.ThemeVariant v) =>
+			app.TryGetResource(strKey, v, out object? o) && o is Avalonia.Media.ISolidColorBrush b ? b.Color : null;
+		Avalonia.Media.Color? linkBefore = Brush("KpLink", Avalonia.Styling.ThemeVariant.Light);
+		try
+		{
+			HighContrast.Apply(ContrastDark);
+			foreach(var v in new[] { Avalonia.Styling.ThemeVariant.Light, Avalonia.Styling.ThemeVariant.Dark })
+			{
+				Check(Brush("KpLink", v) == ContrastDark.Link, "links aren't the theme's colour");
+				Check(Brush("KpPaneBg", v) == ContrastDark.Window && Brush("KpSubtle", v) == ContrastDark.Text, "panes or text aren't the theme's");
+				Check(Brush("SystemControlHighlightListAccentLowBrush", v) == ContrastDark.Highlight, "the selected row isn't the theme's highlight");
+				Check(Brush("KpWarnSelected", v) == ContrastDark.HighlightText, "a warning on a selected row isn't the highlight's text colour");
+			}
+
+			// Shown: a selected row's text takes the highlight's text colour
+			string strPath = Create("contrast");
+			MainWindow w = new(new AppSettings { WarnWeakKeySettings = false }, strPath);
+			w.Show();
+			await Task.Delay(250);
+			Unlock((Lockwren.Views.UnlockView)Host(w)!, Master);
+			await Until(() => Host(w) is Lockwren.Views.DatabaseView);
+			await Task.Delay(250);
+			var list = Find<ListBox>((Control)Host(w)!, "EntryList");
+			list.SelectedIndex = 0;
+			await Task.Delay(100);
+			var row = (Control)list.ContainerFromIndex(0)!;
+			var texts = row.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible && !string.IsNullOrEmpty(t.Text) && t.Text.Length > 1).ToList();
+			Check(texts.Count > 0 && texts.All(t => (t.Foreground as Avalonia.Media.ISolidColorBrush)?.Color == ContrastDark.HighlightText),
+				"a selected row's text isn't the highlight's text colour");
+			await CloseWindow(w);
+
+			HighContrast.Apply(null);
+			Check(Brush("KpLink", Avalonia.Styling.ThemeVariant.Light) == linkBefore, "Lockwren's own colours didn't come back");
+		}
+		finally { HighContrast.Apply(null); }
 	}
 }

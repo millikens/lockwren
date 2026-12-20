@@ -4,7 +4,7 @@
              x:Class="Lockwren.Views.UnlockView">
   <UserControl.Styles>
     <Style Selector="TextBlock.brandPoint">
-      <Setter Property="Foreground" Value="#E6FFFFFF" />
+      <Setter Property="Foreground" Value="{DynamicResource KpOnBrandSubtle}" />
       <Setter Property="FontSize" Value="13" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
@@ -12,7 +12,7 @@
       <Setter Property="Width" Value="14" />
       <Setter Property="Height" Value="14" />
       <Setter Property="Stretch" Value="Uniform" />
-      <Setter Property="Stroke" Value="#BFFFFFFF" />
+      <Setter Property="Stroke" Value="{DynamicResource KpOnBrandStroke}" />
       <Setter Property="StrokeThickness" Value="1.8" />
       <Setter Property="StrokeLineCap" Value="Round" />
       <Setter Property="StrokeJoin" Value="Round" />
@@ -62,7 +62,7 @@
       <Grid Margin="48,56">
         <StackPanel VerticalAlignment="Top" Spacing="20">
           <!-- Lockwren mark: the wren from the app icon, with the eye and keyhole cut through -->
-          <Path Width="72" Height="66" Stretch="Uniform" Fill="White" HorizontalAlignment="Left"
+          <Path Width="72" Height="66" Stretch="Uniform" Fill="{DynamicResource KpOnBrand}" HorizontalAlignment="Left"
                 AutomationProperties.Name="{l:T 'Lockwren logo'}">
             <Path.Data>
               <CombinedGeometry GeometryCombineMode="Exclude">
@@ -81,12 +81,12 @@
           </Path>
           <StackPanel Spacing="8">
             <!-- Two-tone wordmark: "wren" in a lighter blue -->
-            <TextBlock FontSize="32" FontWeight="SemiBold" Foreground="White"
+            <TextBlock FontSize="32" FontWeight="SemiBold" Foreground="{DynamicResource KpOnBrand}"
                        AutomationProperties.Name="Lockwren">
-              <Run Text="Lock" /><Run Text="wren" Foreground="#A9D1F7" />
+              <Run Text="Lock" /><Run Text="wren" Foreground="{DynamicResource KpBrandAccent}" />
             </TextBlock>
             <TextBlock Text="{l:T 'Your passwords, encrypted and kept only where you choose.'}"
-                       FontSize="15" Foreground="#E6FFFFFF" TextWrapping="Wrap" MaxWidth="280"
+                       FontSize="15" Foreground="{DynamicResource KpOnBrandSubtle}" TextWrapping="Wrap" MaxWidth="280"
                        HorizontalAlignment="Left" LineHeight="22" />
           </StackPanel>
         </StackPanel>
@@ -106,7 +106,7 @@
           </StackPanel>
           <!-- Filled in from the app and KeePassLib versions -->
           <TextBlock x:Name="VersionText" FontSize="12" LineHeight="18" TextWrapping="Wrap"
-                     Foreground="#99FFFFFF" Margin="0,16,0,0" />
+                     Foreground="{DynamicResource KpOnBrandFaint}" Margin="0,16,0,0" />
         </StackPanel>
       </Grid>
     </Border>

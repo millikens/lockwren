@@ -57,7 +57,7 @@ public static class AutoTypePickDialog
 					FontFamily = new FontFamily("Cascadia Mono, Consolas, monospace"), FontSize = 12, TextWrapping = TextWrapping.Wrap
 				};
 				if(bTrusted) seq.Opacity = 0.7;
-				else seq.Foreground = Brushes.DarkOrange;
+				else seq.Bind(TextBlock.ForegroundProperty, seq.GetResourceObservable("KpWarn"));
 				item.Children.Add(seq);
 			}
 			list.Items.Add(item);

@@ -50,11 +50,11 @@ public static class BrowserDialogs
 		w.Content = Panel(
 			Heading(T("Allow access?")),
 			Text(T("{0} wants to fill in a login from this database. Choose which it may use:", strHost)),
-			new TextBlock
+			Warning(new TextBlock
 			{
 				Text = T("Its login form sends what you type to {0}, another website.", strFormHost),
-				TextWrapping = TextWrapping.Wrap, Foreground = Brushes.DarkOrange, IsVisible = strFormHost != null
-			},
+				TextWrapping = TextWrapping.Wrap, IsVisible = strFormHost != null
+			}),
 			new ScrollViewer { Content = list, MaxHeight = 260 },
 			remember,
 			Buttons(deny, allow));
@@ -114,7 +114,7 @@ public static class BrowserDialogs
 		var status = Text(string.Empty);
 		status.Opacity = 0.8;
 		var problem = Text(strProblem ?? string.Empty);
-		problem.Foreground = Brushes.IndianRed;
+		problem.Bind(TextBlock.ForegroundProperty, problem.GetResourceObservable("KpBad"));
 		Avalonia.Automation.AutomationProperties.SetLiveSetting(problem, Avalonia.Automation.AutomationLiveSetting.Assertive);
 		problem.IsVisible = strProblem != null && s.BrowserIntegration;
 
@@ -222,6 +222,7 @@ public static class BrowserDialogs
 
 	private static TextBlock Heading(string s) => new() { Text = s, FontSize = 18, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
 	private static TextBlock Text(string s) => new() { Text = s, TextWrapping = TextWrapping.Wrap };
+	private static TextBlock Warning(TextBlock t) { t.Bind(TextBlock.ForegroundProperty, t.GetResourceObservable("KpWarn")); return t; }
 
 	private static Button Button(string s, bool bDefault)
 	{

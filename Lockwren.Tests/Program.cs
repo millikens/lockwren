@@ -50,6 +50,9 @@ internal static partial class Program
 			// Screenshots in another language: --lang=de (the tests themselves run in English)
 			string? strLang = args.FirstOrDefault(a => a.StartsWith("--lang=", StringComparison.Ordinal))?[7..];
 			if(strLang != null && (strShots != null || strReadme != null)) Lang.Load(strLang);
+			// Screenshots and layout checks in a contrast theme: --contrast=dark or light
+			string? strContrast = args.FirstOrDefault(a => a.StartsWith("--contrast=", StringComparison.Ordinal))?[11..];
+			if(strContrast != null) HighContrast.Apply(strContrast == "light" ? ContrastLight : ContrastDark);
 			string? strLayout = args.FirstOrDefault(a => a.StartsWith("--check-layout", StringComparison.Ordinal))?[14..].TrimStart('=');
 			if(strLayout != null) await CheckLayouts(strLayout);
 			else if(strShots != null) await TakeScreenshots(strShots, Shots());
@@ -107,6 +110,7 @@ internal static partial class Program
 		await Test("Ctrl+L locks after every unlock, even with nothing focused", ShortcutsAfterUnlock);
 		await Test("Typing in a password box is kept from other programs only while it has focus", SecureInputFollowsFocus);
 		await Test("On a Mac, windows stay out of screen capture and copied passwords stay on this Mac", MacProtections);
+		await Test("A contrast theme's colours are used, and Lockwren's own again without one", ContrastTheme);
 		await Test("Quick unlock is switched on and off in Settings, and follows a new master key", QuickUnlockSettings);
 		await Test("Windows Hello and Touch ID are found where the system has them", QuickUnlockSystem);
 		await Test("CSV: quotes, line breaks, delimiters and byte order marks", CsvParsing);
@@ -2098,6 +2102,14 @@ internal static partial class Program
 		catch(T) { return; }
 		throw new TestException("no " + typeof(T).Name);
 	}
+
+	// Made-up contrast themes, close to two of Windows' own
+	internal static readonly ContrastColors ContrastDark = new(Avalonia.Media.Color.Parse("#202020"), Avalonia.Media.Colors.White,
+		Avalonia.Media.Color.Parse("#75E9FC"), Avalonia.Media.Color.Parse("#A6A6A6"), Avalonia.Media.Color.Parse("#8EE3F0"),
+		Avalonia.Media.Color.Parse("#263B50"), Avalonia.Media.Color.Parse("#202020"), Avalonia.Media.Colors.White);
+	internal static readonly ContrastColors ContrastLight = new(Avalonia.Media.Color.Parse("#FFFAEF"), Avalonia.Media.Color.Parse("#3D3D3D"),
+		Avalonia.Media.Color.Parse("#1C5E75"), Avalonia.Media.Color.Parse("#676767"), Avalonia.Media.Color.Parse("#903909"),
+		Avalonia.Media.Color.Parse("#FFF5E3"), Avalonia.Media.Color.Parse("#FFFAEF"), Avalonia.Media.Color.Parse("#3D3D3D"));
 
 	private static async Task Test(string strName, Func<Task> f)
 	{

@@ -17,6 +17,7 @@ public partial class App : Application
 		{
 			SecureClipboard.RouteTextBoxes();
 			SecureInput.Start();
+			HighContrast.Start(this);
 			Announcer.Start();
 
 			// Command line: [database.kdbx] [--theme=system|light|dark] [--lang=de]

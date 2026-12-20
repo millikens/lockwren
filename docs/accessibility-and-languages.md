@@ -95,6 +95,34 @@ What the first run found, and what was done:
   would be anywhere. It now ends in "…", as does a long file name in the
   recent files list.
 
+## Contrast themes, 20 December 2026
+
+With a Windows contrast theme on, Lockwren now takes its colours from the
+theme: text, backgrounds, borders, links, the selected row, buttons and
+disabled text, in every window, and again whenever the theme changes.
+Before, it kept its own light or dark colours, because Avalonia draws
+everything itself and Windows can't recolour it.
+
+Every window in the guide's pictures was drawn in two made-up contrast
+themes, one dark and one light (`--contrast=dark` and `--contrast=light`),
+and looked at. That found, and fixed:
+
+- **The selected row** kept Lockwren's own colour, and its text the
+  theme's text colour, which can be hard to read on the theme's highlight.
+  Now it's the theme's highlight, with everything in it in the highlight's
+  text colour, "Expires in 9 days" too.
+- **Warnings in dialogs** (orange and red) were fixed colours. They now use
+  Lockwren's warning colours, which follow the theme.
+- **The unlock screen's blue panel** stays blue in a contrast theme no more:
+  it takes the theme's background and text colours.
+- **Icons** on a switched-on toggle, and on a highlighted button that's
+  turned off, couldn't be seen. They now follow the theme too.
+
+Still Lockwren's own: the coloured circles with each entry's first letter
+(white on a colour chosen to be readable). The password strength bar uses
+the theme's text colour. Lockwren hasn't been tried with a real contrast theme by a person
+yet.
+
 ## Checked before
 
 While Lockwren was being translated (commit `b151ed7`), the windows were
@@ -121,8 +149,6 @@ never told a hidden password (`Accessibility` and `InputMethods` in
   separate **Accessibility › Text size** setting, because Avalonia, the
   toolkit it's built with, doesn't support it yet. GNOME's **Large Text** on
   Linux hasn't been tried.
-- **High contrast.** Windows' contrast themes haven't been checked.
-  Lockwren's own colours may not follow them.
 - **The focus outline.** It comes from Avalonia's standard theme, which
   draws one around whatever has keyboard focus; text boxes and drop-down
   menus show focus with their border instead. Lockwren doesn't turn either
@@ -136,6 +162,7 @@ never told a hidden password (`Accessibility` and `InputMethods` in
 ```
 dotnet run --project Lockwren.Tests -c Release -- --check-layout
 dotnet run --project Lockwren.Tests -c Release -- --check-layout=de,fi
+dotnet run --project Lockwren.Tests -c Release -- --check-layout=en --contrast=dark
 ```
 
 On Linux without a desktop, put `xvfb-run --auto-servernum` in front. Each
