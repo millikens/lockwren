@@ -116,6 +116,7 @@ internal static partial class Program
 		await Test("A browser goes through the proxy to the real window and its questions", BrowserRealWindow);
 		await Test("Accessibility tools aren't told a hidden password", Accessibility);
 		await Test("Screen readers are told errors and notices as they appear", Announcements);
+		await Test("Typing in a list goes to the row that starts with it", TypingInLists);
 		await Test("Input methods can't read a hidden password", InputMethods);
 		await Test("Toolkit: sizes, bus addresses and network paths are checked", Toolkit);
 		if(bClipboard)
@@ -1798,6 +1799,55 @@ internal static partial class Program
 			await CloseWindow(w2);
 		}
 		finally { Announcer.Said -= a; }
+	}
+
+	private static async Task TypingInLists()
+	{
+		// A letter looks after the chosen row, a word looks from it, both
+		// wrap round, and rows that can't be chosen (null) are passed over
+		string?[] vRows = { "Bank", "Book club", null, "Bookshop", "car" };
+		Check(TypeToFind.Find(vRows, 4, "b", true) == 0 && TypeToFind.Find(vRows, 0, "b", true) == 1 &&
+			TypeToFind.Find(vRows, 1, "b", true) == 3 && TypeToFind.Find(vRows, 3, "B", true) == 0, "a letter again");
+		Check(TypeToFind.Find(vRows, 1, "book", false) == 1 && TypeToFind.Find(vRows, 1, "books", false) == 3 &&
+			TypeToFind.Find(vRows, -1, "C", true) == 4 && TypeToFind.Find(vRows, 0, "x", true) == -1 &&
+			TypeToFind.Find(Array.Empty<string?>(), -1, "a", true) == -1, "a word");
+
+		// The real lists, typed into as a keyboard would
+		string strPath = Create("typing");
+		foreach(string s in new[] { "Bank", "Book club", "Bookshop", "Car" }) AddElsewhere(strPath, s);
+		(MainWindow w, DatabaseViewModel vm, _) = await OpenWindow(strPath);
+		var view = (DatabaseView)Host(w)!;
+		var list = Find<ListBox>(view, "EntryList");
+		Avalonia.Input.IFocusManager fm = w.FocusManager!;
+		void Type(ListBox lb, string s)
+		{
+			var target = fm.GetFocusedElement() is Avalonia.Interactivity.Interactive f && (f == lb || lb.IsVisualAncestorOf((Visual)f)) ? f : lb;
+			target.RaiseEvent(new Avalonia.Input.TextInputEventArgs { RoutedEvent = Avalonia.Input.InputElement.TextInputEvent, Text = s });
+		}
+		string Chosen() => vm.SelectedEntry?.ToString() ?? "(none)";
+		string Focused() => (fm.GetFocusedElement() as ListBoxItem)?.DataContext?.ToString() ?? "(not a row)";
+
+		vm.SelectedEntry = vm.Entries.First(e => e.ToString() == "Car");
+		await Settle();
+		(list.ContainerFromIndex(list.SelectedIndex) as Control)?.Focus(Avalonia.Input.NavigationMethod.Directional);
+		var lSeen = new List<string>();
+		for(int i = 0; i < 4; ++i) { Type(list, "b"); lSeen.Add(Chosen()); }
+		Check(lSeen.SequenceEqual(new[] { "Bank", "Book club", "Bookshop", "Bank" }), "b again and again: " + string.Join(" | ", lSeen));
+		await Task.Delay(1100); // A pause starts a new word
+		foreach(char c in "books") Type(list, c.ToString());
+		Check(Chosen() == "Bookshop" && Focused() == "Bookshop", $"\"books\" typed: chose {Chosen()}, focus on {Focused()}");
+
+		// The groups list passes over its headings, such as "Needs attention"
+		var nav = Find<ListBox>(view, "NavList");
+		vm.SelectedNav = vm.Nav.First(n => n.Kind == NavKind.All);
+		await Settle();
+		(nav.ContainerFromIndex(nav.SelectedIndex) as Control)?.Focus(Avalonia.Input.NavigationMethod.Directional);
+		Type(nav, "n");
+		Check(vm.SelectedNav?.Kind == NavKind.All, "a heading chosen: " + vm.SelectedNav?.Label);
+		await Task.Delay(1100);
+		Type(nav, "w");
+		Check(vm.SelectedNav?.Kind == NavKind.Weak && Focused() == vm.SelectedNav.Label, $"\"w\" typed: chose {vm.SelectedNav?.Label}, focus on {Focused()}");
+		await CloseWindow(w);
 	}
 
 	private static async Task InputMethods()

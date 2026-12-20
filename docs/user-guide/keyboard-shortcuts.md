@@ -24,6 +24,7 @@ Linux, the shortcuts are the same as on Windows.
 | **Delete** | Delete the selected entry (on a Mac, **⌘Delete**) |
 | **Down arrow** | Jump from the search box to the results |
 | **Esc** | Clear the search |
+| **A letter** | In a list, go to the next item that starts with it. Type a whole name quickly to go straight to it |
 
 Ctrl+C and Ctrl+V copy and paste text as usual when you're typing in a box.
 

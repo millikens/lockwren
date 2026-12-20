@@ -39,8 +39,9 @@ passwords and browser integration. Auto-type works on Windows only. See
 ### Can I use Lockwren with only the keyboard, or with a screen reader?
 
 Yes. Tab reaches every button, box and list, and each one has a name for
-screen readers. Notices such as "Password copied" and error messages are
-read out as they appear. [Keyboard shortcuts](keyboard-shortcuts.md) lists
+screen readers. In a list, type a name to go straight to it. Notices such
+as "Password copied" and error messages are read out as they appear.
+[Keyboard shortcuts](keyboard-shortcuts.md) lists
 the quicker ways. These are checked automatically in every language, but
 Lockwren has only been tried briefly with a screen reader (Narrator), and not
 yet with NVDA, VoiceOver or Orca. If something doesn't work, please tell us

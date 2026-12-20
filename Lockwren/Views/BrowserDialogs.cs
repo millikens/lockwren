@@ -70,6 +70,7 @@ public static class BrowserDialogs
 		var w = NewWindow(T("Sign in with a passkey"), 460);
 		var list = new ListBox { MaxHeight = 280 };
 		Avalonia.Automation.AutomationProperties.SetName(list, w.Title);
+		TypeToFind.Attach(list, TypeToFind.FirstLine);
 		foreach(Passkey k in l)
 		{
 			var item = new StackPanel { Spacing = 2, Margin = new Thickness(2, 4), Tag = k };

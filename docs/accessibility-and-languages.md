@@ -59,7 +59,13 @@ What the first run found, and what was done:
   shown beside or above it where there are any.
 - **The group and entry lists read out an internal name**
   ("Lockwren.ViewModels.NavItem") for every row. They now say the group's or
-  entry's name. Typing in those lists to jump to a row uses the same names.
+  entry's name.
+- **Typing in a list did nothing** (found by trying it by hand), though in
+  Windows' own lists it goes to the row that starts with what's typed. The
+  group and entry lists, and the lists to choose an entry or a passkey from,
+  now do this: type a name, or type its first letter again to go on to the
+  next row that starts with it. The row found is chosen and has the focus,
+  so a screen reader says it and the arrow keys carry on from it.
 - **Buttons faded out** between viewing and editing an entry (Edit, Save,
   Cancel, History, Delete, the copy buttons and others) were still offered to
   screen readers. They're now hidden from them until they show.

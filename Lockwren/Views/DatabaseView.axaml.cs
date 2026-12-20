@@ -54,6 +54,9 @@ public partial class DatabaseView : UserControl
 		AutoTypeButton.IsVisible = OperatingSystem.IsWindows(); // Windows only so far
 
 		AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
+		// Typing a name jumps to it; the list's headings are passed over
+		TypeToFind.Attach(NavList, o => o is NavItem { IsSelectable: true } n ? n.Label : null);
+		TypeToFind.Attach(EntryList);
 
 		// The details panel shows the selected entry and edits it in place
 		DetailsPanel.Init(vm.Database);
