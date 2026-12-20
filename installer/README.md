@@ -12,6 +12,10 @@ Lockwren's installers are built by GitHub Actions
 
 Each one carries its own .NET runtime, so nothing needs installing first.
 
+Each Windows build also makes `Lockwren-<version>-win-<arch>.msix` for the
+Microsoft Store (with MakeAppx). It isn't part of the release: see
+[The Microsoft Store](#the-microsoft-store).
+
 ## When they're built
 
 - **Every push to main, and every pull request:** the tests run on Windows,
@@ -60,6 +64,7 @@ runners.
 |---|---|
 | `stage.sh <rid> <folder>` | Builds the app for one platform (`win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `osx-x64`, `osx-arm64`) into a folder with its runtime, the browser proxy and the licences. Runs anywhere with the .NET 11 SDK (on Windows, in Git Bash). |
 | `windows/lockwren.iss` | The Inno Setup script. It installs for the current user without admin rights, or for everyone if chosen. |
+| `windows/make-msix.ps1` | Packs a staged folder into the Store's `.msix`, with `windows/msix/AppxManifest.xml` and logos made from `branding/lockwren`. `-TestSign` adds a copy signed with a self-signed certificate, for installing it on a test PC. Windows only. |
 | `macos/make-dmg.sh` | Wraps the folder in `Lockwren.app`, signs it ad hoc and makes the `.dmg`. macOS only. |
 | `macos/smoke-test.sh <dmg> <arch>` | Opens a `.dmg`, checks the app in it and starts it with a made-up home folder. macOS only. [macos/TESTING.md](macos/TESTING.md) has the checks a person still makes on a real Mac. |
 | `linux/make-packages.sh` | Makes the `.deb` (installs to `/opt/lockwren`, starts as `lockwren`) and the `.tar.gz`. Linux only. |
@@ -80,7 +85,85 @@ Lockwren uses no NuGet packages. A self-contained build does download
 Microsoft's own .NET runtime packs and the trimming tool for the proxy, from
 nuget.org: they're the .NET runtime itself, as `dotnet` installs it. On
 Windows, Inno Setup comes from the runner image, or Chocolatey if it isn't
-there.
+there. `make-msix.ps1` downloads Microsoft's
+`Microsoft.Windows.SDK.BuildTools` package from nuget.org for MakeAppx,
+MakePri and SignTool, at a fixed version, and refuses it if its SHA-512
+isn't the one in the script.
+
+## The Microsoft Store
+
+Issue [#24](https://github.com/millikens/lockwren/issues/24) tracks putting
+Lockwren in the Microsoft Store. Microsoft signs the MSIX packages it
+publishes, so installing from the Store shows no SmartScreen warning, and
+Store installs update themselves.
+
+### How the Store build differs
+
+It's the same staged build as the installer, packed differently. In
+`windows/msix/AppxManifest.xml`:
+
+- **`runFullTrust`:** Lockwren runs as an ordinary desktop program, as it does
+  from the installer.
+- **`unvirtualizedResources`, with registry and file write virtualization
+  off:** by default an MSIX app's writes to `HKEY_CURRENT_USER` and AppData
+  go to a private copy only it sees. The browsers would then never find
+  Lockwren's registration, and its settings would differ from the installer
+  build's. With virtualization off, settings stay in `%APPDATA%\Lockwren`,
+  the proxy copy in `%LOCALAPPDATA%\Lockwren` and the browsers' keys in the
+  real registry, so switching between the two builds keeps everything.
+- **Windows 10 2004 or later:** turning virtualization off needs 1903, and
+  every Windows 10 Microsoft still supports (22H2) is newer than 2004.
+- **Languages:** the package declares only `en-us`, so the Store listing can
+  start in English. Lockwren itself still follows the system language.
+
+MSIX has no uninstall step, so removing the Store app can't run
+`Lockwren.exe --unregister-browsers` the way the installer's uninstaller
+does. Turning browser integration off in Lockwren first does the same. If
+it's left on, the browsers keep a registration that starts the proxy copy,
+which finds no Lockwren to answer.
+
+### Setting up the Store (once)
+
+1. Make a free individual developer account on the Microsoft Store
+   developer site (**Get started for free**). Microsoft checks
+   an ID and a selfie.
+2. Reserve the name **Lockwren**. Under **Product identity**, copy
+   `Package/Identity/Name`, `Package/Identity/Publisher` and
+   `Package/Properties/PublisherDisplayName` into the defaults at the top of
+   `windows/make-msix.ps1`. Until then it uses placeholders, which the Store
+   refuses.
+3. Fill in the listing: description, screenshots, the privacy policy
+   (https://lockwren.org/privacy.html), and in the licence terms the GPL-2.0
+   with a link to the source.
+4. In **Submission options › Restricted capabilities**, explain the two
+   capabilities. For example:
+   - `runFullTrust`: "Lockwren is a desktop password manager built with
+     Avalonia and .NET. It runs as a full-trust desktop app, as its own
+     installer build does."
+   - `unvirtualizedResources`: "Lockwren's browser integration registers a
+     native messaging host for Chrome, Edge and Firefox in
+     HKCU\Software\…\NativeMessagingHosts and writes its manifest under
+     %LOCALAPPDATA%\Lockwren. Browsers read these from outside the package,
+     so the writes must not be virtualized. Its settings are shared with the
+     installer build in %APPDATA%\Lockwren."
+
+### Each release
+
+1. After tagging, open the tag's run in the Actions tab and download
+   `store-win-x64` and `store-win-arm64` under **Artifacts**.
+2. In Partner Center, start a new submission, upload both `.msix` files
+   under **Packages**, and submit.
+
+The Store wants a version newer than the last one it published. The script
+uses `<Version>` from `Directory.Build.props` plus `.0`, such as `26.3.0.0`.
+
+To try a package on a test PC first, run `make-msix.ps1` with `-TestSign`.
+In an admin PowerShell, add `Lockwren-msix-test.cer` to Local Machine ›
+Trusted People
+(`Import-Certificate -FilePath Lockwren-msix-test.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople`),
+then open the `-test.msix`. CI does this on x64 with every build: it
+installs the package, checks that a registry write from inside it reaches
+the real registry, starts Lockwren and uninstalls it.
 
 ## Signing
 

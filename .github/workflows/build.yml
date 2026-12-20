@@ -9,6 +9,9 @@
 #   installer and their SHA-256 checksums, to check and publish by hand. The
 #   tag must match <Version> in Directory.Build.props.
 #
+# Each Windows build also makes an MSIX package for the Microsoft Store,
+# kept with the run (store-win-*) but not put in the release.
+#
 # The installers aren't code-signed yet. See installer/README.md.
 name: Build
 
@@ -171,6 +174,49 @@ jobs:
         with:
           name: lockwren-win-${{ matrix.arch }}
           path: _out/*
+          retention-days: 14
+          if-no-files-found: error
+      # The MSIX package for the Microsoft Store (installer/README.md). It's
+      # unsigned, as the Store wants it, so it isn't part of the release.
+      - name: Make the Store package
+        shell: pwsh
+        run: >-
+          installer\windows\make-msix.ps1 -Source _stage -Arch ${{ matrix.arch }}
+          -Version ${{ needs.version.outputs.numeric }} -Out _msix -TestSign
+      # Installs the test-signed copy, starts Lockwren from it, checks that a
+      # registry write from inside the package reaches the real registry (the
+      # browsers must see Lockwren's registration), and uninstalls
+      - name: Install the Store package and start Lockwren
+        if: matrix.arch == 'x64'
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Import-Certificate -FilePath _msix\Lockwren-msix-test.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+          Add-AppxPackage (Get-ChildItem _msix\*-test.msix).FullName
+          $pkg = Get-AppxPackage -Name Lockwren.Lockwren
+          if (-not $pkg) { throw 'The package was not installed' }
+          $key = 'HKCU:\Software\LockwrenMsixCheck'
+          Invoke-CommandInDesktopPackage -PackageFamilyName $pkg.PackageFamilyName -AppId Lockwren `
+            -Command "$env:SystemRoot\System32\reg.exe" -Args 'add HKCU\Software\LockwrenMsixCheck /f'
+          for ($i = 0; $i -lt 30 -and -not (Test-Path $key); $i++) { Start-Sleep 1 }
+          if (-not (Test-Path $key)) { throw 'A registry write from inside the package was virtualized' }
+          Remove-Item $key
+          Get-Process Lockwren -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Process "shell:AppsFolder\$($pkg.PackageFamilyName)!Lockwren"
+          for ($i = 0; $i -lt 30 -and -not (Get-Process Lockwren -ErrorAction SilentlyContinue); $i++) { Start-Sleep 1 }
+          $p = Get-Process Lockwren -ErrorAction SilentlyContinue
+          if (-not $p) { throw "Lockwren didn't start from the package" }
+          Start-Sleep 5
+          if ($p.HasExited) { throw "Lockwren exited soon after starting ($($p.ExitCode))" }
+          if ($p.Path -notlike "$($pkg.InstallLocation)*") { throw "Lockwren ran from $($p.Path), not from the package" }
+          Stop-Process $p -Force
+          Remove-AppxPackage $pkg.PackageFullName
+          if (Get-AppxPackage -Name Lockwren.Lockwren) { throw 'The package is still installed' }
+          'Installed, started and uninstalled cleanly'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: store-win-${{ matrix.arch }}
+          path: _msix/Lockwren-*-win-${{ matrix.arch }}.msix
           retention-days: 14
           if-no-files-found: error
 
