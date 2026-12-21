@@ -38,6 +38,7 @@ public static class Icons
 	public static readonly Geometry Key = Geometry.Parse("M6.5,6.5 A3.5,3.5 0 1 1 6.49,6.5 Z M9.5,11.5 L17,11.5 M14.5,11.5 V14.5 M17,11.5 V14");
 	public static readonly Geometry Check = Geometry.Parse("M3.5,10.5 L8,15 L16.5,5.5");
 	public static readonly Geometry ChevronDown = Geometry.Parse("M5,8 L10,13 L15,8");
+	public static readonly Geometry ChevronRight = Geometry.Parse("M8,5 L13,10 L8,15");
 	public static readonly Geometry Globe = Geometry.Parse("M12,3 A9,9 0 1 1 11.99,3 Z M3,12 H21 M12,3 C9,6 9,18 12,21 M12,3 C15,6 15,18 12,21");
 	// Windows Hello: a face in a scanning frame. Touch ID: a fingerprint.
 	public static readonly Geometry FaceScan = Geometry.Parse("M4,8 V5 A1,1 0 0 1 5,4 H8 M16,4 H19 A1,1 0 0 1 20,5 V8 M20,16 V19 A1,1 0 0 1 19,20 H16 M8,20 H5 A1,1 0 0 1 4,19 V16 M9,9.5 V10.5 M15,9.5 V10.5 M9,14.5 A4,4 0 0 0 15,14.5");

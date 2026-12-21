@@ -177,10 +177,10 @@ public partial class MainWindow : Window
 				m_settings.AutoSave = vm.AutoSave;
 				m_settings.Save();
 			}
-			else if(e.PropertyName == nameof(DatabaseViewModel.IsEditing) && !vm.IsEditing && m_bAskAboutConflict)
+			else if(e.PropertyName == nameof(DatabaseViewModel.IsEditing) && !vm.IsEditing && m_conflicts.Count > 0)
 				Dispatcher.UIThread.Post(AskAboutConflict); // Waited for the editor to close
 		};
-		vm.ConflictFound += () => { m_bAskAboutConflict = true; AskAboutConflict(); };
+		WatchConflicts(vm);
 		Title = vm.WindowTitle;
 
 		m_view = new DatabaseView(vm) { ResolveConflict = ResolveConflictAsync, AutoTypeTrust = m_autoTypeTrust };
@@ -204,12 +204,21 @@ public partial class MainWindow : Window
 		_ = AfterOpenAsync(vm);
 	}
 
+	/// <summary>An automatic save of this database found the file changed elsewhere.</summary>
+	private void WatchConflicts(DatabaseViewModel vm) =>
+		vm.ConflictFound += () => { m_conflicts.Add(vm); AskAboutConflict(); };
+
+	/// <summary>Every database open in the window, the home first.</summary>
+	private IEnumerable<DatabaseViewModel> OpenVms => m_vm?.OpenDatabases ?? Enumerable.Empty<DatabaseViewModel>();
+	private bool AnyModified => OpenVms.Any(v => v.IsModified);
+	private bool IsOpen(DatabaseViewModel vm) => OpenVms.Contains(vm);
+
 	private async Task AfterOpenAsync(DatabaseViewModel vm)
 	{
 		await CheckKeySettingsAsync(vm);
 		// A save that wrote in place and never finished leaves its copy of the
 		// version before; the user may need it, so it's never just deleted
-		if(m_vm != vm || m_cover != null || DatabaseFile.LeftoverCopy(vm.FilePath) is not string strCopy) return;
+		if(!IsOpen(vm) || m_cover != null || DatabaseFile.LeftoverCopy(vm.FilePath) is not string strCopy) return;
 		await Dialogs.AskAsync(this, T("A save didn't finish"),
 			T("Lockwren found {0} next to this database: a copy of it kept while saving, left behind because that save didn't finish. If this database is missing something, the copy may have it: it opens like any database (rename it to end in .kdbx). Once you're sure nothing is missing, you can delete it.",
 				Path.GetFileName(strCopy)),
@@ -228,7 +237,7 @@ public partial class MainWindow : Window
 		string? strChoice = await Dialogs.AskAsync(this, T("Strengthen this database?"),
 			T("Its settings make it easier than it should be to guess the master password if someone gets hold of the file. Lockwren can switch it to the current recommended settings. Your master password stays the same; other apps that open this file need to support KDBX 4 (KeePass 2.35 or later)."),
 			strStrengthen, T("Not now"), strDontAsk);
-		if(strChoice == strStrengthen && m_vm == vm)
+		if(strChoice == strStrengthen && IsOpen(vm))
 		{
 			vm.Database.KdfParameters = new Argon2Kdf(Argon2Type.ID).GetDefaultParameters();
 			vm.IsModified = true;
@@ -254,7 +263,7 @@ public partial class MainWindow : Window
 		if(!await SaveBeforeKeyChangeAsync(vm)) return;
 
 		MasterKeyChoice? c = await MasterKeyDialog.ShowAsync(this, vm.Database.MasterKey, Path.GetFileNameWithoutExtension(vm.FileName));
-		if(c == null || m_vm != vm || m_cover != null) return; // Cancelled, or locked meanwhile
+		if(c == null || !IsOpen(vm) || m_cover != null) return; // Cancelled, or locked meanwhile
 
 		string? strError = await ApplyMasterKeyAsync(vm, c.Key);
 		if(strError != null)
@@ -272,7 +281,7 @@ public partial class MainWindow : Window
 	{
 		if(!vm.CanSave) return true;
 		try { await vm.SaveAsync(); return true; }
-		catch(DatabaseChangedException) { return await ResolveConflictAsync(); }
+		catch(DatabaseChangedException) { return await ResolveConflictAsync(vm); }
 		catch(Exception ex)
 		{
 			await Dialogs.ShowErrorAsync(this, T("Save your changes first"),
@@ -341,10 +350,12 @@ public partial class MainWindow : Window
 	{
 		if(OperatingSystem.IsWindows()) WinAutoType.Cancel();
 		DatabaseViewModel? vm = m_vm;
+		List<DatabaseViewModel> lOpen = OpenVms.ToList();
 		m_vm = null;
 		m_view = null;
 		m_cover = null;
-		m_bAskAboutConflict = false;
+		m_conflicts.Clear();
+		foreach(DatabaseViewModel v in lOpen) if(v != vm) v.Close();
 		vm?.Close();
 		UpdateBrowsers();
 
@@ -409,30 +420,40 @@ public partial class MainWindow : Window
 		await FinishCoverAsync();
 		if(m_vm != vm || m_cover != cover || m_nBusy > 0) return;
 
-		string strBase = vm.FilePath.EndsWith(".kdbx", StringComparison.OrdinalIgnoreCase) ? vm.FilePath[..^5] : vm.FilePath;
-		string strCopy = strBase + " (unsaved changes).kdbx";
-		for(int i = 2; File.Exists(strCopy); ++i) strCopy = $"{strBase} (unsaved changes {i}).kdbx";
-
-		SetBusy(true);
-		vm.PauseAutoSave(true);
-		try
+		// Every database with changes left gets its copy, each locked with its own key
+		var lCopies = new List<string>();
+		foreach(DatabaseViewModel v in OpenVms.Where(v => v.IsModified).ToList())
 		{
-			await vm.WhenSavedAsync();
-			PwDatabase pd = vm.Database;
-			await Task.Run(() => pd.SaveAs(IOConnectionInfo.FromPath(strCopy), false, null));
+			string strBase = v.FilePath.EndsWith(".kdbx", StringComparison.OrdinalIgnoreCase) ? v.FilePath[..^5] : v.FilePath;
+			string strCopy = strBase + " (unsaved changes).kdbx";
+			for(int i = 2; File.Exists(strCopy); ++i) strCopy = $"{strBase} (unsaved changes {i}).kdbx";
+
+			SetBusy(true);
+			v.PauseAutoSave(true);
+			try
+			{
+				await v.WhenSavedAsync();
+				PwDatabase pd = v.Database;
+				await Task.Run(() => pd.SaveAs(IOConnectionInfo.FromPath(strCopy), false, null));
+			}
+			catch(Exception) { return; } // Stays covered: closing now would lose the changes
+			finally { v.PauseAutoSave(false); SetBusy(false); }
+			if(m_vm != vm || m_cover != cover) return;
+			lCopies.Add(strCopy);
 		}
-		catch(Exception) { return; } // Stays covered: closing now would lose the changes
-		finally { vm.PauseAutoSave(false); SetBusy(false); }
-		if(m_vm != vm || m_cover != cover) return;
+		if(lCopies.Count == 0) return;
 
 		bool bLostEdit = vm.IsEditing && m_view?.HasUnsavedEdit == true;
 		CloseDatabase();
 		cover.EndCover();
-		cover.ShowNotice(bLostEdit
+		string strCopy0 = lCopies[0];
+		if(lCopies.Count > 1)
+			cover.ShowNotice(T("Changes that couldn't be saved are in copies next to the databases, each named “… (unsaved changes).kdbx” and locked with its database's own master password. Open them to bring the changes back."));
+		else cover.ShowNotice(bLostEdit
 			? T("Changes that couldn't be saved are in “{0}” next to the database, locked with the same master password. Open it to bring them back. The entry that was being edited isn't in it.",
-				Path.GetFileName(strCopy))
+				Path.GetFileName(strCopy0))
 			: T("Changes that couldn't be saved are in “{0}” next to the database, locked with the same master password. Open it to bring them back.",
-				Path.GetFileName(strCopy)));
+				Path.GetFileName(strCopy0)));
 	}
 
 	/// <summary>Closes the database behind the lock screen once everything is saved.</summary>
@@ -442,13 +463,15 @@ public partial class MainWindow : Window
 		UnlockView? cover = m_cover;
 		if(vm == null || cover == null || vm.IsEditing) return;
 
-		if(vm.IsModified && vm.AutoSave && !vm.IsConflict)
+		foreach(DatabaseViewModel v in OpenVms.ToList())
 		{
-			try { await vm.SaveAsync(); }
-			catch(DatabaseChangedException) { m_bAskAboutConflict = true; }
+			if(!v.IsModified || !v.AutoSave || v.IsConflict) continue;
+			try { await v.SaveAsync(); }
+			catch(DatabaseChangedException) { m_conflicts.Add(v); }
 			catch(Exception) { } // Stays covered; tried again later
+			if(m_vm != vm || m_cover != cover) return;
 		}
-		if(vm.IsModified || m_vm != vm || m_cover != cover) return;
+		if(AnyModified || m_vm != vm || m_cover != cover) return;
 
 		CloseDatabase();
 		cover.EndCover();
@@ -459,7 +482,8 @@ public partial class MainWindow : Window
 	private async Task<bool> ConfirmUnsavedAsync(string strAction)
 	{
 		bool bLock = strAction == "lock"; // Else "close"
-		bool bAutoSaveFailed = false;
+		var failed = new HashSet<DatabaseViewModel>();
+		var letGo = new HashSet<DatabaseViewModel>(); // "Don't save"
 		while(m_vm != null)
 		{
 			if(m_vm.IsEditing)
@@ -475,33 +499,36 @@ public partial class MainWindow : Window
 				}
 				m_view?.CancelEdit();
 			}
-			if(!m_vm.IsModified) return true;
+			// Each database with changes in turn
+			DatabaseViewModel? vm = OpenVms.FirstOrDefault(v => v.IsModified && !letGo.Contains(v));
+			if(vm == null) return true;
+			bool bAutoSaveFailed = failed.Contains(vm);
 
 			// Auto-save: write what's pending now; only ask if that fails
-			if(!m_vm.AutoSave || bAutoSaveFailed)
+			if(!vm.AutoSave || bAutoSaveFailed)
 			{
 				string strSave = T("Save"), strDontSave = T("Don't save");
 				string? strChoice = await Dialogs.AskAsync(this, T("Save changes?"),
-					bLock ? T("{0} has unsaved changes. Save them before you lock?", m_vm.FileName)
-						: T("{0} has unsaved changes. Save them before you close?", m_vm.FileName),
+					bLock ? T("{0} has unsaved changes. Save them before you lock?", vm.FileName)
+						: T("{0} has unsaved changes. Save them before you close?", vm.FileName),
 					strSave, strDontSave, T("Cancel"));
-				if(strChoice == strDontSave) return true;
+				if(strChoice == strDontSave) { letGo.Add(vm); continue; }
 				if(strChoice != strSave) return false;
 			}
 
-			try { await m_vm.SaveAsync(); } // Then round again, in case something changed meanwhile
+			try { await vm.SaveAsync(); } // Then round again, in case something changed meanwhile
 			catch(DatabaseChangedException)
 			{
-				if(!await ResolveConflictAsync()) bAutoSaveFailed = true;
+				if(!await ResolveConflictAsync(vm)) failed.Add(vm);
 			}
 			catch(Exception ex)
 			{
-				if(!m_vm.AutoSave || bAutoSaveFailed)
+				if(!vm.AutoSave || bAutoSaveFailed)
 				{
 					await Dialogs.ShowErrorAsync(this, T("Couldn't save"), ex.Message);
 					return false;
 				}
-				bAutoSaveFailed = true;
+				failed.Add(vm);
 			}
 		}
 		return true;
@@ -519,7 +546,7 @@ public partial class MainWindow : Window
 		base.OnClosing(e);
 		if(m_bCloseConfirmed) return;
 
-		if(m_vm is { IsSaving: true } vmSaving)
+		if(OpenVms.FirstOrDefault(v => v.IsSaving) is DatabaseViewModel vmSaving)
 		{
 			// Let the save finish first: the process ending mid-write would lose it
 			e.Cancel = true;
@@ -541,13 +568,13 @@ public partial class MainWindow : Window
 				T("Lockwren is still working, for example opening or merging a file. Quit anyway? Changes that aren't saved yet are lost."),
 				T("Keep working"), strQuitAnyway);
 			m_bAskingToQuit = false;
-			if(strQuit != strQuitAnyway || m_vm?.IsSaving == true) return;
+			if(strQuit != strQuitAnyway || OpenVms.Any(v => v.IsSaving)) return;
 			await SecureClipboard.Instance.ClearNowAsync();
 			m_bCloseConfirmed = true;
 			Close();
 			return;
 		}
-		if(m_vm == null || (!m_vm.IsModified && !m_vm.IsEditing))
+		if(m_vm == null || (!AnyModified && !m_vm.IsEditing))
 		{
 			Task<bool> t = SecureClipboard.Instance.ClearAsync();
 			if(t.IsCompletedSuccessfully && t.Result) return;
@@ -567,27 +594,31 @@ public partial class MainWindow : Window
 
 	// ---- File changed elsewhere ----------------------------------------
 
-	private bool m_bAskAboutConflict;
+	// Databases whose automatic save found the file changed elsewhere
+	private readonly HashSet<DatabaseViewModel> m_conflicts = new();
 
 	/// <summary>Asks about a change an automatic save came across, once the
 	/// user isn't in the middle of something.</summary>
 	private async void AskAboutConflict()
 	{
-		if(!m_bAskAboutConflict || m_vm == null || m_vm.IsEditing || m_cover != null || m_nBusy > 0) return;
-		m_bAskAboutConflict = false;
-		if(m_vm.IsConflict) await ResolveConflictAsync();
+		while(m_conflicts.Count > 0)
+		{
+			if(m_vm == null || m_vm.IsEditing || m_cover != null || m_nBusy > 0) return;
+			DatabaseViewModel vm = m_conflicts.First();
+			m_conflicts.Remove(vm);
+			if(IsOpen(vm) && vm.IsConflict && !await ResolveConflictAsync(vm)) return;
+		}
 	}
 
-	private async Task<bool> ResolveConflictAsync()
+	private async Task<bool> ResolveConflictAsync(DatabaseViewModel vm)
 	{
-		DatabaseViewModel? vm = m_vm;
-		if(vm == null || m_bResolving) return false;
+		if(!IsOpen(vm) || m_bResolving) return false;
 		m_bResolving = true;
 		SetBusy(true);
 		try
 		{
 			string strMerge = T("Merge"), strOverwrite = T("Overwrite");
-			while(m_vm == vm)
+			while(IsOpen(vm))
 			{
 				string? strChoice = await Dialogs.AskAsync(this, T("This file was changed somewhere else"),
 					T("Another program or device has saved {0} since you opened it. Merging keeps the changes from both. Overwriting replaces the file with what you have here, and what was changed elsewhere is lost.",
@@ -599,7 +630,7 @@ public partial class MainWindow : Window
 					{
 						// The other version's settings may have been changed to
 						// hold Lockwren for hours while it's opened
-						if(!await AcceptKdfCostAsync(vm.Database.IOConnectionInfo.Path, vm.Database) || m_vm != vm) return false;
+						if(!await AcceptKdfCostAsync(vm.Database.IOConnectionInfo.Path, vm.Database) || !IsOpen(vm)) return false;
 						await vm.MergeFromDiskAsync();
 					}
 					else if(strChoice == strOverwrite) await vm.IgnoreDiskChangesAsync();

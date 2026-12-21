@@ -27,10 +27,111 @@ public sealed class DatabaseViewModel : ObservableObject
 
 	public string DatabaseName => string.IsNullOrEmpty(Database.Name) ? Path.GetFileNameWithoutExtension(FilePath) : Database.Name;
 	public string FileName => Path.GetFileName(FilePath);
-	public string WindowTitle => (m_bModified ? "*" : string.Empty) + FileName + " – Lockwren";
+	public string WindowTitle => (AnyModified ? "*" : string.Empty) + FileName + " – Lockwren";
 
-	public DatabaseViewModel(PwDatabase pd, string strPath)
+	// ---- Several databases ---------------------------------------------
+	// The first database opened is the home: it holds the window's sidebar,
+	// list and selection, made from every database open beside it. Each
+	// database keeps its own file, saving, key and settings.
+
+	private readonly DatabaseViewModel? m_home;
+	private readonly List<DatabaseSlot> m_lSlots = new List<DatabaseSlot>();
+
+	public DatabaseViewModel Home => m_home ?? this;
+	public bool IsHome => m_home == null;
+
+	/// <summary>Every database in the window, open or locked; the home is first.</summary>
+	public List<DatabaseSlot> Slots => Home.m_lSlots;
+	public bool IsMulti => Slots.Count > 1;
+	public IEnumerable<DatabaseViewModel> OpenDatabases => Slots.Where(s => s.Vm != null).Select(s => s.Vm!);
+	public DatabaseSlot? SlotOf(DatabaseViewModel vm) => Slots.FirstOrDefault(s => s.Vm == vm);
+
+	/// <summary>The database that holds the group (the home if none does).</summary>
+	public DatabaseViewModel OwnerOf(PwGroup pg)
 	{
+		PwGroup pgRoot = pg;
+		while(pgRoot.ParentGroup != null) pgRoot = pgRoot.ParentGroup;
+		foreach(DatabaseViewModel vm in OpenDatabases)
+			if(vm.Database.RootGroup == pgRoot) return vm;
+		return Home;
+	}
+
+	public DatabaseViewModel OwnerOf(PwEntry pe) => pe.ParentGroup != null ? OwnerOf(pe.ParentGroup) : Home;
+
+	/// <summary>Records a change to a database; any undo on offer lapses.</summary>
+	public void Changed(DatabaseViewModel owner) => owner.IsModified = true;
+
+	/// <summary>The databases whose save state the toolbar shows: all of them, from the home.</summary>
+	private IEnumerable<DatabaseViewModel> SaveScope => IsHome ? OpenDatabases.DefaultIfEmpty(this) : new[] { this };
+	private bool AnyModified => SaveScope.Any(v => v.m_bModified);
+	private string? FirstSaveError => SaveScope.Select(v => v.m_strSaveError).FirstOrDefault(s => s != null);
+
+	/// <summary>Saves every database with changes; Ctrl+S and the toolbar.
+	/// onError is told of each that fails, and the others are still saved.</summary>
+	public async Task SaveAllAsync(Func<DatabaseViewModel, Exception, Task> onError)
+	{
+		foreach(DatabaseViewModel vm in OpenDatabases.ToList())
+		{
+			if(!vm.m_bModified && vm.m_strSaveError == null) continue;
+			try { await vm.SaveAsync(); }
+			catch(Exception ex) { await onError(vm, ex); }
+		}
+	}
+
+	/// <summary>Opens another database beside this one.</summary>
+	public DatabaseViewModel AddDatabase(PwDatabase pd, string strPath, DatabaseSlot? slot = null)
+	{
+		var vm = new DatabaseViewModel(pd, strPath, Home) { AutoSave = Home.AutoSave };
+		if(slot != null && Slots.Contains(slot)) { slot.Vm = vm; slot.Problem = null; }
+		else Slots.Add(new DatabaseSlot(strPath, vm));
+		Home.Reload();
+		Home.Raise(nameof(IsMulti));
+		return vm;
+	}
+
+	/// <summary>A place in the sidebar for a database not unlocked yet.</summary>
+	public DatabaseSlot AddLocked(string strPath)
+	{
+		DatabaseSlot? slot = Slots.FirstOrDefault(s => s.IsPath(strPath));
+		if(slot != null) return slot;
+		slot = new DatabaseSlot(strPath);
+		Slots.Add(slot);
+		Home.Reload();
+		Home.Raise(nameof(IsMulti));
+		return slot;
+	}
+
+	/// <summary>Closes a database opened beside the home, or takes a locked
+	/// one out of the sidebar. bKeepPlace leaves it there, locked.</summary>
+	public void RemoveDatabase(DatabaseSlot slot, bool bKeepPlace = false)
+	{
+		if(slot == Slots[0]) return;
+		DatabaseViewModel? vm = slot.Vm;
+		slot.Vm = null;
+		if(!bKeepPlace) Slots.Remove(slot);
+		if(vm != null && SelectedEntry?.Owner == vm) SelectedEntry = null;
+		vm?.Close();
+		Home.Reload();
+		Home.Raise(nameof(IsMulti));
+	}
+
+	/// <summary>A locked database's section is selected: the window shows
+	/// its unlock form in place of the list.</summary>
+	public DatabaseSlot? SelectedLockedSlot =>
+		m_navSelected is { Kind: NavKind.Database, Slot: { IsOpen: false } s } ? s : null;
+
+	/// <summary>The database new entries and groups go into for the current
+	/// view: the selected section's, else the home.</summary>
+	public DatabaseViewModel CurrentDatabase =>
+		m_navSelected?.Slot?.Vm ?? m_navSelected?.Owner ??
+		(m_navSelected?.Group is PwGroup pg ? OwnerOf(pg) : this);
+
+	public DatabaseViewModel(PwDatabase pd, string strPath) : this(pd, strPath, null) { }
+
+	private DatabaseViewModel(PwDatabase pd, string strPath, DatabaseViewModel? home)
+	{
+		m_home = home;
+		if(home == null) m_lSlots.Add(new DatabaseSlot(strPath, this));
 		Database = pd;
 		FilePath = strPath;
 		DatabaseFile.UseSafeSaves(pd);
@@ -43,7 +144,7 @@ public sealed class DatabaseViewModel : ObservableObject
 		m_undoTimer.Tick += (_, _) => { m_undoTimer.Stop(); SetUndo(null, null); };
 		m_statusTimer = new DispatcherTimer();
 		m_statusTimer.Tick += (_, _) => { m_statusTimer.Stop(); StatusMessage = null; };
-		Reload();
+		if(home == null) Reload();
 	}
 
 	// ---- Saving --------------------------------------------------------
@@ -69,6 +170,7 @@ public sealed class DatabaseViewModel : ObservableObject
 		set
 		{
 			if(!Set(ref m_bAutoSave, value)) return;
+			if(IsHome) foreach(DatabaseViewModel vm in OpenDatabases) if(vm != this) vm.AutoSave = value;
 			RaiseSaveState();
 			if(value && m_bModified) m_saveTimer.Start();
 			else { m_saveTimer.Stop(); m_retryTimer.Stop(); }
@@ -89,18 +191,19 @@ public sealed class DatabaseViewModel : ObservableObject
 	/// auto-save it reports the state instead.</summary>
 	public string SaveLabel =>
 		!m_bAutoSave ? T("Save") :
-		m_strSaveError != null ? T("Retry save") :
-		m_bModified ? T("Saving…") : T("Saved");
-	public bool CanSave => m_bModified || m_strSaveError != null;
-	public bool ShowSavedTick => m_bAutoSave && !m_bModified && m_strSaveError == null;
+		FirstSaveError != null ? T("Retry save") :
+		AnyModified ? T("Saving…") : T("Saved");
+	public bool CanSave => AnyModified || FirstSaveError != null;
+	public bool ShowSavedTick => m_bAutoSave && !AnyModified && FirstSaveError == null;
 	public string SaveTip =>
-		m_strSaveError != null ? T("Couldn't save: {0}", m_strSaveError) :
+		FirstSaveError is string strError ? T("Couldn't save: {0}", strError) :
 		m_bAutoSave ? T("Changes are saved automatically (Ctrl+S saves now)") : T("Save changes (Ctrl+S)");
 
 	private void RaiseSaveState()
 	{
 		Raise(nameof(SaveLabel)); Raise(nameof(CanSave)); Raise(nameof(SaveTip));
 		Raise(nameof(IsSaving)); Raise(nameof(SaveError)); Raise(nameof(ShowSavedTick));
+		if(m_home != null) { m_home.RaiseSaveState(); m_home.Raise(nameof(WindowTitle)); }
 	}
 
 	/// <summary>Writes the file on a worker thread; call from the UI thread.
@@ -176,7 +279,7 @@ public sealed class DatabaseViewModel : ObservableObject
 		catch(DatabaseChangedException) { ConflictFound?.Invoke(); }
 		catch(Exception ex)
 		{
-			if(ex.Message != strErrorBefore) StatusMessage = T("Couldn't save: {0}", ex.Message);
+			if(ex.Message != strErrorBefore) Home.StatusMessage = IsHome ? T("Couldn't save: {0}", ex.Message) : T("Couldn't save {0}: {1}", DatabaseName, ex.Message);
 			if(!m_bClosed) m_retryTimer.Start(); // E.g. a network drive that comes back
 		}
 	}
@@ -239,6 +342,21 @@ public sealed class DatabaseViewModel : ObservableObject
 	private Action? m_undoNext; // Set by the last change that can be undone
 	private Action? m_undo;     // Offered in the status bar
 	private string? m_strUndoMessage;
+	private DatabaseViewModel[] m_undoNextOwners = Array.Empty<DatabaseViewModel>();
+	private DatabaseViewModel[] m_undoOwners = Array.Empty<DatabaseViewModel>();
+
+	/// <summary>What undoes the change just made, and the databases it changes back.</summary>
+	private void SetUndoNext(Action a, params DatabaseViewModel[] owners)
+	{
+		m_undoNext = a;
+		m_undoNextOwners = owners;
+	}
+
+	private void ClearUndo()
+	{
+		m_undoNext = null;
+		SetUndo(null, null);
+	}
 
 	/// <summary>Shows a status message for the change just made, with an Undo
 	/// link for a few seconds if that change can be undone.</summary>
@@ -246,7 +364,9 @@ public sealed class DatabaseViewModel : ObservableObject
 	{
 		Action? a = m_undoNext;
 		m_undoNext = null;
+		DatabaseViewModel[] owners = m_undoNextOwners;
 		SetUndo(a, a != null ? strMessage : null);
+		m_undoOwners = owners;
 		StatusMessage = null; // So the same message again (e.g. a second move) restarts its timer
 		StatusMessage = strMessage;
 		if(a != null) { m_undoTimer.Stop(); m_undoTimer.Start(); }
@@ -261,7 +381,9 @@ public sealed class DatabaseViewModel : ObservableObject
 		if(a == null) return false;
 		SetUndo(null, null);
 		a();
-		IsModified = true;
+		DatabaseViewModel[] owners = m_undoOwners;
+		if(owners.Length == 0) owners = new[] { this };
+		foreach(DatabaseViewModel vm in owners) vm.IsModified = true;
 		Reload();
 		StatusMessage = T("Undone.");
 		return true;
@@ -301,7 +423,7 @@ public sealed class DatabaseViewModel : ObservableObject
 		set
 		{
 			if(value != null && !value.IsSelectable) return; // Headers
-			if(Set(ref m_navSelected, value)) { if(value != null && m_strSearch.Length > 0) SearchText = string.Empty; else ApplyFilter(); }
+			if(Set(ref m_navSelected, value)) { if(value != null && m_strSearch.Length > 0) SearchText = string.Empty; else ApplyFilter(); Raise(nameof(SelectedLockedSlot)); }
 		}
 	}
 
@@ -353,8 +475,7 @@ public sealed class DatabaseViewModel : ObservableObject
 			if(value)
 			{
 				++m_uChange;
-				m_undoNext = null;
-				SetUndo(null, null);
+				Home.ClearUndo();
 				if(m_bAutoSave) { m_saveTimer.Stop(); m_saveTimer.Start(); }
 			}
 			if(Set(ref m_bModified, value)) { Raise(nameof(WindowTitle)); RaiseSaveState(); }
@@ -396,24 +517,41 @@ public sealed class DatabaseViewModel : ObservableObject
 	public PwGroup? RecycleBin =>
 		Database.RecycleBinEnabled ? Database.RootGroup.FindGroup(Database.RecycleBinUuid, true) : null;
 
-	/// <summary>Group that new entries go into for the current view.</summary>
+	/// <summary>Group that new entries go into for the current view: the
+	/// selected group, the top of the selected database, or the home's top.</summary>
 	public PwGroup TargetGroup =>
-		m_navSelected?.Kind == NavKind.Group && m_navSelected.Group != null ? m_navSelected.Group : Database.RootGroup;
+		m_navSelected?.Kind == NavKind.Group && m_navSelected.Group != null ? m_navSelected.Group :
+		m_navSelected?.Kind == NavKind.Database && m_navSelected.Slot?.Vm is DatabaseViewModel vm ? vm.Database.RootGroup :
+		Database.RootGroup;
 
-	/// <summary>Rebuilds everything from the database (after edits).</summary>
+	/// <summary>The search box's hint: it searches every open database.</summary>
+	public string SearchHint => IsMulti ? T("Search all databases (Ctrl+F)") : T("Search all entries (Ctrl+F)");
+
+	/// <summary>Rebuilds everything from the database (after edits). With
+	/// several databases open, the home builds it from all of them.</summary>
 	public void Reload()
 	{
+		if(m_home != null) { m_home.Reload(); return; }
+
 		PwUuid? puSelected = m_entrySelected?.Entry.Uuid;
+		DatabaseViewModel? vmSelected = m_entrySelected?.Owner;
 		NavKind kSelected = m_navSelected?.Kind ?? NavKind.All;
 		PwUuid? puGroup = m_navSelected?.Group?.Uuid;
+		DatabaseSlot? slotSelected = m_navSelected?.Slot;
+		DatabaseViewModel? vmNav = m_navSelected?.Owner;
 
-		PwGroup? pgBin = RecycleBin;
+		bool bMulti = IsMulti;
 		DateTime dtNow = DateTime.UtcNow;
 		m_lAll.Clear();
-		foreach(PwEntry pe in Database.RootGroup.GetEntries(true))
-			m_lAll.Add(new EntryItem(pe, pgBin != null && IsInGroup(pe.ParentGroup, pgBin), dtNow));
+		foreach(DatabaseViewModel vm in OpenDatabases)
+		{
+			PwGroup? pgVmBin = vm.RecycleBin;
+			string? strLabel = bMulti ? vm.DatabaseName : null;
+			foreach(PwEntry pe in vm.Database.RootGroup.GetEntries(true))
+				m_lAll.Add(new EntryItem(pe, pgVmBin != null && IsInGroup(pe.ParentGroup, pgVmBin), dtNow) { Owner = vm, DatabaseLabel = strLabel });
+		}
 
-		// Reused: same password on two or more live entries
+		// Reused: same password on two or more live entries, in any open database
 		foreach(var g in m_lAll.Where(e => !e.IsRecycled && e.PasswordTag != null).GroupBy(e => e.PasswordTag).ToList())
 		{
 			bool bReused = g.Count() > 1;
@@ -425,39 +563,93 @@ public sealed class DatabaseViewModel : ObservableObject
 		var live = m_lAll.Where(e => !e.IsRecycled).ToList();
 		Nav.Add(new NavItem(NavKind.All, T("All entries"), Icons.All) { Count = live.Count });
 
-		Nav.Add(new NavItem(NavKind.Header, T("Groups")));
-		PwGroup pgRoot = Database.RootGroup;
-		Nav.Add(new NavItem(NavKind.Group, string.IsNullOrEmpty(pgRoot.Name) ? DatabaseName : pgRoot.Name, Icons.Folder, pgRoot)
-			{ Count = (int)pgRoot.Entries.UCount });
-		AddGroups(pgRoot, 1, pgBin);
+		if(!bMulti)
+		{
+			PwGroup? pgBin = RecycleBin;
+			Nav.Add(new NavItem(NavKind.Header, T("Groups")));
+			PwGroup pgRoot = Database.RootGroup;
+			Nav.Add(new NavItem(NavKind.Group, string.IsNullOrEmpty(pgRoot.Name) ? DatabaseName : pgRoot.Name, Icons.Folder, pgRoot)
+				{ Count = (int)pgRoot.Entries.UCount });
+			AddGroups(pgRoot, 1, pgBin, null);
+			AddAttention(live);
 
+			if(pgBin != null)
+			{
+				Nav.Add(new NavItem(NavKind.Header, string.Empty));
+				Nav.Add(new NavItem(NavKind.RecycleBin, T("Recycle bin"), Icons.Trash, pgBin) { Count = m_lAll.Count(e => e.IsRecycled) });
+			}
+		}
+		else
+		{
+			// Each database is a section of its own, with its groups and recycle bin
+			foreach(DatabaseSlot slot in Slots)
+			{
+				DatabaseViewModel? vm = slot.Vm;
+				Nav.Add(new NavItem(NavKind.Database, slot.Name, vm != null ? Icons.Database : Icons.Lock)
+				{
+					Slot = slot, Owner = vm, Detail = slot.Detail(DatabaseName),
+					Count = vm != null ? live.Count(e => e.Owner == vm) : 0
+				});
+				if(vm == null || !slot.IsExpanded) continue;
+
+				PwGroup? pgBin = vm.RecycleBin;
+				PwGroup pgRoot = vm.Database.RootGroup;
+				Nav.Add(new NavItem(NavKind.Group, string.IsNullOrEmpty(pgRoot.Name) ? vm.DatabaseName : pgRoot.Name, Icons.Folder, pgRoot)
+					{ Owner = vm, Count = (int)pgRoot.Entries.UCount });
+				AddGroups(pgRoot, 1, pgBin, vm);
+				if(pgBin != null)
+					Nav.Add(new NavItem(NavKind.RecycleBin, T("Recycle bin"), Icons.Trash, pgBin)
+						{ Owner = vm, Count = m_lAll.Count(e => e.IsRecycled && e.Owner == vm) });
+			}
+			AddAttention(live);
+		}
+
+		NavItem? navRestore = Nav.FirstOrDefault(n => n.Kind == kSelected && kSelected switch
+		{
+			NavKind.Group => n.Group?.Uuid.Equals(puGroup) == true && (vmNav == null || n.Owner == null || n.Owner == vmNav),
+			NavKind.Database => n.Slot == slotSelected,
+			NavKind.RecycleBin => vmNav == null || n.Owner == null || n.Owner == vmNav,
+			_ => true
+		});
+		// A database's section that's gone (closed, or now the only one): its top group, else All entries
+		navRestore ??= kSelected == NavKind.Database && slotSelected?.Vm is DatabaseViewModel vmGone
+			? Nav.FirstOrDefault(n => n.Kind == NavKind.Group && n.Group == vmGone.Database.RootGroup) : null;
+		m_navSelected = navRestore ?? Nav[0];
+		Raise(nameof(SelectedNav));
+		ApplyFilter(puSelected, vmSelected);
+		Raise(nameof(DatabaseName));
+		Raise(nameof(SelectedLockedSlot));
+		Raise(nameof(SearchHint));
+		Raise(nameof(IsMulti));
+	}
+
+	private void AddAttention(List<EntryItem> live)
+	{
 		Nav.Add(new NavItem(NavKind.Header, T("Needs attention")));
 		Nav.Add(new NavItem(NavKind.Expiring, T("Expiring soon"), Icons.Clock) { Count = live.Count(e => e.NeedsAttention) });
 		Nav.Add(new NavItem(NavKind.Weak, T("Weak passwords"), Icons.Warning) { Count = live.Count(e => e.IsWeak) });
 		Nav.Add(new NavItem(NavKind.Reused, T("Reused passwords"), Icons.Reused) { Count = live.Count(e => e.IsReused) });
-
-		if(pgBin != null)
-		{
-			Nav.Add(new NavItem(NavKind.Header, string.Empty));
-			Nav.Add(new NavItem(NavKind.RecycleBin, T("Recycle bin"), Icons.Trash, pgBin) { Count = m_lAll.Count(e => e.IsRecycled) });
-		}
-
-		NavItem? navRestore = Nav.FirstOrDefault(n => n.Kind == kSelected &&
-			(kSelected != NavKind.Group || n.Group?.Uuid.Equals(puGroup) == true)) ?? Nav[0];
-		m_navSelected = navRestore;
-		Raise(nameof(SelectedNav));
-		ApplyFilter(puSelected);
-		Raise(nameof(DatabaseName));
 	}
 
-	private void AddGroups(PwGroup pgParent, int nDepth, PwGroup? pgBin)
+	private void AddGroups(PwGroup pgParent, int nDepth, PwGroup? pgBin, DatabaseViewModel? owner)
 	{
 		foreach(PwGroup pg in pgParent.Groups)
 		{
 			if(pgBin != null && pg == pgBin) continue;
-			Nav.Add(new NavItem(NavKind.Group, pg.Name, Icons.Folder, pg, nDepth) { Count = pg.Entries.UCount > 0 ? (int)pg.Entries.UCount : 0 });
-			AddGroups(pg, nDepth + 1, pgBin);
+			Nav.Add(new NavItem(NavKind.Group, pg.Name, Icons.Folder, pg, nDepth)
+				{ Owner = owner, Count = pg.Entries.UCount > 0 ? (int)pg.Entries.UCount : 0 });
+			AddGroups(pg, nDepth + 1, pgBin, owner);
 		}
+	}
+
+	/// <summary>Folds a database's section to one line, or opens it again.</summary>
+	public void ToggleExpanded(DatabaseSlot slot)
+	{
+		slot.IsExpanded = !slot.IsExpanded;
+		// Folding away the group that's selected selects the database instead
+		if(!slot.IsExpanded && m_navSelected?.Owner == slot.Vm && m_navSelected?.Kind != NavKind.Database)
+			m_navSelected = Nav.FirstOrDefault(n => n.Slot == slot);
+		Reload();
 	}
 
 	private static bool IsInGroup(PwGroup? pg, PwGroup pgAncestor)
@@ -467,9 +659,9 @@ public sealed class DatabaseViewModel : ObservableObject
 		return false;
 	}
 
-	public void ApplyFilter(PwUuid? puKeepSelected = null)
+	public void ApplyFilter(PwUuid? puKeepSelected = null, DatabaseViewModel? vmKeepSelected = null)
 	{
-		puKeepSelected ??= m_entrySelected?.Entry.Uuid;
+		if(puKeepSelected == null) { puKeepSelected = m_entrySelected?.Entry.Uuid; vmKeepSelected = m_entrySelected?.Owner; }
 		IEnumerable<EntryItem> q;
 		if(m_strSearch.Length > 0)
 		{
@@ -483,10 +675,11 @@ public sealed class DatabaseViewModel : ObservableObject
 			q = nav.Kind switch
 			{
 				NavKind.Group => m_lAll.Where(e => e.Entry.ParentGroup == nav.Group),
+				NavKind.Database => m_lAll.Where(e => !e.IsRecycled && nav.Slot?.Vm != null && e.Owner == nav.Slot.Vm),
 				NavKind.Expiring => m_lAll.Where(e => !e.IsRecycled && e.NeedsAttention),
 				NavKind.Weak => m_lAll.Where(e => !e.IsRecycled && e.IsWeak),
 				NavKind.Reused => m_lAll.Where(e => !e.IsRecycled && e.IsReused),
-				NavKind.RecycleBin => m_lAll.Where(e => e.IsRecycled),
+				NavKind.RecycleBin => m_lAll.Where(e => e.IsRecycled && (nav.Owner == null || e.Owner == nav.Owner)),
 				_ => m_lAll.Where(e => !e.IsRecycled)
 			};
 		}
@@ -504,7 +697,8 @@ public sealed class DatabaseViewModel : ObservableObject
 		Raise(nameof(IsListEmpty));
 		Raise(nameof(EmptyText));
 
-		SelectedEntry = (puKeepSelected != null ? Entries.FirstOrDefault(e => e.Entry.Uuid.Equals(puKeepSelected)) : null)
+		SelectedEntry = (puKeepSelected != null ? Entries.FirstOrDefault(e => e.Entry.Uuid.Equals(puKeepSelected) &&
+				(vmKeepSelected == null || e.Owner == vmKeepSelected)) : null)
 			?? Entries.FirstOrDefault();
 	}
 
@@ -520,7 +714,7 @@ public sealed class DatabaseViewModel : ObservableObject
 	{
 		var pg = new PwGroup(true, true, strName, PwIcon.Folder);
 		pgParent.AddGroup(pg, true, true);
-		IsModified = true;
+		Changed(OwnerOf(pgParent));
 		Reload();
 		SelectGroup(pg);
 		return pg;
@@ -531,7 +725,7 @@ public sealed class DatabaseViewModel : ObservableObject
 		if(pg.Name == strName) return;
 		pg.Name = strName;
 		pg.Touch(true, false);
-		IsModified = true;
+		Changed(OwnerOf(pg));
 		Reload();
 	}
 
@@ -539,19 +733,23 @@ public sealed class DatabaseViewModel : ObservableObject
 	/// moving it to the recycle bin.</summary>
 	public bool IsGroupDeletePermanent(PwGroup pg)
 	{
-		PwGroup? pgBin = RecycleBin;
-		return !Database.RecycleBinEnabled || (pgBin != null && (pg == pgBin || pg.IsContainedIn(pgBin)));
+		DatabaseViewModel owner = OwnerOf(pg);
+		PwGroup? pgBin = owner.RecycleBin;
+		return !owner.Database.RecycleBinEnabled || (pgBin != null && (pg == pgBin || pg.IsContainedIn(pgBin)));
 	}
 
 	/// <summary>Moves the group (with everything in it) to the recycle bin,
 	/// or deletes it for good. The top-level group can't be deleted.</summary>
 	public void DeleteGroup(PwGroup pg)
 	{
+		DatabaseViewModel owner = OwnerOf(pg);
+		PwDatabase pd = owner.Database;
 		PwGroup? pgParent = pg.ParentGroup;
-		if(pgParent == null || pg == Database.RootGroup) return;
+		if(pgParent == null || pg == pd.RootGroup) return;
 		int iOld = pgParent.Groups.IndexOf(pg);
 		PwUuid puPrev = pg.PreviousParentGroup;
-		uint uDeleted = Database.DeletedObjects.UCount;
+		uint uDeleted = pd.DeletedObjects.UCount;
+		Action? undo = null;
 
 		try
 		{
@@ -564,37 +762,40 @@ public sealed class DatabaseViewModel : ObservableObject
 				lGone.Add(pg.Uuid);
 				pgParent.Groups.Remove(pg);
 				DateTime dtNow = DateTime.UtcNow;
-				foreach(PwUuid pu in lGone) Database.DeletedObjects.Add(new PwDeletedObject(pu, dtNow));
-				m_undoNext = null;
+				foreach(PwUuid pu in lGone) pd.DeletedObjects.Add(new PwDeletedObject(pu, dtNow));
 			}
 			else
 			{
-				PwGroup pgBin = EnsureRecycleBin();
+				PwGroup pgBin = owner.EnsureRecycleBin();
 				pgParent.Groups.Remove(pg);
 				pgBin.AddGroup(pg, true, true);
 				pg.Touch(false);
-				m_undoNext = () => PutGroup(pg, pgParent, iOld, puPrev);
+				undo = () => PutGroup(pg, pgParent, iOld, puPrev);
 			}
 		}
 		catch(Exception)
 		{
 			// Half done would lose the group, or record entries as deleted
 			// that are still there: put it all back as it was
-			while(Database.DeletedObjects.UCount > uDeleted)
-				Database.DeletedObjects.RemoveAt(Database.DeletedObjects.UCount - 1);
+			while(pd.DeletedObjects.UCount > uDeleted)
+				pd.DeletedObjects.RemoveAt(pd.DeletedObjects.UCount - 1);
 			PutGroup(pg, pgParent, iOld, puPrev);
 			Reload();
 			throw;
 		}
-		IsModified = true;
+		Changed(owner);
+		if(undo != null) SetUndoNext(undo, owner);
 		Reload();
 	}
 
-	/// <summary>True if the group can go inside pgNewParent: not the top-level
-	/// group or the recycle bin, and not into itself or its own subgroups.</summary>
+	/// <summary>True if the group can go inside pgNewParent: in the same
+	/// database, not the top-level group or the recycle bin, and not into
+	/// itself or its own subgroups.</summary>
 	public bool CanMoveGroup(PwGroup pg, PwGroup pgNewParent)
 	{
-		if(pg == Database.RootGroup || pg.ParentGroup == null || pg == RecycleBin) return false;
+		DatabaseViewModel owner = OwnerOf(pg);
+		if(OwnerOf(pgNewParent) != owner) return false;
+		if(pg == owner.Database.RootGroup || pg.ParentGroup == null || pg == owner.RecycleBin) return false;
 		return pgNewParent != pg && !pgNewParent.IsContainedIn(pg);
 	}
 
@@ -603,6 +804,7 @@ public sealed class DatabaseViewModel : ObservableObject
 	public bool MoveGroup(PwGroup pg, PwGroup pgNewParent, int iIndex = -1)
 	{
 		if(!CanMoveGroup(pg, pgNewParent)) return false;
+		DatabaseViewModel owner = OwnerOf(pg);
 		PwGroup pgOld = pg.ParentGroup;
 		int iOld = pgOld.Groups.IndexOf(pg);
 		PwUuid puPrev = pg.PreviousParentGroup;
@@ -622,8 +824,8 @@ public sealed class DatabaseViewModel : ObservableObject
 
 		if(pgOld != pgNewParent) pg.PreviousParentGroup = pgOld.Uuid;
 		pgNewParent.IsExpanded = true;
-		IsModified = true;
-		m_undoNext = () => PutGroup(pg, pgOld, iOld, puPrev);
+		Changed(owner);
+		SetUndoNext(() => PutGroup(pg, pgOld, iOld, puPrev), owner);
 		Reload();
 		SelectGroup(pg);
 		return true;
@@ -647,7 +849,7 @@ public sealed class DatabaseViewModel : ObservableObject
 	{
 		PwGroup? pgParent = pg.ParentGroup;
 		if(pgParent == null) return -1;
-		PwGroup? pgBin = RecycleBin;
+		PwGroup? pgBin = OwnerOf(pg).RecycleBin;
 		int n = (int)pgParent.Groups.UCount;
 		for(int i = pgParent.Groups.IndexOf(pg) + iDelta; i >= 0 && i < n; i += iDelta)
 			if(pgParent.Groups.GetAt((uint)i) != pgBin) return i;
@@ -660,28 +862,91 @@ public sealed class DatabaseViewModel : ObservableObject
 		if(pg.Groups.UCount < 2) return;
 		List<PwGroup> lOld = pg.Groups.ToList();
 		pg.SortSubGroups(false);
-		IsModified = true;
-		m_undoNext = () =>
+		DatabaseViewModel owner = OwnerOf(pg);
+		Changed(owner);
+		SetUndoNext(() =>
 		{
 			pg.Groups.Clear();
 			foreach(PwGroup pgSub in lOld) if(pgSub.ParentGroup == pg) pg.Groups.Add(pgSub);
-		};
+		}, owner);
 		Reload();
 	}
 
-	/// <summary>Moves an entry to another group (drag and drop).</summary>
+	/// <summary>Moves an entry to another group (drag and drop). A group in
+	/// another database gets a copy, and this one goes from where it was.</summary>
 	public void MoveEntry(EntryItem item, PwGroup pgTarget)
 	{
 		PwEntry pe = item.Entry;
 		PwGroup? pgSource = pe.ParentGroup;
 		if(pgSource == null || pgSource == pgTarget) return;
+		DatabaseViewModel owner = OwnerOf(pgSource);
+		if(OwnerOf(pgTarget) != owner) { MoveEntryAcross(item, pgTarget); return; }
 
 		int iOld = pgSource.Entries.IndexOf(pe);
 		pgSource.Entries.Remove(pe);
 		pgTarget.AddEntry(pe, true, true); // Also updates LocationChanged
-		IsModified = true;
-		m_undoNext = () => PutEntry(pe, pgSource, iOld);
+		Changed(owner);
+		SetUndoNext(() => PutEntry(pe, pgSource, iOld), owner);
 		Reload();
+	}
+
+	/// <summary>Puts a copy of the entry into a group of another database
+	/// (or the same one): a new entry, with its history, attachments and icon.
+	/// Returns the copy.</summary>
+	public PwEntry CopyEntry(EntryItem item, PwGroup pgTarget)
+	{
+		DatabaseViewModel from = item.Owner ?? OwnerOf(item.Entry), to = OwnerOf(pgTarget);
+		PwEntry peNew = item.Entry.Duplicate();
+		CopyIcon(peNew, from.Database, to.Database);
+		pgTarget.AddEntry(peNew, true, true);
+		Changed(to);
+		SetUndoNext(() => peNew.ParentGroup?.Entries.Remove(peNew), to);
+		Reload();
+		return peNew;
+	}
+
+	/// <summary>Moving to another database: the entry is copied there (with
+	/// a new UUID, its dates and history kept) and taken out of this one,
+	/// recorded as deleted so that other copies of this file drop it too.</summary>
+	private void MoveEntryAcross(EntryItem item, PwGroup pgTarget)
+	{
+		PwEntry pe = item.Entry;
+		PwGroup pgSource = pe.ParentGroup;
+		DatabaseViewModel from = OwnerOf(pgSource), to = OwnerOf(pgTarget);
+		PwEntry peNew = pe.CloneDeep();
+		peNew.SetUuid(new PwUuid(true), true);
+		CopyIcon(peNew, from.Database, to.Database);
+		pgTarget.AddEntry(peNew, true, true);
+
+		int iOld = pgSource.Entries.IndexOf(pe);
+		pgSource.Entries.Remove(pe);
+		var del = new PwDeletedObject(pe.Uuid, DateTime.UtcNow);
+		from.Database.DeletedObjects.Add(del);
+
+		Changed(from);
+		Changed(to);
+		SetUndoNext(() =>
+		{
+			peNew.ParentGroup?.Entries.Remove(peNew);
+			from.Database.DeletedObjects.Remove(del);
+			PutEntry(pe, pgSource, iOld);
+		}, from, to);
+		if(m_entrySelected?.Entry == pe) m_entrySelected = null;
+		Reload();
+		EntryItem? itemNew = Entries.FirstOrDefault(e => e.Entry == peNew);
+		if(itemNew != null) SelectedEntry = itemNew;
+	}
+
+	/// <summary>An entry's own icon goes with it to another database.</summary>
+	private static void CopyIcon(PwEntry pe, PwDatabase pdFrom, PwDatabase pdTo)
+	{
+		if(pdFrom == pdTo || pe.CustomIconUuid.Equals(PwUuid.Zero)) return;
+		if(pdTo.GetCustomIconIndex(pe.CustomIconUuid) >= 0) return;
+		int i = pdFrom.GetCustomIconIndex(pe.CustomIconUuid);
+		if(i < 0) { pe.CustomIconUuid = PwUuid.Zero; return; }
+		PwCustomIcon ic = pdFrom.CustomIcons[i];
+		pdTo.CustomIcons.Add(new PwCustomIcon(ic.Uuid, ic.ImageDataPng) { Name = ic.Name, LastModificationTime = ic.LastModificationTime });
+		pdTo.UINeedsIconUpdate = true;
 	}
 
 	/// <summary>Moves the entry to the recycle bin, or deletes it for good
@@ -691,28 +956,33 @@ public sealed class DatabaseViewModel : ObservableObject
 		PwEntry pe = item.Entry;
 		PwGroup? pgParent = pe.ParentGroup;
 		if(pgParent == null) return false;
+		DatabaseViewModel owner = OwnerOf(pgParent);
 
-		bool bPermanent = !Database.RecycleBinEnabled || item.IsRecycled;
+		bool bPermanent = !owner.Database.RecycleBinEnabled || item.IsRecycled;
 		int iOld = pgParent.Entries.IndexOf(pe);
 		if(bPermanent)
 		{
 			pgParent.Entries.Remove(pe);
-			Database.DeletedObjects.Add(new PwDeletedObject(pe.Uuid, DateTime.UtcNow));
+			owner.Database.DeletedObjects.Add(new PwDeletedObject(pe.Uuid, DateTime.UtcNow));
 		}
 		else
 		{
-			PwGroup pgBin = EnsureRecycleBin();
+			PwGroup pgBin = owner.EnsureRecycleBin();
 			pgParent.Entries.Remove(pe);
 			pgBin.AddEntry(pe, true, true);
 			pe.Touch(false);
 		}
 
 		m_entrySelected = null;
-		IsModified = true;
-		if(!bPermanent) m_undoNext = () => PutEntry(pe, pgParent, iOld);
+		Changed(owner);
+		if(!bPermanent) SetUndoNext(() => PutEntry(pe, pgParent, iOld), owner);
 		Reload();
 		return bPermanent;
 	}
+
+	/// <summary>True if deleting the entry removes it for good.</summary>
+	public bool IsEntryDeletePermanent(EntryItem item) =>
+		!(item.Owner ?? OwnerOf(item.Entry)).Database.RecycleBinEnabled || item.IsRecycled;
 
 	private PwGroup EnsureRecycleBin()
 	{

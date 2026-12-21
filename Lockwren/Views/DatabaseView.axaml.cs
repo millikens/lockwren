@@ -21,7 +21,7 @@ public partial class DatabaseView : UserControl
 
 	/// <summary>Asks what to do about a file that was changed elsewhere;
 	/// true if the changes are saved now.</summary>
-	public Func<Task<bool>>? ResolveConflict { get; set; }
+	public Func<DatabaseViewModel, Task<bool>>? ResolveConflict { get; set; }
 
 	/// <summary>Unusual auto-type sequences accepted on this computer; also
 	/// told about ones saved in the editor.</summary>
@@ -58,11 +58,10 @@ public partial class DatabaseView : UserControl
 		TypeToFind.Attach(EntryList);
 
 		// The details panel shows the selected entry and edits it in place
-		DetailsPanel.Init(vm.Database);
-		DetailsPanel.ShowEntry(vm.SelectedEntry?.Entry);
+		ShowSelected();
 		vm.PropertyChanged += (_, e) =>
 		{
-			if(e.PropertyName == nameof(DatabaseViewModel.SelectedEntry)) DetailsPanel.ShowEntry(vm.SelectedEntry?.Entry);
+			if(e.PropertyName == nameof(DatabaseViewModel.SelectedEntry)) ShowSelected();
 			// Screen readers say each new notice, but not the clipboard's countdown
 			else if(e.PropertyName == nameof(DatabaseViewModel.StatusMessage) && vm.StatusMessage is string strNotice && !m_bCountdown)
 				Announcer.Say(ToastText, strNotice, false);
@@ -193,6 +192,9 @@ public partial class DatabaseView : UserControl
 		// Dropping where it already is does nothing, so don't offer it
 		if(nav.Kind == NavKind.Group && nav.Group == m_dragItem.Entry.ParentGroup) return null;
 		if(nav.Kind == NavKind.RecycleBin && m_dragItem.IsRecycled) return null;
+		// Only into its own database's recycle bin
+		if(nav.Kind == NavKind.RecycleBin && nav.Owner != null && nav.Owner != m_dragItem.Owner) return null;
+		if(nav.Kind == NavKind.Database && nav.Slot?.Vm?.Database.RootGroup == m_dragItem.Entry.ParentGroup) return null;
 		return nav;
 	}
 
@@ -248,7 +250,7 @@ public partial class DatabaseView : UserControl
 		if(m_vm == null || !e.GetCurrentPoint(NavList).Properties.IsLeftButtonPressed) return;
 
 		NavItem? nav = (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(true)?.DataContext as NavItem;
-		if(nav?.Kind != NavKind.Group || nav.Group == null || nav.Group == m_vm.Database.RootGroup) return;
+		if(nav?.Kind != NavKind.Group || nav.Group == null || nav.Group.ParentGroup == null) return;
 		m_dragGroup = nav;
 		m_ptDragStart = e.GetPosition(this);
 	}
@@ -303,13 +305,14 @@ public partial class DatabaseView : UserControl
 			lbi = (NavList.InputHitTest(ptInNav) as Visual)?.FindAncestorOfType<ListBoxItem>(true);
 			NavItem? nav = lbi?.DataContext as NavItem;
 
-			if(nav?.Kind == NavKind.RecycleBin) { navTarget = nav; mode = GroupDrop.RecycleBin; }
+			if(nav?.Kind == NavKind.RecycleBin && (nav.Owner == null || nav.Owner == m_vm.OwnerOf(pg))) { navTarget = nav; mode = GroupDrop.RecycleBin; }
 			else if(nav?.Kind == NavKind.Group && nav.Group is PwGroup pgT && pgT != pg && lbi != null)
 			{
 				PwGroup? pgTParent = pgT.ParentGroup;
 				Point? ptRow = NavList.TranslatePoint(ptInNav, lbi);
 				double f = (ptRow?.Y ?? 0) / Math.Max(1, lbi.Bounds.Height);
-				bool bHasChildren = pgT.Groups.Any(g => g != m_vm.RecycleBin);
+				PwGroup? pgTBin = m_vm.OwnerOf(pgT).RecycleBin;
+				bool bHasChildren = pgT.Groups.Any(g => g != pgTBin);
 
 				if(pgTParent != null && f < 0.3) mode = GroupDrop.Before;
 				else if(pgTParent != null && f > 0.7 && !bHasChildren) mode = GroupDrop.After;
@@ -346,7 +349,7 @@ public partial class DatabaseView : UserControl
 	private bool IsSamePlace(PwGroup pg, PwGroup pgT, GroupDrop mode)
 	{
 		if(m_vm == null || pg.ParentGroup != pgT.ParentGroup) return false;
-		PwGroup? pgBin = m_vm.RecycleBin;
+		PwGroup? pgBin = m_vm.OwnerOf(pg).RecycleBin;
 		var lVisible = pg.ParentGroup!.Groups.Where(g => g != pgBin).ToList();
 		int iPg = lVisible.IndexOf(pg), iT = lVisible.IndexOf(pgT);
 		return mode == GroupDrop.Before ? iT == iPg + 1 : iT == iPg - 1;
@@ -393,6 +396,15 @@ public partial class DatabaseView : UserControl
 	// --------------------------------------------------------------------
 
 	private Window? Owner => TopLevel.GetTopLevel(this) as Window;
+
+	/// <summary>The details panel shows the selected entry, from whichever database it's in.</summary>
+	private void ShowSelected()
+	{
+		if(m_vm == null) return;
+		EntryItem? item = m_vm.SelectedEntry;
+		DetailsPanel.Init((item?.Owner ?? m_vm).Database);
+		DetailsPanel.ShowEntry(item?.Entry);
+	}
 	private EntryItem? Selected => m_vm?.SelectedEntry;
 
 	private bool m_bCountdown;
@@ -682,19 +694,15 @@ public partial class DatabaseView : UserControl
 	private async Task SaveAsync()
 	{
 		if(m_vm == null || !m_vm.CanSave) return;
-		try
+		bool bFailed = false;
+		await m_vm.SaveAllAsync(async (vm, ex) =>
 		{
-			await m_vm.SaveAsync();
-			if(!m_vm.AutoSave) ShowStatus(T("Saved."));
-		}
-		catch(DatabaseChangedException)
-		{
-			if(ResolveConflict != null) await ResolveConflict();
-		}
-		catch(Exception ex)
-		{
-			if(Owner != null) await Dialogs.ShowErrorAsync(Owner, T("Couldn't save"), ex.Message);
-		}
+			bFailed = true;
+			if(ex is DatabaseChangedException) { if(ResolveConflict != null) await ResolveConflict(vm); }
+			else if(Owner != null)
+				await Dialogs.ShowErrorAsync(Owner, m_vm.IsMulti ? T("Couldn't save {0}", vm.DatabaseName) : T("Couldn't save"), ex.Message);
+		});
+		if(!bFailed && !m_vm.AutoSave) ShowStatus(T("Saved."));
 	}
 
 	private void OnEntryDoubleTapped(object? sender, TappedEventArgs e) => OnEdit(sender, e);
@@ -725,6 +733,7 @@ public partial class DatabaseView : UserControl
 		if(m_vm == null) return;
 		m_vm.StatusMessage = null;
 		m_vm.IsEditing = true;
+		DetailsPanel.Init((pe != null ? m_vm.OwnerOf(pe) : m_vm.OwnerOf(m_vm.TargetGroup)).Database);
 		if(pe == null) DetailsPanel.BeginNew(m_vm.TargetGroup);
 		else DetailsPanel.BeginEdit(m_vm.TargetGroup);
 	}
@@ -736,14 +745,14 @@ public partial class DatabaseView : UserControl
 		DetailsPanel.EndEdit();
 		m_vm.IsEditing = false;
 		if(peSaved != null) AfterEdit(peSaved, bNew);
-		DetailsPanel.ShowEntry(m_vm.SelectedEntry?.Entry); // Saved values, or back to what it was
+		ShowSelected(); // Saved values, or back to what it was
 		FocusEntries();
 	}
 
 	private void AfterEdit(PwEntry pe, bool bNew)
 	{
 		if(m_vm == null) return;
-		m_vm.IsModified = true;
+		m_vm.Changed(m_vm.OwnerOf(pe));
 		m_vm.Reload();
 		EntryItem? item = m_vm.Entries.FirstOrDefault(i => i.Entry == pe);
 		if(item != null) m_vm.SelectedEntry = item;
@@ -754,9 +763,9 @@ public partial class DatabaseView : UserControl
 	private async void ShowHistory(PwEntry pe)
 	{
 		if(m_vm == null || Owner is not Window w || m_vm.IsEditing) return;
-		if(!await HistoryDialog.ShowAsync(w, pe, m_vm.Database) || m_vm == null) return;
+		if(!await HistoryDialog.ShowAsync(w, pe, m_vm.OwnerOf(pe).Database) || m_vm == null) return;
 		AfterEdit(pe, false);
-		DetailsPanel.ShowEntry(m_vm.SelectedEntry?.Entry);
+		ShowSelected();
 		ShowStatus(T("Restored an earlier version of “{0}”. The version it replaced is in its history.", pe.Strings.ReadSafe(PwDefs.TitleField)));
 	}
 
@@ -765,7 +774,7 @@ public partial class DatabaseView : UserControl
 		if(m_vm == null || Owner == null || Selected == null) return;
 		EntryItem item = Selected;
 
-		bool bPermanent = !m_vm.Database.RecycleBinEnabled || item.IsRecycled;
+		bool bPermanent = m_vm.IsEntryDeletePermanent(item);
 		if(bPermanent)
 		{
 			string strDelete = T("Delete");
@@ -786,13 +795,13 @@ public partial class DatabaseView : UserControl
 	{
 		if(m_vm == null) return;
 		NavItem? nav = m_vm.SelectedNav;
-		_ = NewGroupAsync(nav?.Kind == NavKind.Group && nav.Group != null ? nav.Group : m_vm.Database.RootGroup);
+		_ = NewGroupAsync(nav?.Kind == NavKind.Group && nav.Group != null ? nav.Group : m_vm.CurrentDatabase.Database.RootGroup);
 	}
 
 	private async Task NewGroupAsync(PwGroup pgParent)
 	{
 		if(m_vm == null || Owner == null) return;
-		bool bTop = pgParent == m_vm.Database.RootGroup;
+		bool bTop = pgParent.ParentGroup == null;
 		string? strName = await Dialogs.PromptAsync(Owner, T("New group"),
 			bTop ? T("Name") : T("Name (inside {0})", pgParent.Name), T("New group"), T("Create"));
 		if(strName == null) return;
@@ -856,7 +865,7 @@ public partial class DatabaseView : UserControl
 	{
 		if(m_vm == null) return;
 		NavItem? nav = (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(true)?.DataContext as NavItem;
-		PwGroup pgRoot = m_vm.Database.RootGroup;
+		PwGroup pgRoot = m_vm.CurrentDatabase.Database.RootGroup;
 
 		var menu = new ContextMenu();
 		void Add(string strHeader, Func<Task> f, bool bEnabled = true)
@@ -882,7 +891,7 @@ public partial class DatabaseView : UserControl
 				return Task.CompletedTask;
 			}, pg.Groups.Count(g => g != m_vm.RecycleBin) > 1);
 			menu.Items.Add(new Separator());
-			Add(T("Delete group…"), () => DeleteGroupAsync(pg), pg != pgRoot);
+			Add(T("Delete group…"), () => DeleteGroupAsync(pg), pg.ParentGroup != null);
 		}
 		else Add(T("New group…"), () => NewGroupAsync(pgRoot));
 
