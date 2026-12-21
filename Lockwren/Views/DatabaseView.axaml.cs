@@ -403,7 +403,7 @@ public partial class DatabaseView : UserControl
 	{
 		if(m_vm == null) return;
 		EntryItem? item = m_vm.SelectedEntry;
-		DetailsPanel.Init((item?.Owner ?? m_vm).Database);
+		{ DatabaseViewModel vmOwner = item?.Owner ?? m_vm; DetailsPanel.Init(vmOwner.Database, m_vm.IsMulti ? vmOwner.DatabaseName : null); }
 		DetailsPanel.ShowEntry(item?.Entry);
 	}
 	private EntryItem? Selected => m_vm?.SelectedEntry;
@@ -846,7 +846,7 @@ public partial class DatabaseView : UserControl
 		if(m_vm == null) return;
 		m_vm.StatusMessage = null;
 		m_vm.IsEditing = true;
-		DetailsPanel.Init((pe != null ? m_vm.OwnerOf(pe) : m_vm.OwnerOf(m_vm.TargetGroup)).Database);
+		{ DatabaseViewModel vmOwner = pe != null ? m_vm.OwnerOf(pe) : m_vm.OwnerOf(m_vm.TargetGroup); DetailsPanel.Init(vmOwner.Database, m_vm.IsMulti ? vmOwner.DatabaseName : null); }
 		if(pe == null) DetailsPanel.BeginNew(m_vm.TargetGroup);
 		else DetailsPanel.BeginEdit(m_vm.TargetGroup);
 	}

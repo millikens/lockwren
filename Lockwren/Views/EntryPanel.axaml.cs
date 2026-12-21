@@ -97,7 +97,10 @@ public partial class EntryPanel : UserControl
 		DetachedFromVisualTree += (_, _) => m_otpTimer?.Stop();
 	}
 
-	public void Init(PwDatabase db) => m_db = db;
+	/// <param name="strDatabase">Its database's name, shown with the group
+	/// while several databases are open.</param>
+	public void Init(PwDatabase db, string? strDatabase = null) { m_db = db; m_strDatabase = strDatabase; }
+	private string? m_strDatabase;
 
 	// ---- Viewing -------------------------------------------------------
 
@@ -127,7 +130,8 @@ public partial class EntryPanel : UserControl
 		bool bExpired = pe.Expires && pe.ExpiryTime <= DateTime.UtcNow;
 		ExpiresText.Classes.Set("warn", bExpired);
 		ToolTip.SetTip(ExpiresText, bExpired ? T("This entry has expired") : null);
-		GroupText.Text = pe.ParentGroup?.Name ?? string.Empty;
+		string strGroup = pe.ParentGroup?.Name ?? string.Empty;
+		GroupText.Text = m_strDatabase == null ? strGroup : T("{0} › {1}", m_strDatabase, strGroup);
 		UpdateStrength(Secrets.EstimateBits(pe));
 		ApplyReveal();
 		UpdatePlaceholders();

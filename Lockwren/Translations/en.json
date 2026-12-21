@@ -507,6 +507,7 @@
 	"What auto-type types, such as {0}. Leave it empty for the usual.": "What auto-type types, such as {0}. Leave it empty for the usual.",
 	"On": "On",
 	"This entry has expired": "This entry has expired",
+	"{0} › {1}": "{0} › {1}",
 	"{0} earlier versions": {
 		"one": "{0} earlier version",
 		"other": "{0} earlier versions"

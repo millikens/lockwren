@@ -58,7 +58,9 @@ public sealed class EntryItem
 
 	/// <summary>What screen readers say for the item, and what typing in the
 	/// list finds: its name, or without one its username or website.</summary>
-	public override string ToString() => Title.Length > 0 ? Title : UserName.Length > 0 ? UserName : Url;
+	// What a screen reader says for the row: with its database while several are open
+	public override string ToString() => ShowDatabaseLabel ? Name + ", " + DatabaseLabel : Name;
+	private string Name => Title.Length > 0 ? Title : UserName.Length > 0 ? UserName : Url;
 
 	public EntryItem(PwEntry pe, bool bRecycled, DateTime dtNowUtc)
 	{
