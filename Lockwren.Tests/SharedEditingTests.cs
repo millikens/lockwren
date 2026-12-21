@@ -5,6 +5,7 @@ using KeePassLib;
 using KeePassLib.Security;
 using KeePassLib.Serialization;
 using Avalonia.Controls;
+using Avalonia.VisualTree;
 using Lockwren.Views;
 
 // Several people editing one shared file (issue #28). All data here is made up.
@@ -12,6 +13,7 @@ internal static partial class Program
 {
 	private static async Task SharedEditingTests()
 	{
+		ConflictCopies.UseRecycleBin = false; // Made-up copies needn't go to the user's recycle bin
 		await Test("Shared file: saves merge what others saved, in every order, losing no edit", SharedSaveOrders);
 		await Test("Shared file: edits in the same second and a wrong clock lose nothing", SharedTiesAndClocks);
 		await Test("Shared file: three windows saving at the same moment lose nothing", SharedThreeWindows);
@@ -20,6 +22,8 @@ internal static partial class Program
 		await Test("Shared file: what others save shows up by itself, watched or not, and waits for unsaved changes", SharedLiveChanges);
 		await Test("Shared file: saving an entry someone else changed or deleted meanwhile asks first", SharedEditWarning);
 		await Test("Shared file: every open database is watched", SharedLiveSecondDatabase);
+		await Test("Sync copies: the names each service gives them are recognised, and nothing else", SharedCopyNames);
+		await Test("Sync copies: offered when found, merged and saved, then removed; others left alone", SharedCopies);
 	}
 
 	/// <summary>The passwords an entry has had: now and in its history.</summary>
@@ -404,6 +408,106 @@ internal static partial class Program
 		Check(vm.StatusMessage == "Included 1 change made elsewhere in Team – Acme.", "status: " + vm.StatusMessage);
 		Check(vm.Entries.Any(e => e.Title == "From a teammate"), "not in the list");
 		Check(!vm.IsModified && !vmTeam.IsModified, "saved for nothing");
+		await CloseWindow(w);
+	}
+
+	/// <summary>Conflict copies are recognised by the names each sync service
+	/// gives them, and other files beside the database aren't.</summary>
+	private static Task SharedCopyNames()
+	{
+		string[] vCopies =
+		{
+			"Passwords (conflicted copy).kdbx",                              // Dropbox
+			"Passwords (Ana's conflicted copy 2026-12-01).kdbx",
+			"Passwords (Ana's conflicted copy 2026-12-01 (1)).kdbx",
+			"Passwords (conflicted copy 2026-12-01 101530).kdbx",            // Nextcloud
+			"Passwords_conflict-20261201-101530.kdbx",                       // ownCloud
+			"Passwords.sync-conflict-20261201-101530-ABCDEFG.kdbx",          // Syncthing
+			"Passwords.sync-conflict-20261201-101530.kdbx",
+			"Passwords-DESKTOP-7GH2K4L.kdbx",                                // OneDrive
+			"Passwords-DESKTOP-7GH2K4L-2.kdbx",
+			"Passwords (saved elsewhere).kdbx",                              // Lockwren
+			"Passwords (saved elsewhere 2).kdbx",
+			"Passwords.kdbx.1a2b3c4d.replaced"
+		};
+		string[] vOthers =
+		{
+			"Passwords.kdbx", "Passwords-old.kdbx", "Passwords-2024.kdbx", "Passwords backup.kdbx", "Passwords2.kdbx",
+			"Other (conflicted copy).kdbx", "Passwords.kdbx.lock", "Passwords (conflicted copy).kdbx.tmp", "Passwords.kdbx.tmp"
+		};
+		foreach(string s in vCopies) Check(ConflictCopies.IsCopyName("Passwords.kdbx", s), "not a copy: " + s);
+		foreach(string s in vOthers) Check(!ConflictCopies.IsCopyName("Passwords.kdbx", s), "taken for a copy: " + s);
+		return Task.CompletedTask;
+	}
+
+	/// <summary>Makes a copy of the database as a sync service would, with
+	/// an entry of its own.</summary>
+	private static string MakeCopy(string strPath, string strName, string strTitle)
+	{
+		string strCopy = Path.Combine(Path.GetDirectoryName(strPath)!, strName);
+		File.Copy(strPath, strCopy);
+		AddElsewhere(strCopy, strTitle);
+		return strCopy;
+	}
+
+	/// <summary>Opening a database with copies from Dropbox, OneDrive and
+	/// Syncthing beside it offers to merge them; merging saves everything in
+	/// them and removes them. One with another master password, and another
+	/// database named like a copy, are left alone, and the user is told.</summary>
+	private static async Task SharedCopies()
+	{
+		string strDir = Path.Combine(g_strDir, "sync");
+		Directory.CreateDirectory(strDir);
+		string strPath = Path.Combine(strDir, "Passwords.kdbx");
+		File.Move(Create("sync-passwords"), strPath);
+		string[] vGood =
+		{
+			MakeCopy(strPath, "Passwords (Ana's conflicted copy 2026-12-01).kdbx", "From Dropbox"),
+			MakeCopy(strPath, "Passwords-DESKTOP-7GH2K4L.kdbx", "From OneDrive"),
+			MakeCopy(strPath, "Passwords.sync-conflict-20261201-101530-ABCDEFG.kdbx", "From Syncthing")
+		};
+		string strOtherKey = MakeCopy(strPath, "Passwords_conflict-20261201-101530.kdbx", "Other key");
+		PwDatabase pd = Open(strOtherKey);
+		pd.MasterKey = Key("Someone-Else-Made-Up-1");
+		pd.Save(null);
+		pd.Close();
+		string strNotACopy = Path.Combine(strDir, "Passwords (conflicted copy).kdbx");
+		File.Move(Create("sync-another"), strNotACopy);
+		File.WriteAllText(Path.Combine(strDir, "Passwords-old.kdbx"), "not a copy");
+
+		// Not now: nothing changes, and it isn't asked again while open
+		(MainWindow w, DatabaseViewModel vm, _) = await OpenWindow(strPath);
+		Window d = await Dialog(w);
+		Check(d.Title == "Copies made by a sync service", d.Title ?? string.Empty);
+		string strText = string.Join("\n", d.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text));
+		Check(vGood.All(s => strText.Contains(Path.GetFileName(s))) && !strText.Contains("Passwords-old.kdbx"), "the copies aren't listed: " + strText);
+		d.Close("Not now");
+		await Task.Delay(1500);
+		Check(w.OwnedWindows.Count == 0 && vGood.All(File.Exists) && !vm.IsModified, "changed something");
+		await CloseWindow(w);
+
+		// Merge
+		(w, vm, _) = await OpenWindow(strPath);
+		d = await Dialog(w);
+		d.Close("Merge");
+		d = await Dialog(w);
+		Check(d.Title == "Some copies weren't merged", d.Title ?? string.Empty);
+		strText = string.Join("\n", d.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text));
+		Check(strText.Contains("Passwords_conflict-20261201-101530.kdbx: It has a different master password or key file.") &&
+			strText.Contains("Passwords (conflicted copy).kdbx: It's a different database."), "not told why: " + strText);
+		d.Close(null);
+		Check(Titles(strPath).IsSupersetOf(new[] { "First", "From Dropbox", "From OneDrive", "From Syncthing" }), "not saved");
+		Check(!Titles(strPath).Contains("Other key"), "merged the wrong one");
+		Check(vGood.All(s => !File.Exists(s)), "a merged copy is still there");
+		Check(File.Exists(strOtherKey) && File.Exists(strNotACopy) && File.Exists(Path.Combine(strDir, "Passwords-old.kdbx")), "removed one it couldn't merge");
+		Check(vm.StatusMessage == "Merged 3 copies made by a sync service, and removed them.", "status: " + vm.StatusMessage);
+
+		// One made while it's open is found too
+		string strLater = MakeCopy(strPath, "Passwords (conflicted copy 2026-12-02 090000).kdbx", "From Nextcloud");
+		d = await Dialog(w);
+		d.Close("Merge");
+		await Until(() => !File.Exists(strLater), "not merged");
+		Check(Titles(strPath).Contains("From Nextcloud") && Has(vm, "From Nextcloud"), "not saved");
 		await CloseWindow(w);
 	}
 }

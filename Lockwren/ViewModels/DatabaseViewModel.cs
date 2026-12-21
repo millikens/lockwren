@@ -371,8 +371,8 @@ public sealed class DatabaseViewModel : ObservableObject
 	/// <summary>Reads the file and merges it into the open database on the UI
 	/// thread. Returns what changed here (see SharedMerge.Result). With
 	/// strFrom, another file is merged (a copy of this database), and the
-	/// hash of the database file isn't touched.</summary>
-	private async Task<SharedMerge.Result> MergeInAsync(bool bAllowCostly, string? strFrom = null)
+	/// hash of the database file isn't touched; bCopy refuses another database.</summary>
+	private async Task<SharedMerge.Result> MergeInAsync(bool bAllowCostly, string? strFrom = null, bool bCopy = false)
 	{
 		PwDatabase pd = Database;
 		IOConnectionInfo ioc = strFrom != null ? IOConnectionInfo.FromPath(strFrom) : pd.IOConnectionInfo;
@@ -382,6 +382,7 @@ public sealed class DatabaseViewModel : ObservableObject
 		try
 		{
 			if(m_bClosed || !pd.IsOpen) return default;
+			if(bCopy && !pdOther.RootGroup.Uuid.Equals(pd.RootGroup.Uuid)) throw new DatabaseChangedException(MergeProblem.NotACopy);
 			SharedMerge.Result r = SharedMerge.Merge(pd, pdOther);
 			if(strFrom == null) m_pbFileHash = pbHash ?? pdOther.HashOfFileOnDisk;
 			if(r.Changes > 0)
@@ -401,7 +402,7 @@ public sealed class DatabaseViewModel : ObservableObject
 	{
 		try
 		{
-			int n = (await MergeInAsync(false, strReplaced)).Changes;
+			int n = (await MergeInAsync(false, strReplaced, true)).Changes;
 			await Task.Run(() => File.Delete(strReplaced));
 			return n;
 		}
@@ -456,6 +457,74 @@ public sealed class DatabaseViewModel : ObservableObject
 		ex is not (UnauthorizedAccessException or OperationCanceledException) &&
 		(ex is not IOException || ex is EndOfStreamException || ex is InvalidDataException);
 
+	// ---- Copies made by sync services ----------------------------------
+
+	private readonly HashSet<string> m_copiesOffered = new(StringComparer.OrdinalIgnoreCase);
+
+	/// <summary>Copies of the file that a sync service made (see
+	/// ConflictCopies) were found next to it; each is told once.</summary>
+	public event Action<IReadOnlyList<string>>? CopiesFound;
+
+	/// <summary>Looks for copies of the file a sync service made; also done
+	/// with every check for changes.</summary>
+	public async Task LookForCopiesAsync()
+	{
+		if(m_bClosed || !Database.IOConnectionInfo.IsLocalFile()) return;
+		string strPath = Database.IOConnectionInfo.Path;
+		List<string> l = await Task.Run(() => ConflictCopies.Find(strPath));
+		l.RemoveAll(s => !m_copiesOffered.Add(s));
+		if(l.Count > 0 && !m_bClosed) CopiesFound?.Invoke(l);
+	}
+
+	/// <summary>Merges copies made by a sync service into the database, saves
+	/// it, and then removes them. Returns those that couldn't be merged, each
+	/// with why; they are left as they are.</summary>
+	public async Task<List<(string Path, string Why)>> MergeCopiesAsync(IReadOnlyList<string> lCopies)
+	{
+		var lMerged = new List<string>();
+		var lFailed = new List<(string, string)>();
+		await WhenSavedAsync();
+		foreach(string strCopy in lCopies)
+		{
+			if(m_bClosed) return lFailed;
+			if(!File.Exists(strCopy)) continue; // Removed meanwhile, perhaps merged on another computer
+			try
+			{
+				await MergeInAsync(false, strCopy, true);
+				lMerged.Add(strCopy);
+			}
+			catch(DatabaseChangedException ex)
+			{
+				lFailed.Add((strCopy, ex.Problem switch
+				{
+					MergeProblem.OtherKey => T("It has a different master password or key file."),
+					MergeProblem.Costly => T("Its key settings would take very long to open."),
+					MergeProblem.NotACopy => T("It's a different database."),
+					_ => T("It can't be read: {0}", ex.Detail ?? ex.Message)
+				}));
+			}
+			catch(Exception ex) { lFailed.Add((strCopy, ex.Message)); }
+		}
+		if(lMerged.Count == 0) return lFailed;
+
+		// Only once all of it is saved do the copies go
+		IsModified = true;
+		await SaveAsync();
+		var lRemoved = new List<string>();
+		await Task.Run(() =>
+		{
+			foreach(string s in lMerged)
+			{
+				try { ConflictCopies.Remove(s); lRemoved.Add(s); }
+				catch(Exception ex) { lock(lFailed) lFailed.Add((s, T("It was merged, but couldn't be removed: {0}", ex.Message))); }
+			}
+		});
+		Home.StatusMessage = Home.IsMulti
+			? N(lRemoved.Count, "Merged {0} copy made by a sync service into {1}, and removed it.", "Merged {0} copies made by a sync service into {1}, and removed them.", DatabaseName)
+			: N(lRemoved.Count, "Merged {0} copy made by a sync service, and removed it.", "Merged {0} copies made by a sync service, and removed them.");
+		return lFailed;
+	}
+
 	/// <summary>Lets the next save replace what was changed elsewhere.</summary>
 	public async Task IgnoreDiskChangesAsync()
 	{
@@ -486,7 +555,8 @@ public sealed class DatabaseViewModel : ObservableObject
 		try
 		{
 			string strPath = Database.IOConnectionInfo.Path;
-			var w = new FileSystemWatcher(Path.GetDirectoryName(strPath)!, Path.GetFileName(strPath))
+			// The file, and copies of it a sync service makes beside it
+			var w = new FileSystemWatcher(Path.GetDirectoryName(strPath)!, Path.GetFileNameWithoutExtension(strPath) + "*")
 			{
 				NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.Size
 			};
@@ -525,6 +595,7 @@ public sealed class DatabaseViewModel : ObservableObject
 		m_bChecking = true;
 		try
 		{
+			await LookForCopiesAsync();
 			(long, DateTime)? stat = await Task.Run(() =>
 			{
 				var fi = new FileInfo(strPath);

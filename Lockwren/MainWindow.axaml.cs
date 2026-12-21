@@ -178,8 +178,8 @@ public partial class MainWindow : Window
 				m_settings.AutoSave = vm.AutoSave;
 				m_settings.Save();
 			}
-			else if(e.PropertyName == nameof(DatabaseViewModel.IsEditing) && !vm.IsEditing && m_conflicts.Count > 0)
-				Dispatcher.UIThread.Post(AskAboutConflict); // Waited for the editor to close
+			else if(e.PropertyName == nameof(DatabaseViewModel.IsEditing) && !vm.IsEditing && (m_conflicts.Count > 0 || m_copies.Count > 0))
+				Dispatcher.UIThread.Post(() => { AskAboutConflict(); AskAboutCopies(); }); // Waited for the editor to close
 		};
 		WatchConflicts(vm);
 		Title = vm.WindowTitle;
@@ -207,9 +207,14 @@ public partial class MainWindow : Window
 		_ = AfterOpenAsync(vm);
 	}
 
-	/// <summary>An automatic save of this database found the file changed elsewhere.</summary>
-	private void WatchConflicts(DatabaseViewModel vm) =>
+	/// <summary>An automatic save of this database found the file changed
+	/// elsewhere and couldn't merge it; or a sync service left copies of it.</summary>
+	private void WatchConflicts(DatabaseViewModel vm)
+	{
 		vm.ConflictFound += () => { m_conflicts.Add(vm); AskAboutConflict(); };
+		vm.CopiesFound += l => { m_copies[vm] = (m_copies.TryGetValue(vm, out List<string>? lOld) ? lOld : new List<string>()).Union(l).ToList(); AskAboutCopies(); };
+		_ = vm.LookForCopiesAsync(); // Copies there already are offered once it's open
+	}
 
 	/// <summary>Every database open in the window, the home first.</summary>
 	private IEnumerable<DatabaseViewModel> OpenVms => m_vm?.OpenDatabases ?? Enumerable.Empty<DatabaseViewModel>();
@@ -365,6 +370,7 @@ public partial class MainWindow : Window
 		m_addForm = null;
 		m_addSlot = null;
 		m_conflicts.Clear();
+		m_copies.Clear();
 		foreach(DatabaseViewModel v in lOpen) if(v != vm) v.Close();
 		vm?.Close();
 		UpdateBrowsers();
@@ -405,6 +411,7 @@ public partial class MainWindow : Window
 			Title = vm.WindowTitle;
 			NoteInput();
 			AskAboutConflict();
+			AskAboutCopies();
 			ContinuePendingAutoType();
 			UpdateBrowsers();
 		};
@@ -617,7 +624,7 @@ public partial class MainWindow : Window
 	{
 		while(m_conflicts.Count > 0)
 		{
-			if(m_vm == null || m_vm.IsEditing || m_cover != null || m_nBusy > 0 || m_bCloseConfirmed || m_bClosed) return; // Not on a window that's going
+			if(m_vm == null || m_vm.IsEditing || m_cover != null || m_nBusy > 0 || m_bAskingCopies || m_bCloseConfirmed || m_bClosed) return; // Not on a window that's going
 			DatabaseViewModel vm = m_conflicts.First();
 			m_conflicts.Remove(vm);
 			if(IsOpen(vm) && vm.IsConflict && !await ResolveConflictAsync(vm)) return;
@@ -681,6 +688,65 @@ public partial class MainWindow : Window
 		{
 			m_bResolving = false;
 			SetBusy(false);
+		}
+	}
+
+	// ---- Copies made by sync services ----------------------------------
+
+	// Databases with copies a sync service made, not asked about yet
+	private readonly Dictionary<DatabaseViewModel, List<string>> m_copies = new();
+	private bool m_bAskingCopies;
+
+	/// <summary>Offers to merge the copies a sync service made of a database
+	/// (see ConflictCopies), once the user isn't in the middle of something.</summary>
+	private async void AskAboutCopies()
+	{
+		if(m_bAskingCopies) return;
+		m_bAskingCopies = true;
+		try
+		{
+			while(m_copies.Count > 0)
+			{
+				if(m_vm == null || m_vm.IsEditing || m_cover != null || m_nBusy > 0 || m_bResolving || m_bCloseConfirmed || m_bClosed) return;
+				(DatabaseViewModel vm, List<string> l) = m_copies.First();
+				m_copies.Remove(vm);
+				l = l.Where(File.Exists).ToList();
+				if(!IsOpen(vm) || l.Count == 0) continue;
+
+				string strMerge = T("Merge");
+				string strList = string.Join("\n", l.Select(s => "• " + Path.GetFileName(s)));
+				string? strChoice = await Dialogs.AskAsync(this, T("Copies made by a sync service"),
+					N(l.Count, "A sync service such as OneDrive, Dropbox or Syncthing made a copy of {1} when it was saved on two computers at once:\n\n{2}\n\nMerge it into {1}? The copy is removed once it's merged.",
+						"A sync service such as OneDrive, Dropbox or Syncthing made {0} copies of {1} when it was saved on two computers at once:\n\n{2}\n\nMerge them into {1}? The copies are removed once they're merged.",
+						vm.FileName, strList),
+					strMerge, T("Not now"));
+				if(strChoice != strMerge || !IsOpen(vm)) continue;
+
+				List<(string Path, string Why)> lFailed;
+				SetBusy(true);
+				try { lFailed = await vm.MergeCopiesAsync(l); }
+				catch(DatabaseChangedException)
+				{
+					// Merged, but the save couldn't merge the file itself: asked
+					// about as usual; the copies stay until it's saved
+					m_conflicts.Add(vm);
+					continue;
+				}
+				catch(Exception ex)
+				{
+					await Dialogs.ShowErrorAsync(this, T("Couldn't save"), ex.Message);
+					continue;
+				}
+				finally { SetBusy(false); }
+				if(lFailed.Count > 0)
+					await Dialogs.ShowErrorAsync(this, T("Some copies weren't merged"),
+						T("These were left as they are:\n\n{0}", string.Join("\n", lFailed.Select(f => "• " + T("{0}: {1}", Path.GetFileName(f.Path), f.Why)))));
+			}
+		}
+		finally
+		{
+			m_bAskingCopies = false;
+			if(m_conflicts.Count > 0) AskAboutConflict();
 		}
 	}
 }

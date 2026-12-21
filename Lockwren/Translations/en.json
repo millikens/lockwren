@@ -160,6 +160,14 @@
 	"Saved.": "Saved.",
 	"Merged and saved.": "Merged and saved.",
 	"Couldn't merge": "Couldn't merge",
+	"Copies made by a sync service": "Copies made by a sync service",
+	"A sync service such as OneDrive, Dropbox or Syncthing made {0} copies of {1} when it was saved on two computers at once:\n\n{2}\n\nMerge them into {1}? The copies are removed once they're merged.": {
+		"one": "A sync service such as OneDrive, Dropbox or Syncthing made a copy of {1} when it was saved on two computers at once:\n\n{2}\n\nMerge it into {1}? The copy is removed once it's merged.",
+		"other": "A sync service such as OneDrive, Dropbox or Syncthing made {0} copies of {1} when it was saved on two computers at once:\n\n{2}\n\nMerge them into {1}? The copies are removed once they're merged."
+	},
+	"Some copies weren't merged": "Some copies weren't merged",
+	"These were left as they are:\n\n{0}": "These were left as they are:\n\n{0}",
+	"{0}: {1}": "{0}: {1}",
 	"The sequence uses “{0}”, which Lockwren can't type yet. Write {1} to type it as a character.": "The sequence uses “{0}”, which Lockwren can't type yet. Write {1} to type it as a character.",
 	"The sequence has a “{0}” without a matching “{1}”. Write {2} to type it.": "The sequence has a “{0}” without a matching “{1}”. Write {2} to type it.",
 	"The sequence has a “{0}” that isn't closed.": "The sequence has a “{0}” that isn't closed.",
@@ -313,6 +321,19 @@
 	},
 	"Couldn't save {0}: {1}": "Couldn't save {0}: {1}",
 	"A version of {0} saved elsewhere at the same moment couldn't be merged. It's kept as {1}.": "A version of {0} saved elsewhere at the same moment couldn't be merged. It's kept as {1}.",
+	"It has a different master password or key file.": "It has a different master password or key file.",
+	"Its key settings would take very long to open.": "Its key settings would take very long to open.",
+	"It's a different database.": "It's a different database.",
+	"It can't be read: {0}": "It can't be read: {0}",
+	"It was merged, but couldn't be removed: {0}": "It was merged, but couldn't be removed: {0}",
+	"Merged {0} copies made by a sync service into {1}, and removed them.": {
+		"one": "Merged {0} copy made by a sync service into {1}, and removed it.",
+		"other": "Merged {0} copies made by a sync service into {1}, and removed them."
+	},
+	"Merged {0} copies made by a sync service, and removed them.": {
+		"one": "Merged {0} copy made by a sync service, and removed it.",
+		"other": "Merged {0} copies made by a sync service, and removed them."
+	},
 	"{0} was changed elsewhere. Saving here includes those changes.": "{0} was changed elsewhere. Saving here includes those changes.",
 	"{0} was saved elsewhere with a different master password or key file. Lock it and open it again to see those changes.": "{0} was saved elsewhere with a different master password or key file. Lock it and open it again to see those changes.",
 	"{0} was saved elsewhere with key settings that would take very long to open, so those changes aren't shown here.": "{0} was saved elsewhere with key settings that would take very long to open, so those changes aren't shown here.",

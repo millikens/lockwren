@@ -14,7 +14,9 @@ public enum MergeProblem
 	/// <summary>It can't be read: damaged, or not a database.</summary>
 	Damaged,
 	/// <summary>Its key settings would take very long to open (see KdfCost).</summary>
-	Costly
+	Costly,
+	/// <summary>It isn't a copy of this database, but another one.</summary>
+	NotACopy
 }
 
 /// <summary>The file on disk is not the one this app last read or wrote.
