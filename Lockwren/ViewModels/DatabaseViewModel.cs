@@ -577,7 +577,9 @@ public sealed class DatabaseViewModel : ObservableObject
 		catch(Exception) { } // Can't be watched there: checking every few seconds still works
 	}
 
-	private void StopWatching()
+	/// <summary>Stops looking at the file for changes made elsewhere: when
+	/// the database closes, or its window does.</summary>
+	public void StopWatching()
 	{
 		m_checkTimer.Stop();
 		m_watcher?.Dispose();

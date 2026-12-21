@@ -559,6 +559,9 @@ public partial class MainWindow : Window
 		m_bClosed = true;
 		// A running timer is held by the dispatcher, and it holds this window
 		m_autoLockTimer.Stop();
+		// A window closed without closing its databases (a confirmed close)
+		// mustn't go on reading and merging their files
+		foreach(DatabaseViewModel v in OpenVms) v.StopWatching();
 		base.OnClosed(e);
 	}
 
