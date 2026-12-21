@@ -15,8 +15,18 @@ public sealed class DatabaseSlot
 	public string FilePath { get; }
 	public DatabaseViewModel? Vm { get; internal set; }
 
-	/// <summary>The AutoOpen entry, in the first database, that opens this one.</summary>
+	/// <summary>The AutoOpen entry that opens this one, and the database it's in.</summary>
 	public PwEntry? AutoOpenEntry { get; internal set; }
+	public DatabaseViewModel? AutoOpenSource { get; internal set; }
+
+	/// <summary>Its AutoOpen entry leaves it locked until it's clicked.</summary>
+	public bool WaitsForClick => AutoOpenEntry?.CustomData.Get(Services.AutoOpen.ModeKey) == Services.AutoOpen.WaitForClickValue;
+
+	/// <summary>On another computer, and the user hasn't agreed to open it yet.</summary>
+	public bool NeedsConsent { get; internal set; }
+
+	/// <summary>Being opened with its AutoOpen entry's password just now.</summary>
+	public bool IsOpening { get; internal set; }
 
 	/// <summary>Why the saved password didn't open it, or null.</summary>
 	public string? Problem { get; internal set; }
@@ -48,8 +58,11 @@ public sealed class DatabaseSlot
 	public string? Detail(string strHomeName) => State switch
 	{
 		SlotState.Failed => T("Didn't open"),
+		SlotState.Locked when IsOpening => T("Opening…"),
+		SlotState.Locked when AutoOpenEntry != null && NeedsConsent => T("On another computer"),
+		SlotState.Locked when AutoOpenEntry != null => T("Click to open"),
 		SlotState.Locked => T("Locked"),
-		_ => AutoOpenEntry != null ? T("Opens with {0}", strHomeName) : null
+		_ => AutoOpenEntry != null ? T("Opens with {0}", AutoOpenSource?.DatabaseName ?? strHomeName) : null
 	};
 
 	public bool IsPath(string strPath) => SamePath(FilePath, strPath);

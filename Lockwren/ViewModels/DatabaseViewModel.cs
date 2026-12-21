@@ -994,6 +994,39 @@ public sealed class DatabaseViewModel : ObservableObject
 		return bPermanent;
 	}
 
+	/// <summary>Whether the database an AutoOpen entry opens is unlocked with
+	/// the one the entry is in, or waits in the sidebar until it's clicked.</summary>
+	public void SetWaitsForClick(DatabaseSlot slot, bool bWait)
+	{
+		if(slot.AutoOpenEntry is not PwEntry pe || slot.AutoOpenSource is not DatabaseViewModel src) return;
+		pe.CreateBackup(src.Database);
+		if(bWait) pe.CustomData.Set(Services.AutoOpen.ModeKey, Services.AutoOpen.WaitForClickValue);
+		else pe.CustomData.Remove(Services.AutoOpen.ModeKey);
+		pe.Touch(true, false);
+		Changed(src);
+		Reload();
+	}
+
+	/// <summary>Stops a database opening with another: its AutoOpen entry
+	/// goes to the recycle bin, with Undo. It stays open for now.</summary>
+	public bool StopAutoOpen(DatabaseSlot slot)
+	{
+		EntryItem? item = m_lAll.FirstOrDefault(e => e.Entry == slot.AutoOpenEntry);
+		if(item == null || slot.AutoOpenSource is not DatabaseViewModel src || item.Entry.ParentGroup is not PwGroup pgParent) return false;
+		PwEntry pe = item.Entry;
+		int iOld = pgParent.Entries.IndexOf(pe);
+		slot.AutoOpenEntry = null;
+		slot.AutoOpenSource = null;
+		slot.NeedsConsent = false;
+		if(!DeleteEntry(item))
+			SetUndoNext(() => // Back in its group, and opening the database again
+			{
+				PutEntry(pe, pgParent, iOld);
+				if(Slots.Contains(slot)) { slot.AutoOpenEntry = pe; slot.AutoOpenSource = src; }
+			}, src);
+		return true;
+	}
+
 	/// <summary>True if deleting the entry removes it for good.</summary>
 	public bool IsEntryDeletePermanent(EntryItem item) =>
 		!(item.Owner ?? OwnerOf(item.Entry)).Database.RecycleBinEnabled || item.IsRecycled;

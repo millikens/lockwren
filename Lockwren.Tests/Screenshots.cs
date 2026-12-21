@@ -102,6 +102,8 @@ internal static partial class Program
 		yield return ("several databases", ShotDatabases);
 		yield return ("opening another database", ShotOpenAnother);
 		yield return ("database menu, several databases", ShotDatabaseMenuMulti);
+		yield return ("a database that didn't open", ShotAutoOpenFailed);
+		yield return ("opening a database on another computer", ShotAutoOpenNetwork);
 	}
 
 	/// <summary>The four pictures in the README, without marks:
@@ -683,5 +685,44 @@ internal static partial class Program
 		b.Flyout!.ShowAt(b);
 		await Settle();
 		await Render(w, "database-menu-multi", new[] { new Mark(b, 1) }, new[] { PopupOf(b.Flyout) });
+	}
+	/// <summary>The sample database opening a team's whose saved password no longer works.</summary>
+	private static async Task ShotAutoOpenFailed()
+	{
+		string strTeam = Path.Combine(g_strDir, "Team-Stale.kdbx");
+		if(!File.Exists(strTeam)) CreateNamed("Team-Stale.kdbx", "Team – Acme", TeamMaster);
+		(MainWindow w, DatabaseViewModel vm) = await OpenSample();
+		var pe = new PwEntry(true, true);
+		pe.Strings.Set(PwDefs.TitleField, new ProtectedString(false, "Team – Acme"));
+		pe.Strings.Set(PwDefs.UrlField, new ProtectedString(false, strTeam));
+		pe.Strings.Set(PwDefs.PasswordField, new ProtectedString(true, "the old one"));
+		DatabaseSlot slot = vm.AddLocked(strTeam);
+		var target = new AutoOpenTarget(pe, strTeam, null, false, false);
+		slot.AutoOpenEntry = pe;
+		slot.AutoOpenSource = vm;
+		await (Task)Call(w, "OpenWithEntryAsync", slot, target)!;
+		vm.SelectedNav = vm.Nav.First(n => n.Slot == slot);
+		await Settle();
+		await Render(w, "auto-open-failed");
+	}
+
+	/// <summary>The question before opening a database on another computer.</summary>
+	private static async Task ShotAutoOpenNetwork()
+	{
+		(MainWindow w, DatabaseViewModel vm) = await OpenSample();
+		string strUnc = @"\\fileserver\team\Team.kdbx";
+		var pe = new PwEntry(true, true);
+		pe.Strings.Set(PwDefs.TitleField, new ProtectedString(false, "Team – Acme"));
+		pe.Strings.Set(PwDefs.UrlField, new ProtectedString(false, strUnc));
+		pe.Strings.Set(PwDefs.PasswordField, new ProtectedString(true, TeamMaster));
+		AutoOpen.FindGroup(vm.Database)?.Entries.Clear();
+		PwGroup pg = AutoOpen.FindGroup(vm.Database) ?? new PwGroup(true, true, AutoOpen.GroupName, PwIcon.FolderOpen);
+		if(pg.ParentGroup == null) vm.Database.RootGroup.AddGroup(pg, true);
+		pg.AddEntry(pe, true);
+		Call(w, "FollowAutoOpen", vm);
+		vm.SelectedNav = vm.Nav.First(n => n.Slot?.IsPath(strUnc) == true);
+		Window d = await Dialog(w);
+		await Settle();
+		await Render(d, "auto-open-network");
 	}
 }

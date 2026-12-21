@@ -80,6 +80,13 @@ internal static partial class Program
 		finally { pd.Close(); }
 	}
 
+	/// <summary>Unticks "Open it with … from now on": opened beside, its password not saved.</summary>
+	private static UnlockView Untick(UnlockView v)
+	{
+		Find<CheckBox>(v, "RememberCheck").IsChecked = false;
+		return v;
+	}
+
 	private static Task Run(object o, string strMethod, params object?[] v) => (Task)Call(o, strMethod, v)!;
 
 	private static string TextOf(Control c, string strName) => Find<TextBlock>(c, strName).Text ?? string.Empty;
@@ -105,6 +112,7 @@ internal static partial class Program
 			"two sections, Lock all, search all");
 
 		// The personal password doesn't open the team's file; the team's does
+		Untick(v); // Opened beside it only: "Open it with … from now on" is step 4's
 		Unlock(v, Master);
 		await Until(() => TextOf(v, "ErrorText").Length > 0, "wrong password not said");
 		Check(!vm.Slots[1].IsOpen && TextOf(v, "ErrorText") == "The master password is wrong.", "opened with the wrong password");
@@ -144,7 +152,7 @@ internal static partial class Program
 		vm.SelectedNav = vm.Nav[0];
 		Check(AddForm(w) == null, "moving away doesn't leave the form");
 		vm.SelectedNav = vm.Nav.First(n => n.Slot == vm.Slots[1]);
-		Unlock(AddForm(w)!, TeamMaster);
+		Unlock(Untick(AddForm(w)!), TeamMaster);
 		await Until(() => vm.Slots[1].IsOpen, "team didn't open from the sidebar");
 		Check(vm.Entries.Count == 2 && vm.Entries.Select(e => e.DatabaseLabel).ToHashSet().SetEquals(new[] { "Team – Acme" }), "team's entries, labelled");
 
@@ -169,7 +177,7 @@ internal static partial class Program
 
 		// Undo in the message closes it again
 		await Run(w, "OpenAnotherAsync", strTeam);
-		Unlock(AddForm(w)!, TeamMaster);
+		Unlock(Untick(AddForm(w)!), TeamMaster);
 		await Until(() => vm.Slots.Count == 2 && vm.Slots[1].IsOpen, "team didn't open");
 		Check(vm.Undo(), "no undo");
 		await Until(() => vm.Slots.Count == 1, "undo didn't close it");
@@ -198,7 +206,7 @@ internal static partial class Program
 	private static async Task<DatabaseViewModel> OpenTeam(MainWindow w, DatabaseViewModel vm, string strTeam)
 	{
 		await Run(w, "OpenAnotherAsync", strTeam);
-		Unlock(AddForm(w) ?? throw new TestException("no form"), TeamMaster);
+		Unlock(Untick(AddForm(w) ?? throw new TestException("no form")), TeamMaster);
 		await Until(() => vm.Slots.Any(s => s.IsPath(strTeam) && s.IsOpen), "team didn't open");
 		return vm.Slots.First(s => s.IsPath(strTeam)).Vm!;
 	}

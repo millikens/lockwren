@@ -998,6 +998,18 @@ public partial class DatabaseView : UserControl
 				Add(T("New group…"), () => NewGroupAsync(pgTop));
 				Add(slot.IsExpanded ? T("Hide groups") : T("Show groups"), () => { ToggleSection(slot); return Task.CompletedTask; });
 			}
+			if(slot is { AutoOpenEntry: not null, AutoOpenSource: DatabaseViewModel src })
+			{
+				menu.Items.Add(new Separator());
+				Add(slot.WaitsForClick ? T("Unlock with {0}", src.DatabaseName) : T("Stay locked until clicked"),
+					() => { m_vm.SetWaitsForClick(slot, !slot.WaitsForClick); return Task.CompletedTask; });
+				Add(T("Stop opening with {0}", src.DatabaseName), () =>
+				{
+					string strName = slot.Name, strSrc = src.DatabaseName;
+					if(m_vm.StopAutoOpen(slot)) ShowUndoable(T("{0} won't open with {1} any more.", strName, strSrc));
+					return Task.CompletedTask;
+				});
+			}
 			if(slot != m_vm.Slots[0])
 			{
 				menu.Items.Add(new Separator());
