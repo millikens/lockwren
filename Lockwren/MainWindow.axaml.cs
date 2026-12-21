@@ -188,8 +188,8 @@ public partial class MainWindow : Window
 				m_settings.AutoSave = vm.AutoSave;
 				m_settings.Save();
 			}
-			else if(e.PropertyName == nameof(DatabaseViewModel.IsEditing) && !vm.IsEditing && m_conflicts.Count > 0)
-				Dispatcher.UIThread.Post(AskAboutConflict); // Waited for the editor to close
+			else if(e.PropertyName == nameof(DatabaseViewModel.IsEditing) && !vm.IsEditing && (m_conflicts.Count > 0 || m_copies.Count > 0))
+				Dispatcher.UIThread.Post(() => { AskAboutConflict(); AskAboutCopies(); }); // Waited for the editor to close
 		};
 		WatchConflicts(vm);
 		Title = vm.WindowTitle;
@@ -217,9 +217,14 @@ public partial class MainWindow : Window
 		_ = AfterOpenAsync(vm);
 	}
 
-	/// <summary>An automatic save of this database found the file changed elsewhere.</summary>
-	private void WatchConflicts(DatabaseViewModel vm) =>
+	/// <summary>An automatic save of this database found the file changed
+	/// elsewhere and couldn't merge it; or a sync service left copies of it.</summary>
+	private void WatchConflicts(DatabaseViewModel vm)
+	{
 		vm.ConflictFound += () => { m_conflicts.Add(vm); AskAboutConflict(); };
+		vm.CopiesFound += l => { m_copies[vm] = (m_copies.TryGetValue(vm, out List<string>? lOld) ? lOld : new List<string>()).Union(l).ToList(); AskAboutCopies(); };
+		_ = vm.LookForCopiesAsync(); // Copies there already are offered once it's open
+	}
 
 	/// <summary>Every database open in the window, the home first.</summary>
 	private IEnumerable<DatabaseViewModel> OpenVms => m_vm?.OpenDatabases ?? Enumerable.Empty<DatabaseViewModel>();
@@ -329,7 +334,7 @@ public partial class MainWindow : Window
 		{
 			pd.MasterKey = keyOld;
 			pd.MasterKeyChanged = dtOld;
-			return ex is DatabaseChangedException ? T("The file was changed somewhere else just now. Try again.") : ex.Message;
+			return ex is DatabaseChangedException ? T("The file was changed somewhere else, and that version couldn't be merged. Try again.") : ex.Message;
 		}
 		finally { vm.PauseAutoSave(false); SetBusy(false); }
 
@@ -375,6 +380,7 @@ public partial class MainWindow : Window
 		m_addForm = null;
 		m_addSlot = null;
 		m_conflicts.Clear();
+		m_copies.Clear();
 		foreach(DatabaseViewModel v in lOpen) if(v != vm) v.Close();
 		vm?.Close();
 		UpdateBrowsers();
@@ -415,6 +421,7 @@ public partial class MainWindow : Window
 			Title = vm.WindowTitle;
 			NoteInput();
 			AskAboutConflict();
+			AskAboutCopies();
 			ContinuePendingAutoType();
 			UpdateBrowsers();
 		};
@@ -562,6 +569,9 @@ public partial class MainWindow : Window
 		m_bClosed = true;
 		// A running timer is held by the dispatcher, and it holds this window
 		m_autoLockTimer.Stop();
+		// A window closed without closing its databases (a confirmed close)
+		// mustn't go on reading and merging their files
+		foreach(DatabaseViewModel v in OpenVms) v.StopWatching();
 		base.OnClosed(e);
 	}
 
@@ -627,7 +637,7 @@ public partial class MainWindow : Window
 	{
 		while(m_conflicts.Count > 0)
 		{
-			if(m_vm == null || m_vm.IsEditing || m_cover != null || m_nBusy > 0 || m_bCloseConfirmed || m_bClosed) return; // Not on a window that's going
+			if(m_vm == null || m_vm.IsEditing || m_cover != null || m_nBusy > 0 || m_bAskingCopies || m_bCloseConfirmed || m_bClosed) return; // Not on a window that's going
 			DatabaseViewModel vm = m_conflicts.First();
 			m_conflicts.Remove(vm);
 			if(IsOpen(vm) && vm.IsConflict && !await ResolveConflictAsync(vm)) return;
@@ -641,36 +651,44 @@ public partial class MainWindow : Window
 		SetBusy(true);
 		try
 		{
-			string strMerge = T("Merge"), strOverwrite = T("Overwrite");
+			string strMerge = T("Merge"), strOverwrite = T("Overwrite"), strTryAgain = T("Try again"), strNotNow = T("Not now");
 			while(IsOpen(vm))
 			{
-				string? strChoice = await Dialogs.AskAsync(this, T("This file was changed somewhere else"),
-					T("Another program or device has saved {0} since you opened it. Merging keeps the changes from both. Overwriting replaces the file with what you have here, and what was changed elsewhere is lost.",
-						vm.FileName),
-					strMerge, strOverwrite, T("Not now"));
+				// Saving merges what was saved elsewhere by itself; this is
+				// only asked when that couldn't be done
+				DatabaseChangedException c = vm.Conflict ?? new DatabaseChangedException();
+				string strLost = T("Overwriting replaces the file with what you have here, and what was changed elsewhere is lost.");
+				string? strChoice = c.Problem switch
+				{
+					MergeProblem.OtherKey => await Dialogs.AskCarefullyAsync(this, T("Couldn't merge the changes made elsewhere"),
+						T("{0} was saved somewhere else with a different master password or key file, so it can't be merged with your changes. If someone changed the master password, ask them for the new one. Your changes stay here until you decide.", vm.FileName)
+							+ "\n\n" + strLost,
+						strNotNow, strOverwrite),
+					MergeProblem.Damaged => await Dialogs.AskCarefullyAsync(this, T("Couldn't merge the changes made elsewhere"),
+						T("{0} was saved somewhere else, but that version can't be read, so it can't be merged with your changes: {1}", vm.FileName, c.Detail ?? c.Message)
+							+ "\n\n" + strLost,
+						strNotNow, strOverwrite),
+					// The other version's settings may have been changed to hold
+					// Lockwren for hours while it's opened
+					MergeProblem.Costly => await Dialogs.AskCarefullyAsync(this, T("This file could take very long to open"),
+						T("{0} was saved somewhere else with different key settings. {1}\n\nMerge it with your changes anyway?", vm.FileName, c.Detail ?? string.Empty)
+							+ "\n\n" + strLost,
+						strNotNow, strMerge, strOverwrite),
+					_ => await Dialogs.AskAsync(this, T("This file keeps changing"),
+						T("{0} keeps being saved somewhere else, so your changes couldn't be saved yet. Try again in a moment.", vm.FileName),
+						strTryAgain, strNotNow)
+				};
 				try
 				{
-					if(strChoice == strMerge)
-					{
-						// The other version's settings may have been changed to
-						// hold Lockwren for hours while it's opened
-						if(!await AcceptKdfCostAsync(vm.Database.IOConnectionInfo.Path, vm.Database) || !IsOpen(vm)) return false;
-						await vm.MergeFromDiskAsync();
-					}
+					if(strChoice == strMerge) await vm.MergeFromDiskAsync();
 					else if(strChoice == strOverwrite) await vm.IgnoreDiskChangesAsync();
-					else return false;
+					else if(strChoice != strTryAgain) return false;
 
 					await vm.SaveAsync();
-					vm.StatusMessage = strChoice == strMerge ? T("Merged and saved.") : T("Saved.");
+					vm.StatusMessage = strChoice == strOverwrite ? T("Saved.") : T("Merged and saved.");
 					return true;
 				}
-				catch(DatabaseChangedException) { } // Changed again meanwhile: ask again
-				catch(InvalidCompositeKeyException)
-				{
-					await Dialogs.ShowErrorAsync(this, T("Couldn't merge"),
-						T("The other version uses a different master password or key file. Nothing has been changed."));
-					return false;
-				}
+				catch(DatabaseChangedException) { } // Still can't merge: ask again, about the new problem
 				catch(Exception ex)
 				{
 					await Dialogs.ShowErrorAsync(this, strChoice == strMerge ? T("Couldn't merge") : T("Couldn't save"), ex.Message);
@@ -683,6 +701,65 @@ public partial class MainWindow : Window
 		{
 			m_bResolving = false;
 			SetBusy(false);
+		}
+	}
+
+	// ---- Copies made by sync services ----------------------------------
+
+	// Databases with copies a sync service made, not asked about yet
+	private readonly Dictionary<DatabaseViewModel, List<string>> m_copies = new();
+	private bool m_bAskingCopies;
+
+	/// <summary>Offers to merge the copies a sync service made of a database
+	/// (see ConflictCopies), once the user isn't in the middle of something.</summary>
+	private async void AskAboutCopies()
+	{
+		if(m_bAskingCopies) return;
+		m_bAskingCopies = true;
+		try
+		{
+			while(m_copies.Count > 0)
+			{
+				if(m_vm == null || m_vm.IsEditing || m_cover != null || m_nBusy > 0 || m_bResolving || m_bCloseConfirmed || m_bClosed) return;
+				(DatabaseViewModel vm, List<string> l) = m_copies.First();
+				m_copies.Remove(vm);
+				l = l.Where(File.Exists).ToList();
+				if(!IsOpen(vm) || l.Count == 0) continue;
+
+				string strMerge = T("Merge");
+				string strList = string.Join("\n", l.Select(s => "• " + Path.GetFileName(s)));
+				string? strChoice = await Dialogs.AskAsync(this, T("Copies made by a sync service"),
+					N(l.Count, "A sync service such as OneDrive, Dropbox or Syncthing made a copy of {1} when it was saved on two computers at once:\n\n{2}\n\nMerge it into {1}? The copy is removed once it's merged.",
+						"A sync service such as OneDrive, Dropbox or Syncthing made {0} copies of {1} when it was saved on two computers at once:\n\n{2}\n\nMerge them into {1}? The copies are removed once they're merged.",
+						vm.FileName, strList),
+					strMerge, T("Not now"));
+				if(strChoice != strMerge || !IsOpen(vm)) continue;
+
+				List<(string Path, string Why)> lFailed;
+				SetBusy(true);
+				try { lFailed = await vm.MergeCopiesAsync(l); }
+				catch(DatabaseChangedException)
+				{
+					// Merged, but the save couldn't merge the file itself: asked
+					// about as usual; the copies stay until it's saved
+					m_conflicts.Add(vm);
+					continue;
+				}
+				catch(Exception ex)
+				{
+					await Dialogs.ShowErrorAsync(this, T("Couldn't save"), ex.Message);
+					continue;
+				}
+				finally { SetBusy(false); }
+				if(lFailed.Count > 0)
+					await Dialogs.ShowErrorAsync(this, T("Some copies weren't merged"),
+						T("These were left as they are:\n\n{0}", string.Join("\n", lFailed.Select(f => "• " + T("{0}: {1}", Path.GetFileName(f.Path), f.Why)))));
+			}
+		}
+		finally
+		{
+			m_bAskingCopies = false;
+			if(m_conflicts.Count > 0) AskAboutConflict();
 		}
 	}
 }

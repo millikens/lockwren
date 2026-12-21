@@ -701,7 +701,10 @@ namespace KeePassLib
 		/// </summary>
 		/// <param name="fBeforeCommit">Called once the new file is written and
 		/// before it replaces the old one; throwing there leaves the old file.</param>
-		public void SaveSnapshot(PwGroup pgSnapshot, IStatusLogger slLogger, Action fBeforeCommit = null)
+		/// <param name="strKeepReplacedAs">KeePassLibCore: where to keep the file
+		/// it replaces, if it can (see FileTransactionEx.KeepReplacedAs).</param>
+		public void SaveSnapshot(PwGroup pgSnapshot, IStatusLogger slLogger, Action fBeforeCommit = null,
+			string strKeepReplacedAs = null)
 		{
 			if(pgSnapshot == null) throw new ArgumentNullException("pgSnapshot");
 
@@ -720,6 +723,9 @@ namespace KeePassLib
 					}
 
 					if(fBeforeCommit != null) fBeforeCommit();
+#if NET
+					ft.KeepReplacedAs = strKeepReplacedAs;
+#endif
 					ft.CommitWrite();
 				}
 

@@ -29,22 +29,19 @@ works well with this.
 ### When the file changed somewhere else
 
 If the database file was changed on another computer after you opened it,
-Lockwren notices before it saves. It asks what to do:
+Lockwren takes in those changes when it saves, so the changes from both
+places are kept. It only asks when that can't be done, for example because
+the master password was changed on the other computer.
 
-<p align="center">
-  <img src="images/save-conflict.png" width="520" alt="The This file was changed somewhere else question">
-</p>
+If your cloud service made a "conflicted copy" of your database, Lockwren
+finds it and offers to merge it.
 
-- **Merge** (best choice): keeps the changes from both places.
-- **Overwrite**: saves what you have here. Changes made on the other computer
-  are **lost**.
-- **Not now**: doesn't save yet. Your changes stay in Lockwren.
+See [Sharing one database](sharing.md) for how this works.
 
 ### Merge two copies by hand
 
-If your cloud service made a "conflicted copy" of your database, you can
-merge it in. Click **Database › Import another KeePass database…** and choose
-the copy. See
+You can also merge any copy of your database, such as an old backup. Click
+**Database › Import another KeePass database…** and choose the copy. See
 [Importing and exporting](import-export.md#import-or-merge-another-keepass-database).
 
 ## If a save didn't finish

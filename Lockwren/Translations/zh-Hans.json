@@ -105,7 +105,6 @@
 	"Master key changed and saved.": "主密钥已更改并保存。",
 	"Save your changes first": "请先保存更改",
 	"Lockwren saves your changes before changing the master key, and that didn't work: {0}": "Lockwren 会在更改主密钥前保存您的更改，但保存失败：{0}",
-	"The file was changed somewhere else just now. Try again.": "该文件刚刚在别处被更改。请重试。",
 	"Changes that couldn't be saved are in “{0}” next to the database, locked with the same master password. Open it to bring them back. The entry that was being edited isn't in it.": "无法保存的更改位于数据库旁边的“{0}”中，使用相同的主密码锁定。打开它即可找回这些更改。正在编辑的条目不在其中。",
 	"Changes that couldn't be saved are in “{0}” next to the database, locked with the same master password. Open it to bring them back.": "无法保存的更改位于数据库旁边的“{0}”中，使用相同的主密码锁定。打开它即可找回这些更改。",
 	"Discard": "放弃",
@@ -124,12 +123,9 @@
 	"Lockwren is still working, for example opening or merging a file. Quit anyway? Changes that aren't saved yet are lost.": "Lockwren 仍在工作，例如正在打开或合并文件。仍要退出吗？尚未保存的更改将会丢失。",
 	"Keep working": "继续工作",
 	"Overwrite": "覆盖",
-	"This file was changed somewhere else": "此文件已在别处被更改",
-	"Another program or device has saved {0} since you opened it. Merging keeps the changes from both. Overwriting replaces the file with what you have here, and what was changed elsewhere is lost.": "自您打开 {0} 以来，另一个程序或设备保存了它。合并会保留双方的更改。覆盖会用您这里的内容替换该文件，在别处所做的更改将会丢失。",
 	"Merged and saved.": "已合并并保存。",
 	"Saved.": "已保存。",
 	"Couldn't merge": "无法合并",
-	"The other version uses a different master password or key file. Nothing has been changed.": "另一个版本使用了不同的主密码或密钥文件。未做任何更改。",
 	"The sequence uses “{0}”, which Lockwren can't type yet. Write {1} to type it as a character.": "序列中使用了“{0}”，Lockwren 暂时无法输入它。若要将其作为字符输入，请写作 {1}。",
 	"The sequence has a “{0}” without a matching “{1}”. Write {2} to type it.": "序列中有一个“{0}”没有对应的“{1}”。若要输入它，请写作 {2}。",
 	"The sequence has a “{0}” that isn't closed.": "序列中有一个未闭合的“{0}”。",
@@ -744,5 +740,51 @@
 	"It opens beside {0}. Choose where to save it and pick its master password.": "它会在 {0} 旁边打开。请选择保存位置并设置它的主密码。",
 	"It opens beside {0}, and search covers it too. Enter its master password.": "它会在 {0} 旁边打开，搜索也会涵盖它。请输入它的主密码。",
 	"Open it with {0} from now on": "今后与 {0} 一起打开",
-	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "它的主密码保存在 {0} 中，因此任何能打开 {0} 的人也能打开此数据库。"
+	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "它的主密码保存在 {0} 中，因此任何能打开 {0} 的人也能打开此数据库。",
+	"The file was changed somewhere else, and that version couldn't be merged. Try again.": "该文件已在别处被更改，且无法合并那个版本。请重试。",
+	"Try again": "重试",
+	"Overwriting replaces the file with what you have here, and what was changed elsewhere is lost.": "覆盖会用您这里的内容替换该文件，在别处所做的更改将会丢失。",
+	"Couldn't merge the changes made elsewhere": "无法合并在别处所做的更改",
+	"{0} was saved somewhere else with a different master password or key file, so it can't be merged with your changes. If someone changed the master password, ask them for the new one. Your changes stay here until you decide.": "{0} 已在别处以不同的主密码或密钥文件保存，因此无法与您的更改合并。如果有人更改了主密码，请向其索要新密码。在您做出决定之前，您的更改会一直保留在这里。",
+	"{0} was saved somewhere else, but that version can't be read, so it can't be merged with your changes: {1}": "{0} 已在别处保存，但无法读取那个版本，因此无法与您的更改合并：{1}",
+	"{0} was saved somewhere else with different key settings. {1}\n\nMerge it with your changes anyway?": "{0} 已在别处以不同的密钥设置保存。{1}\n\n仍要将其与您的更改合并吗？",
+	"This file keeps changing": "此文件在不断更改",
+	"{0} keeps being saved somewhere else, so your changes couldn't be saved yet. Try again in a moment.": "{0} 在别处被反复保存，因此暂时无法保存您的更改。请稍后重试。",
+	"Copies made by a sync service": "同步服务创建的副本",
+	"A sync service such as OneDrive, Dropbox or Syncthing made {0} copies of {1} when it was saved on two computers at once:\n\n{2}\n\nMerge them into {1}? The copies are removed once they're merged.": {
+		"other": "OneDrive、Dropbox 或 Syncthing 等同步服务在 {1} 同时于两台计算机上保存时，创建了 {0} 个副本：\n\n{2}\n\n要将它们合并到 {1} 吗？副本合并后将被删除。"
+	},
+	"Some copies weren't merged": "部分副本未合并",
+	"These were left as they are:\n\n{0}": "以下副本保持原样：\n\n{0}",
+	"{0}: {1}": "{0}：{1}",
+	"{0} is being saved somewhere else. Lockwren will try again in a moment.": "{0} 正在别处保存。Lockwren 将稍后重试。",
+	"Included {0} changes made elsewhere in {1}.": {
+		"other": "已将在别处所做的 {0} 项更改并入 {1}。"
+	},
+	"Included {0} changes made elsewhere.": {
+		"other": "已并入在别处所做的 {0} 项更改。"
+	},
+	"A version of {0} saved elsewhere at the same moment couldn't be merged. It's kept as {1}.": "同一时刻在别处保存的 {0} 版本无法合并。它已保存为 {1}。",
+	"It has a different master password or key file.": "它使用了不同的主密码或密钥文件。",
+	"Its key settings would take very long to open.": "按其密钥设置，打开它需要很长时间。",
+	"It's a different database.": "它是另一个数据库。",
+	"It can't be read: {0}": "无法读取它：{0}",
+	"It was merged, but couldn't be removed: {0}": "已合并，但无法删除：{0}",
+	"Merged {0} copies made by a sync service into {1}, and removed them.": {
+		"other": "已将同步服务创建的 {0} 个副本合并到 {1}，并已删除这些副本。"
+	},
+	"Merged {0} copies made by a sync service, and removed them.": {
+		"other": "已合并同步服务创建的 {0} 个副本，并已删除这些副本。"
+	},
+	"{0} was changed elsewhere. Saving here includes those changes.": "{0} 已在别处被更改。在此处保存时会包含这些更改。",
+	"{0} was saved elsewhere with a different master password or key file. Lock it and open it again to see those changes.": "{0} 已在别处以不同的主密码或密钥文件保存。请锁定后重新打开，以查看这些更改。",
+	"{0} was saved elsewhere with key settings that would take very long to open, so those changes aren't shown here.": "{0} 已在别处以打开需要很长时间的密钥设置保存，因此这些更改未在此处显示。",
+	"{0} was saved elsewhere, but that version can't be read: {1}": "{0} 已在别处保存，但无法读取那个版本：{1}",
+	"Save mine": "保存我的",
+	"Discard mine": "放弃我的",
+	"Use theirs": "使用对方的",
+	"Deleted somewhere else": "已在别处删除",
+	"“{0}” was deleted somewhere else while you were editing it. Save your version to keep it?": "您在编辑“{0}”时，它已在别处被删除。要保存您的版本以保留它吗？",
+	"Changed somewhere else": "已在别处更改",
+	"“{0}” was changed somewhere else while you were editing it. Save your version? The other one is kept in the entry's history.": "您在编辑“{0}”时，它已在别处被更改。要保存您的版本吗？另一个版本会保留在该条目的历史记录中。"
 }

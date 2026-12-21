@@ -81,6 +81,7 @@ public partial class DatabaseView : UserControl
 		DetailsPanel.Saved += EndEdit;
 		DetailsPanel.Cancelled += () => EndEdit(null);
 		DetailsPanel.HistoryRequested += ShowHistory;
+		DetailsPanel.ConfirmChangedElsewhere = ConfirmChangedElsewhereAsync;
 
 		// Drag entries onto sidebar groups (handledEventsToo: the list items
 		// handle pointer presses for selection themselves)
@@ -471,7 +472,7 @@ public partial class DatabaseView : UserControl
 	/// <summary>The details panel shows the selected entry, from whichever database it's in.</summary>
 	private void ShowSelected()
 	{
-		if(m_vm == null) return;
+		if(m_vm == null || DetailsPanel.IsEditing) return; // A merge from elsewhere reloads the list while editing
 		EntryItem? item = m_vm.SelectedEntry;
 		{ DatabaseViewModel vmOwner = item?.Owner ?? m_vm; DetailsPanel.Init(vmOwner.Database, m_vm.IsMulti ? vmOwner.DatabaseName : null); }
 		DetailsPanel.ShowEntry(item?.Entry);
@@ -950,6 +951,25 @@ public partial class DatabaseView : UserControl
 		if(peSaved != null) AfterEdit(peSaved, bNew);
 		ShowSelected(); // Saved values, or back to what it was
 		FocusEntries();
+	}
+
+	/// <summary>The entry being edited was changed or deleted somewhere else
+	/// meanwhile. True to save this version anyway (the other one is kept in
+	/// its history); "Use theirs" ends the editing without saving.</summary>
+	private async Task<bool> ConfirmChangedElsewhereAsync(PwEntry pe, bool bGone)
+	{
+		if(Owner is not Window w) return true;
+		string strTitle = pe.Strings.ReadSafe(PwDefs.TitleField);
+		string strSave = T("Save mine"), strTheirs = bGone ? T("Discard mine") : T("Use theirs");
+		string? strChoice = bGone
+			? await Dialogs.AskAsync(w, T("Deleted somewhere else"),
+				T("“{0}” was deleted somewhere else while you were editing it. Save your version to keep it?", strTitle),
+				strSave, strTheirs, T("Keep editing"))
+			: await Dialogs.AskAsync(w, T("Changed somewhere else"),
+				T("“{0}” was changed somewhere else while you were editing it. Save your version? The other one is kept in the entry's history.", strTitle),
+				strSave, strTheirs, T("Keep editing"));
+		if(strChoice == strTheirs) DetailsPanel.Cancel();
+		return strChoice == strSave;
 	}
 
 	private void AfterEdit(PwEntry pe, bool bNew)

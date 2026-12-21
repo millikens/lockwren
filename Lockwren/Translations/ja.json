@@ -105,7 +105,6 @@
 	"Master key changed and saved.": "マスターキーを変更して保存しました。",
 	"Save your changes first": "先に変更を保存してください",
 	"Lockwren saves your changes before changing the master key, and that didn't work: {0}": "Lockwrenはマスターキーを変更する前に変更内容を保存しますが、保存できませんでした：{0}",
-	"The file was changed somewhere else just now. Try again.": "たった今、ファイルがほかの場所で変更されました。もう一度お試しください。",
 	"Changes that couldn't be saved are in “{0}” next to the database, locked with the same master password. Open it to bring them back. The entry that was being edited isn't in it.": "保存できなかった変更は、データベースと同じ場所にある「{0}」に、同じマスターパスワードで保護して保存してあります。このファイルを開くと変更を取り戻せます。編集中だったエントリーは含まれていません。",
 	"Changes that couldn't be saved are in “{0}” next to the database, locked with the same master password. Open it to bring them back.": "保存できなかった変更は、データベースと同じ場所にある「{0}」に、同じマスターパスワードで保護して保存してあります。このファイルを開くと変更を取り戻せます。",
 	"Discard": "破棄",
@@ -124,12 +123,9 @@
 	"Lockwren is still working, for example opening or merging a file. Quit anyway? Changes that aren't saved yet are lost.": "Lockwrenはまだ処理中です（ファイルを開いている、マージしているなど）。それでも終了しますか？まだ保存されていない変更は失われます。",
 	"Keep working": "作業を続ける",
 	"Overwrite": "上書き",
-	"This file was changed somewhere else": "このファイルはほかの場所で変更されました",
-	"Another program or device has saved {0} since you opened it. Merging keeps the changes from both. Overwriting replaces the file with what you have here, and what was changed elsewhere is lost.": "開いた後に、別のプログラムまたはデバイスが{0}を保存しました。マージすると、両方の変更が残ります。上書きすると、ファイルはここにある内容で置き換えられ、ほかの場所での変更は失われます。",
 	"Merged and saved.": "マージして保存しました。",
 	"Saved.": "保存しました。",
 	"Couldn't merge": "マージできませんでした",
-	"The other version uses a different master password or key file. Nothing has been changed.": "もう一方のバージョンは、マスターパスワードまたはキーファイルが異なります。何も変更されていません。",
 	"The sequence uses “{0}”, which Lockwren can't type yet. Write {1} to type it as a character.": "シーケンスに「{0}」が使われていますが、Lockwrenはまだこれを入力できません。文字として入力するには{1}と書いてください。",
 	"The sequence has a “{0}” without a matching “{1}”. Write {2} to type it.": "シーケンスに、対応する「{1}」のない「{0}」があります。入力するには{2}と書いてください。",
 	"The sequence has a “{0}” that isn't closed.": "シーケンスに、閉じられていない「{0}」があります。",
@@ -744,5 +740,51 @@
 	"It opens beside {0}. Choose where to save it and pick its master password.": "{0}と並べて開きます。保存場所を選び、マスターパスワードを決めてください。",
 	"It opens beside {0}, and search covers it too. Enter its master password.": "{0}と並べて開き、検索の対象にもなります。マスターパスワードを入力してください。",
 	"Open it with {0} from now on": "今後は{0}と一緒に開く",
-	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "マスターパスワードは{0}に保存されるため、{0}を開ける人は誰でもこのデータベースも開けます。"
+	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "マスターパスワードは{0}に保存されるため、{0}を開ける人は誰でもこのデータベースも開けます。",
+	"The file was changed somewhere else, and that version couldn't be merged. Try again.": "ファイルがほかの場所で変更されましたが、そのバージョンをマージできませんでした。もう一度お試しください。",
+	"Try again": "再試行",
+	"Overwriting replaces the file with what you have here, and what was changed elsewhere is lost.": "上書きすると、ファイルはここにある内容で置き換えられ、ほかの場所での変更は失われます。",
+	"Couldn't merge the changes made elsewhere": "ほかの場所での変更をマージできませんでした",
+	"{0} was saved somewhere else with a different master password or key file, so it can't be merged with your changes. If someone changed the master password, ask them for the new one. Your changes stay here until you decide.": "{0}はほかの場所で、異なるマスターパスワードまたはキーファイルで保存されたため、あなたの変更とマージできません。誰かがマスターパスワードを変更した場合は、新しいパスワードをその人に聞いてください。どうするか決めるまで、あなたの変更はここに残ります。",
+	"{0} was saved somewhere else, but that version can't be read, so it can't be merged with your changes: {1}": "{0}はほかの場所で保存されましたが、そのバージョンを読み取れないため、あなたの変更とマージできません：{1}",
+	"{0} was saved somewhere else with different key settings. {1}\n\nMerge it with your changes anyway?": "{0}はほかの場所で、異なるキーの設定で保存されました。{1}\n\nそれでもあなたの変更とマージしますか？",
+	"This file keeps changing": "このファイルは何度も変更されています",
+	"{0} keeps being saved somewhere else, so your changes couldn't be saved yet. Try again in a moment.": "{0}がほかの場所で繰り返し保存されているため、あなたの変更をまだ保存できませんでした。少し待ってからもう一度お試しください。",
+	"Copies made by a sync service": "同期サービスが作成したコピー",
+	"A sync service such as OneDrive, Dropbox or Syncthing made {0} copies of {1} when it was saved on two computers at once:\n\n{2}\n\nMerge them into {1}? The copies are removed once they're merged.": {
+		"other": "OneDrive、Dropbox、Syncthingなどの同期サービスが、{1}が2台のコンピューターで同時に保存されたときに{0}個のコピーを作成しました：\n\n{2}\n\n{1}にマージしますか？マージしたコピーは削除されます。"
+	},
+	"Some copies weren't merged": "一部のコピーはマージされませんでした",
+	"These were left as they are:\n\n{0}": "次のものはそのまま残してあります：\n\n{0}",
+	"{0}: {1}": "{0}：{1}",
+	"{0} is being saved somewhere else. Lockwren will try again in a moment.": "{0}はほかの場所で保存中です。Lockwrenは少し待ってからもう一度試します。",
+	"Included {0} changes made elsewhere in {1}.": {
+		"other": "ほかの場所での変更{0}件を{1}に取り込みました。"
+	},
+	"Included {0} changes made elsewhere.": {
+		"other": "ほかの場所での変更{0}件を取り込みました。"
+	},
+	"A version of {0} saved elsewhere at the same moment couldn't be merged. It's kept as {1}.": "ほかの場所で同時に保存された{0}のバージョンをマージできませんでした。{1}として保管してあります。",
+	"It has a different master password or key file.": "マスターパスワードまたはキーファイルが異なります。",
+	"Its key settings would take very long to open.": "キーの設定により、開くのに非常に時間がかかります。",
+	"It's a different database.": "別のデータベースです。",
+	"It can't be read: {0}": "読み取れません：{0}",
+	"It was merged, but couldn't be removed: {0}": "マージしましたが、削除できませんでした：{0}",
+	"Merged {0} copies made by a sync service into {1}, and removed them.": {
+		"other": "同期サービスが作成したコピー{0}個を{1}にマージし、削除しました。"
+	},
+	"Merged {0} copies made by a sync service, and removed them.": {
+		"other": "同期サービスが作成したコピー{0}個をマージし、削除しました。"
+	},
+	"{0} was changed elsewhere. Saving here includes those changes.": "{0}はほかの場所で変更されました。ここで保存すると、その変更も含まれます。",
+	"{0} was saved elsewhere with a different master password or key file. Lock it and open it again to see those changes.": "{0}はほかの場所で、異なるマスターパスワードまたはキーファイルで保存されました。その変更を表示するには、ロックしてからもう一度開いてください。",
+	"{0} was saved elsewhere with key settings that would take very long to open, so those changes aren't shown here.": "{0}はほかの場所で、開くのに非常に時間がかかるキーの設定で保存されたため、その変更はここには表示されません。",
+	"{0} was saved elsewhere, but that version can't be read: {1}": "{0}はほかの場所で保存されましたが、そのバージョンを読み取れません：{1}",
+	"Save mine": "自分のものを保存",
+	"Discard mine": "自分のものを破棄",
+	"Use theirs": "相手のものを使用",
+	"Deleted somewhere else": "ほかの場所で削除されました",
+	"“{0}” was deleted somewhere else while you were editing it. Save your version to keep it?": "編集中に「{0}」がほかの場所で削除されました。残すために、あなたのバージョンを保存しますか？",
+	"Changed somewhere else": "ほかの場所で変更されました",
+	"“{0}” was changed somewhere else while you were editing it. Save your version? The other one is kept in the entry's history.": "編集中に「{0}」がほかの場所で変更されました。あなたのバージョンを保存しますか？もう一方のバージョンはエントリーの履歴に残ります。"
 }

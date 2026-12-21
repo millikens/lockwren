@@ -111,7 +111,6 @@
 	"Master key changed and saved.": "Clé principale modifiée et enregistrée.",
 	"Save your changes first": "Enregistrez d’abord vos modifications",
 	"Lockwren saves your changes before changing the master key, and that didn't work: {0}": "Lockwren enregistre vos modifications avant de changer la clé principale, et cela a échoué : {0}",
-	"The file was changed somewhere else just now. Try again.": "Le fichier vient d’être modifié ailleurs. Réessayez.",
 	"Changes that couldn't be saved are in “{0}” next to the database, locked with the same master password. Open it to bring them back. The entry that was being edited isn't in it.": "Les modifications qui n’ont pas pu être enregistrées sont dans « {0} », à côté de la base de données ; ce fichier est verrouillé avec le même mot de passe maître. Ouvrez-le pour les récupérer. L’entrée en cours de modification n’y figure pas.",
 	"Changes that couldn't be saved are in “{0}” next to the database, locked with the same master password. Open it to bring them back.": "Les modifications qui n’ont pas pu être enregistrées sont dans « {0} », à côté de la base de données ; ce fichier est verrouillé avec le même mot de passe maître. Ouvrez-le pour les récupérer.",
 	"Discard": "Abandonner",
@@ -130,12 +129,9 @@
 	"Lockwren is still working, for example opening or merging a file. Quit anyway? Changes that aren't saved yet are lost.": "Lockwren est encore au travail, par exemple pour ouvrir ou fusionner un fichier. Quitter quand même ? Les modifications pas encore enregistrées seront perdues.",
 	"Keep working": "Ne pas quitter",
 	"Overwrite": "Écraser",
-	"This file was changed somewhere else": "Ce fichier a été modifié ailleurs",
-	"Another program or device has saved {0} since you opened it. Merging keeps the changes from both. Overwriting replaces the file with what you have here, and what was changed elsewhere is lost.": "Un autre programme ou appareil a enregistré {0} depuis que vous l’avez ouvert. Fusionner conserve les modifications des deux côtés. Écraser remplace le fichier par votre version ici, et ce qui a été modifié ailleurs est perdu.",
 	"Merged and saved.": "Fusionné et enregistré.",
 	"Saved.": "Enregistré.",
 	"Couldn't merge": "Impossible de fusionner",
-	"The other version uses a different master password or key file. Nothing has been changed.": "L’autre version utilise un mot de passe maître ou un fichier clé différent. Rien n’a été modifié.",
 	"The sequence uses “{0}”, which Lockwren can't type yet. Write {1} to type it as a character.": "La séquence utilise « {0} », que Lockwren ne peut pas encore saisir. Écrivez {1} pour le saisir comme caractère.",
 	"The sequence has a “{0}” without a matching “{1}”. Write {2} to type it.": "La séquence contient un « {0} » sans « {1} » correspondant. Écrivez {2} pour le saisir.",
 	"The sequence has a “{0}” that isn't closed.": "La séquence contient un « {0} » qui n’est pas fermé.",
@@ -771,5 +767,56 @@
 	"It opens beside {0}. Choose where to save it and pick its master password.": "Elle s’ouvre à côté de {0}. Choisissez où l’enregistrer et définissez son mot de passe maître.",
 	"It opens beside {0}, and search covers it too. Enter its master password.": "Elle s’ouvre à côté de {0}, et la recherche la couvre aussi. Saisissez son mot de passe maître.",
 	"Open it with {0} from now on": "L’ouvrir avec {0} désormais",
-	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Son mot de passe maître est enregistré dans {0} : quiconque peut ouvrir {0} peut donc aussi ouvrir cette base de données."
+	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Son mot de passe maître est enregistré dans {0} : quiconque peut ouvrir {0} peut donc aussi ouvrir cette base de données.",
+	"The file was changed somewhere else, and that version couldn't be merged. Try again.": "Le fichier a été modifié ailleurs, et cette version n’a pas pu être fusionnée. Réessayez.",
+	"Try again": "Réessayer",
+	"Overwriting replaces the file with what you have here, and what was changed elsewhere is lost.": "Écraser remplace le fichier par votre version ici, et ce qui a été modifié ailleurs est perdu.",
+	"Couldn't merge the changes made elsewhere": "Impossible de fusionner les modifications faites ailleurs",
+	"{0} was saved somewhere else with a different master password or key file, so it can't be merged with your changes. If someone changed the master password, ask them for the new one. Your changes stay here until you decide.": "{0} a été enregistré ailleurs avec un mot de passe maître ou un fichier clé différent, il ne peut donc pas être fusionné avec vos modifications. Si quelqu’un a changé le mot de passe maître, demandez-lui le nouveau. Vos modifications restent ici jusqu’à ce que vous décidiez.",
+	"{0} was saved somewhere else, but that version can't be read, so it can't be merged with your changes: {1}": "{0} a été enregistré ailleurs, mais cette version ne peut pas être lue, ni donc fusionnée avec vos modifications : {1}",
+	"{0} was saved somewhere else with different key settings. {1}\n\nMerge it with your changes anyway?": "{0} a été enregistré ailleurs avec des paramètres de clé différents. {1}\n\nLe fusionner quand même avec vos modifications ?",
+	"This file keeps changing": "Ce fichier change sans cesse",
+	"{0} keeps being saved somewhere else, so your changes couldn't be saved yet. Try again in a moment.": "{0} est sans cesse enregistré ailleurs, vos modifications n’ont donc pas encore pu être enregistrées. Réessayez dans un instant.",
+	"Copies made by a sync service": "Copies créées par un service de synchronisation",
+	"A sync service such as OneDrive, Dropbox or Syncthing made {0} copies of {1} when it was saved on two computers at once:\n\n{2}\n\nMerge them into {1}? The copies are removed once they're merged.": {
+		"one": "Un service de synchronisation comme OneDrive, Dropbox ou Syncthing a créé {0} copie de {1} lorsqu’il a été enregistré sur deux ordinateurs en même temps :\n\n{2}\n\nLa fusionner dans {1} ? La copie est supprimée une fois fusionnée.",
+		"other": "Un service de synchronisation comme OneDrive, Dropbox ou Syncthing a créé {0} copies de {1} lorsqu’il a été enregistré sur deux ordinateurs en même temps :\n\n{2}\n\nLes fusionner dans {1} ? Les copies sont supprimées une fois fusionnées."
+	},
+	"Some copies weren't merged": "Certaines copies n’ont pas été fusionnées",
+	"These were left as they are:\n\n{0}": "Celles-ci ont été laissées telles quelles :\n\n{0}",
+	"{0}: {1}": "{0} : {1}",
+	"{0} is being saved somewhere else. Lockwren will try again in a moment.": "{0} est en cours d’enregistrement ailleurs. Lockwren réessaiera dans un instant.",
+	"Included {0} changes made elsewhere in {1}.": {
+		"one": "{0} modification faite ailleurs intégrée dans {1}.",
+		"other": "{0} modifications faites ailleurs intégrées dans {1}."
+	},
+	"Included {0} changes made elsewhere.": {
+		"one": "{0} modification faite ailleurs intégrée.",
+		"other": "{0} modifications faites ailleurs intégrées."
+	},
+	"A version of {0} saved elsewhere at the same moment couldn't be merged. It's kept as {1}.": "Une version de {0} enregistrée ailleurs au même moment n’a pas pu être fusionnée. Elle est conservée sous le nom {1}.",
+	"It has a different master password or key file.": "Elle a un mot de passe maître ou un fichier clé différent.",
+	"Its key settings would take very long to open.": "Ses paramètres de clé la rendraient très longue à ouvrir.",
+	"It's a different database.": "C’est une autre base de données.",
+	"It can't be read: {0}": "Impossible de la lire : {0}",
+	"It was merged, but couldn't be removed: {0}": "Elle a été fusionnée, mais n’a pas pu être supprimée : {0}",
+	"Merged {0} copies made by a sync service into {1}, and removed them.": {
+		"one": "{0} copie créée par un service de synchronisation fusionnée dans {1}, puis supprimée.",
+		"other": "{0} copies créées par un service de synchronisation fusionnées dans {1}, puis supprimées."
+	},
+	"Merged {0} copies made by a sync service, and removed them.": {
+		"one": "{0} copie créée par un service de synchronisation fusionnée, puis supprimée.",
+		"other": "{0} copies créées par un service de synchronisation fusionnées, puis supprimées."
+	},
+	"{0} was changed elsewhere. Saving here includes those changes.": "{0} a été modifié ailleurs. Enregistrer ici inclut ces modifications.",
+	"{0} was saved elsewhere with a different master password or key file. Lock it and open it again to see those changes.": "{0} a été enregistré ailleurs avec un mot de passe maître ou un fichier clé différent. Verrouillez-le et rouvrez-le pour voir ces modifications.",
+	"{0} was saved elsewhere with key settings that would take very long to open, so those changes aren't shown here.": "{0} a été enregistré ailleurs avec des paramètres de clé qui le rendraient très long à ouvrir, ces modifications ne sont donc pas affichées ici.",
+	"{0} was saved elsewhere, but that version can't be read: {1}": "{0} a été enregistré ailleurs, mais cette version ne peut pas être lue : {1}",
+	"Save mine": "Enregistrer la mienne",
+	"Discard mine": "Abandonner la mienne",
+	"Use theirs": "Utiliser l’autre",
+	"Deleted somewhere else": "Supprimée ailleurs",
+	"“{0}” was deleted somewhere else while you were editing it. Save your version to keep it?": "« {0} » a été supprimée ailleurs pendant que vous la modifiiez. Enregistrer votre version pour la conserver ?",
+	"Changed somewhere else": "Modifiée ailleurs",
+	"“{0}” was changed somewhere else while you were editing it. Save your version? The other one is kept in the entry's history.": "« {0} » a été modifiée ailleurs pendant que vous y travailliez. Enregistrer votre version ? L’autre est conservée dans l’historique de l’entrée."
 }

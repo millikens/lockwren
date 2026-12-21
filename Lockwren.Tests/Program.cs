@@ -98,7 +98,7 @@ internal static partial class Program
 		await Test("Opening warns about costly files and points out a leftover safety copy", OpenThroughLockScreen);
 		await Test("A change made while locking is saved too", ChangeWhileLocking);
 		await Test("Locking twice at once is harmless", LockTwice);
-		await Test("The conflict question appears, and Merge saves both", ConflictDialog);
+		await Test("A change saved elsewhere is merged without asking; it asks only when it can't be", ConflictDialog);
 		await Test("Weak key settings are offered an upgrade", WeakKey);
 		await Test("Custom fields can be added, hidden, renamed and removed", CustomFields);
 		await Test("An entry's auto-type sequence can be set, checked and cleared", AutoTypeField);
@@ -153,7 +153,8 @@ internal static partial class Program
 		await Test("AutoOpen: a network path isn't touched until the user agrees", AutoOpenNetwork);
 		await Test("Databases: the command bar still fits with a second database open", CommandBarFitsSecondDatabase);
 		await Test("Databases: entries move and copy between databases, with Undo", MoveBetweenDatabases);
-		await Test("Databases: a teammate's change is merged into the team's, and auto-lock keeps unsaved changes in either", SecondDatabaseConflictsAndLock);
+		await Test("Databases: a teammate's change is merged into the team's by itself, and auto-lock keeps unsaved changes in either", SecondDatabaseConflictsAndLock);
+		await SharedEditingTests();
 		if(bClipboard)
 		{
 			await Test("Ctrl+C in a text box is kept out of history and cleared", ClipboardFromTextBox);
@@ -407,15 +408,15 @@ internal static partial class Program
 		AddElsewhere(strPath, "From the phone");
 		byte[] pbPhone = File.ReadAllBytes(strPath);
 
+		// Saving merges it in without asking, and says so
 		AddEntry(vm, "From here");
-		await Throws<DatabaseChangedException>(vm.SaveAsync);
-		Check(vm.IsConflict, "no conflict");
-		Check(pbPhone.AsSpan().SequenceEqual(File.ReadAllBytes(strPath)), "overwritten");
-
-		await vm.MergeFromDiskAsync();
 		await vm.SaveAsync();
-		Check(Titles(strPath).IsSupersetOf(new[] { "First", "From the phone", "From here" }), "entries missing");
+		Check(!pbPhone.AsSpan().SequenceEqual(File.ReadAllBytes(strPath)), "not saved");
+		Check(Titles(strPath).SetEquals(new[] { "First", "From the phone", "From here" }), "entries missing");
+		Check(vm.Database.RootGroup.GetEntries(true).Any(pe => pe.Strings.ReadSafe(PwDefs.TitleField) == "From the phone"), "not shown here");
 		Check(!vm.IsModified && !vm.IsConflict, "state");
+		Check(vm.StatusMessage == "Included 1 change made elsewhere.", "status: " + vm.StatusMessage);
+		vm.Close();
 	}
 
 	private static async Task MergeOtherKey()
@@ -429,9 +430,20 @@ internal static partial class Program
 
 		AddEntry(vm, "From here");
 		await Throws<DatabaseChangedException>(vm.SaveAsync);
-		await Throws<InvalidCompositeKeyException>(vm.MergeFromDiskAsync);
+		Check(vm.Conflict?.Problem == MergeProblem.OtherKey, "problem: " + vm.Conflict?.Problem);
+		await Throws<DatabaseChangedException>(vm.MergeFromDiskAsync);
 		Check(vm.IsConflict && vm.IsModified, "state");
 		Check(pb.AsSpan().SequenceEqual(File.ReadAllBytes(strPath)), "file changed");
+
+		// A damaged file isn't merged or overwritten either, unless asked
+		File.WriteAllBytes(strPath, new byte[4096]);
+		await Throws<DatabaseChangedException>(vm.SaveAsync);
+		Check(vm.Conflict?.Problem == MergeProblem.Damaged, "damaged: " + vm.Conflict?.Problem);
+		Check(File.ReadAllBytes(strPath).All(b => b == 0), "damaged file changed");
+		await vm.IgnoreDiskChangesAsync();
+		await vm.SaveAsync();
+		Check(Titles(strPath).Contains("From here") && !vm.IsConflict, "overwritten on request");
+		vm.Close();
 	}
 
 	private static async Task OverwriteElsewhere()
@@ -1070,17 +1082,20 @@ internal static partial class Program
 	private static async Task MasterKeyFailedSave()
 	{
 		(MainWindow w, DatabaseViewModel vm, _) = await OpenWindow(Create("rekey-fail"));
-		// Something else saves the file meanwhile, so the next save is refused
+		// Something else saves the file meanwhile with another key, so it
+		// can't be merged and the next save is refused
 		PwDatabase pdOther = Open(vm.FilePath);
 		pdOther.RootGroup.AddEntry(NewEntry("From elsewhere"), true);
+		pdOther.MasterKey = Key("Someone-Else-Made-Up-1");
 		pdOther.Save(null);
 		pdOther.Close();
+		byte[] pbElsewhere = File.ReadAllBytes(vm.FilePath);
 
 		CompositeKey kOld = vm.Database.MasterKey;
 		string? strError = await (Task<string?>)Call(w, "ApplyMasterKeyAsync", vm, Key("New-Made-Up-Pass-1"))!;
 		Check(strError != null && strError.Contains("changed somewhere else"), "no error: " + strError);
 		Check(ReferenceEquals(vm.Database.MasterKey, kOld), "old key not put back");
-		Check(Titles(vm.FilePath).Contains("From elsewhere"), "file overwritten"); // Still opens with the old key
+		Check(pbElsewhere.AsSpan().SequenceEqual(File.ReadAllBytes(vm.FilePath)), "file overwritten");
 		await vm.IgnoreDiskChangesAsync(); // Lets the window close without asking
 		vm.IsModified = false;
 		await CloseWindow(w);
@@ -1758,13 +1773,26 @@ internal static partial class Program
 	private static async Task ConflictDialog()
 	{
 		(MainWindow w, DatabaseViewModel vm, _) = await OpenWindow(Create("ask"));
+		// A change elsewhere is merged by the automatic save, without a question
 		AddElsewhere(vm.FilePath, "From the phone");
-		AddEntry(vm, "From here"); // Auto-save finds it
-		Window d = await Dialog(w);
-		Check(d.Title == "This file was changed somewhere else", d.Title ?? string.Empty);
-		d.Close("Merge");
+		AddEntry(vm, "From here");
 		for(int i = 0; i < 100 && vm.IsModified; ++i) await Task.Delay(50);
+		Check(w.OwnedWindows.Count == 0, "asked");
 		Check(Titles(vm.FilePath).IsSupersetOf(new[] { "From the phone", "From here" }), "not merged");
+		Check(vm.StatusMessage == "Included 1 change made elsewhere.", "status: " + vm.StatusMessage);
+
+		// One saved with another master password can't be: then it asks
+		PwDatabase pd = Open(vm.FilePath);
+		pd.MasterKey = Key("Someone-Else-Made-Up-1");
+		pd.Save(null);
+		pd.Close();
+		AddEntry(vm, "Only here");
+		Window d = await Dialog(w);
+		Check(d.Title == "Couldn't merge the changes made elsewhere", d.Title ?? string.Empty);
+		Check(vm.IsConflict && vm.IsModified, "state");
+		d.Close("Overwrite");
+		for(int i = 0; i < 100 && vm.IsModified; ++i) await Task.Delay(50);
+		Check(Titles(vm.FilePath).IsSupersetOf(new[] { "From the phone", "From here", "Only here" }), "not overwritten");
 		await CloseWindow(w);
 	}
 

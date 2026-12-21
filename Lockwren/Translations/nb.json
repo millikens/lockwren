@@ -111,7 +111,6 @@
 	"Master key changed and saved.": "Hovednøkkelen er endret og lagret.",
 	"Save your changes first": "Lagre endringene først",
 	"Lockwren saves your changes before changing the master key, and that didn't work: {0}": "Lockwren lagrer endringene dine før hovednøkkelen endres, og det mislyktes: {0}",
-	"The file was changed somewhere else just now. Try again.": "Filen ble nettopp endret et annet sted. Prøv igjen.",
 	"Changes that couldn't be saved are in “{0}” next to the database, locked with the same master password. Open it to bring them back. The entry that was being edited isn't in it.": "Endringer som ikke kunne lagres, ligger i «{0}» ved siden av databasen, låst med samme hovedpassord. Åpne den for å få dem tilbake. Oppføringen som ble redigert, er ikke med.",
 	"Changes that couldn't be saved are in “{0}” next to the database, locked with the same master password. Open it to bring them back.": "Endringer som ikke kunne lagres, ligger i «{0}» ved siden av databasen, låst med samme hovedpassord. Åpne den for å få dem tilbake.",
 	"Discard": "Forkast",
@@ -130,12 +129,9 @@
 	"Lockwren is still working, for example opening or merging a file. Quit anyway? Changes that aren't saved yet are lost.": "Lockwren arbeider fortsatt, for eksempel med å åpne eller slå sammen en fil. Avslutte likevel? Endringer som ikke er lagret ennå, går tapt.",
 	"Keep working": "Fortsett arbeidet",
 	"Overwrite": "Overskriv",
-	"This file was changed somewhere else": "Denne filen ble endret et annet sted",
-	"Another program or device has saved {0} since you opened it. Merging keeps the changes from both. Overwriting replaces the file with what you have here, and what was changed elsewhere is lost.": "Et annet program eller en annen enhet har lagret {0} siden du åpnet den. Sammenslåing beholder endringene fra begge. Overskriving erstatter filen med det du har her, og det som ble endret andre steder, går tapt.",
 	"Merged and saved.": "Slått sammen og lagret.",
 	"Saved.": "Lagret.",
 	"Couldn't merge": "Kunne ikke slå sammen",
-	"The other version uses a different master password or key file. Nothing has been changed.": "Den andre versjonen bruker et annet hovedpassord eller en annen nøkkelfil. Ingenting er endret.",
 	"The sequence uses “{0}”, which Lockwren can't type yet. Write {1} to type it as a character.": "Sekvensen bruker «{0}», som Lockwren ikke kan skrive ennå. Skriv {1} for å skrive det som et tegn.",
 	"The sequence has a “{0}” without a matching “{1}”. Write {2} to type it.": "Sekvensen har en «{0}» uten en tilhørende «{1}». Skriv {2} for å skrive den.",
 	"The sequence has a “{0}” that isn't closed.": "Sekvensen har en «{0}» som ikke er lukket.",
@@ -771,5 +767,56 @@
 	"It opens beside {0}. Choose where to save it and pick its master password.": "Den åpnes ved siden av {0}. Velg hvor den skal lagres, og velg hovedpassordet.",
 	"It opens beside {0}, and search covers it too. Enter its master password.": "Den åpnes ved siden av {0}, og søk omfatter den også. Skriv inn hovedpassordet.",
 	"Open it with {0} from now on": "Åpne den med {0} fra nå av",
-	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Hovedpassordet lagres i {0}, så alle som kan åpne {0}, kan også åpne denne databasen."
+	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Hovedpassordet lagres i {0}, så alle som kan åpne {0}, kan også åpne denne databasen.",
+	"The file was changed somewhere else, and that version couldn't be merged. Try again.": "Filen ble endret et annet sted, og den versjonen kunne ikke slås sammen. Prøv igjen.",
+	"Try again": "Prøv igjen",
+	"Overwriting replaces the file with what you have here, and what was changed elsewhere is lost.": "Overskriving erstatter filen med det du har her, og det som ble endret andre steder, går tapt.",
+	"Couldn't merge the changes made elsewhere": "Kunne ikke slå sammen endringene fra andre steder",
+	"{0} was saved somewhere else with a different master password or key file, so it can't be merged with your changes. If someone changed the master password, ask them for the new one. Your changes stay here until you decide.": "{0} ble lagret et annet sted med et annet hovedpassord eller en annen nøkkelfil, så den kan ikke slås sammen med endringene dine. Hvis noen har endret hovedpassordet, kan du be dem om det nye. Endringene dine blir værende her til du bestemmer deg.",
+	"{0} was saved somewhere else, but that version can't be read, so it can't be merged with your changes: {1}": "{0} ble lagret et annet sted, men den versjonen kan ikke leses, så den kan ikke slås sammen med endringene dine: {1}",
+	"{0} was saved somewhere else with different key settings. {1}\n\nMerge it with your changes anyway?": "{0} ble lagret et annet sted med andre nøkkelinnstillinger. {1}\n\nVil du slå den sammen med endringene dine likevel?",
+	"This file keeps changing": "Denne filen endres hele tiden",
+	"{0} keeps being saved somewhere else, so your changes couldn't be saved yet. Try again in a moment.": "{0} blir hele tiden lagret et annet sted, så endringene dine kunne ikke lagres ennå. Prøv igjen om et øyeblikk.",
+	"Copies made by a sync service": "Kopier laget av en synkroniseringstjeneste",
+	"A sync service such as OneDrive, Dropbox or Syncthing made {0} copies of {1} when it was saved on two computers at once:\n\n{2}\n\nMerge them into {1}? The copies are removed once they're merged.": {
+		"one": "En synkroniseringstjeneste som OneDrive, Dropbox eller Syncthing laget en kopi av {1} da den ble lagret på to datamaskiner samtidig:\n\n{2}\n\nVil du slå den sammen med {1}? Kopien fjernes når den er slått sammen.",
+		"other": "En synkroniseringstjeneste som OneDrive, Dropbox eller Syncthing laget {0} kopier av {1} da den ble lagret på to datamaskiner samtidig:\n\n{2}\n\nVil du slå dem sammen med {1}? Kopiene fjernes når de er slått sammen."
+	},
+	"Some copies weren't merged": "Noen kopier ble ikke slått sammen",
+	"These were left as they are:\n\n{0}": "Disse ble latt være som de er:\n\n{0}",
+	"{0}: {1}": "{0}: {1}",
+	"{0} is being saved somewhere else. Lockwren will try again in a moment.": "{0} lagres et annet sted akkurat nå. Lockwren prøver igjen om et øyeblikk.",
+	"Included {0} changes made elsewhere in {1}.": {
+		"one": "{0} endring fra andre steder er tatt med i {1}.",
+		"other": "{0} endringer fra andre steder er tatt med i {1}."
+	},
+	"Included {0} changes made elsewhere.": {
+		"one": "{0} endring fra andre steder er tatt med.",
+		"other": "{0} endringer fra andre steder er tatt med."
+	},
+	"A version of {0} saved elsewhere at the same moment couldn't be merged. It's kept as {1}.": "En versjon av {0} som ble lagret et annet sted i samme øyeblikk, kunne ikke slås sammen. Den er beholdt som {1}.",
+	"It has a different master password or key file.": "Den har et annet hovedpassord eller en annen nøkkelfil.",
+	"Its key settings would take very long to open.": "Med nøkkelinnstillingene sine ville den ta svært lang tid å åpne.",
+	"It's a different database.": "Det er en annen database.",
+	"It can't be read: {0}": "Den kan ikke leses: {0}",
+	"It was merged, but couldn't be removed: {0}": "Den ble slått sammen, men kunne ikke fjernes: {0}",
+	"Merged {0} copies made by a sync service into {1}, and removed them.": {
+		"one": "{0} kopi laget av en synkroniseringstjeneste er slått sammen med {1} og fjernet.",
+		"other": "{0} kopier laget av en synkroniseringstjeneste er slått sammen med {1} og fjernet."
+	},
+	"Merged {0} copies made by a sync service, and removed them.": {
+		"one": "{0} kopi laget av en synkroniseringstjeneste er slått sammen og fjernet.",
+		"other": "{0} kopier laget av en synkroniseringstjeneste er slått sammen og fjernet."
+	},
+	"{0} was changed elsewhere. Saving here includes those changes.": "{0} ble endret andre steder. Når du lagrer her, tas disse endringene med.",
+	"{0} was saved elsewhere with a different master password or key file. Lock it and open it again to see those changes.": "{0} ble lagret andre steder med et annet hovedpassord eller en annen nøkkelfil. Lås den og åpne den igjen for å se disse endringene.",
+	"{0} was saved elsewhere with key settings that would take very long to open, so those changes aren't shown here.": "{0} ble lagret andre steder med nøkkelinnstillinger som ville ta svært lang tid å åpne, så disse endringene vises ikke her.",
+	"{0} was saved elsewhere, but that version can't be read: {1}": "{0} ble lagret andre steder, men den versjonen kan ikke leses: {1}",
+	"Save mine": "Lagre min versjon",
+	"Discard mine": "Forkast min versjon",
+	"Use theirs": "Bruk deres versjon",
+	"Deleted somewhere else": "Slettet et annet sted",
+	"“{0}” was deleted somewhere else while you were editing it. Save your version to keep it?": "«{0}» ble slettet et annet sted mens du redigerte den. Vil du lagre versjonen din for å beholde den?",
+	"Changed somewhere else": "Endret et annet sted",
+	"“{0}” was changed somewhere else while you were editing it. Save your version? The other one is kept in the entry's history.": "«{0}» ble endret et annet sted mens du redigerte den. Vil du lagre versjonen din? Den andre beholdes i historikken til oppføringen."
 }

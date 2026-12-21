@@ -111,7 +111,6 @@
 	"Master key changed and saved.": "Главният ключ е променен и записан.",
 	"Save your changes first": "Първо запишете промените си",
 	"Lockwren saves your changes before changing the master key, and that didn't work: {0}": "Lockwren записва промените ви, преди да смени главния ключ, но това не успя: {0}",
-	"The file was changed somewhere else just now. Try again.": "Файлът току-що беше променен на друго място. Опитайте отново.",
 	"Changes that couldn't be saved are in “{0}” next to the database, locked with the same master password. Open it to bring them back. The entry that was being edited isn't in it.": "Промените, които не можаха да бъдат записани, са в „{0}“ до базата данни, заключени със същата главна парола. Отворете го, за да ги възстановите. Записът, който се редактираше, не е в него.",
 	"Changes that couldn't be saved are in “{0}” next to the database, locked with the same master password. Open it to bring them back.": "Промените, които не можаха да бъдат записани, са в „{0}“ до базата данни, заключени със същата главна парола. Отворете го, за да ги възстановите.",
 	"Discard": "Отхвърли",
@@ -130,12 +129,9 @@
 	"Lockwren is still working, for example opening or merging a file. Quit anyway? Changes that aren't saved yet are lost.": "Lockwren все още работи, например отваря или слива файл. Да се излезе ли въпреки това? Незаписаните промени ще се загубят.",
 	"Keep working": "Продължи работа",
 	"Overwrite": "Презапиши",
-	"This file was changed somewhere else": "Този файл е променен на друго място",
-	"Another program or device has saved {0} since you opened it. Merging keeps the changes from both. Overwriting replaces the file with what you have here, and what was changed elsewhere is lost.": "Друга програма или устройство е записало {0}, след като сте го отворили. Сливането запазва промените и от двете страни. Презаписването заменя файла с това, което имате тук, а промените, направени другаде, се губят.",
 	"Merged and saved.": "Слято и записано.",
 	"Saved.": "Записано.",
 	"Couldn't merge": "Неуспешно сливане",
-	"The other version uses a different master password or key file. Nothing has been changed.": "Другата версия използва различна главна парола или ключов файл. Нищо не е променено.",
 	"The sequence uses “{0}”, which Lockwren can't type yet. Write {1} to type it as a character.": "Последователността използва „{0}“, което Lockwren все още не може да въвежда. Напишете {1}, за да се въведе като знак.",
 	"The sequence has a “{0}” without a matching “{1}”. Write {2} to type it.": "Последователността съдържа „{0}“ без съответстващо „{1}“. Напишете {2}, за да се въведе.",
 	"The sequence has a “{0}” that isn't closed.": "Последователността съдържа незатворено „{0}“.",
@@ -771,5 +767,56 @@
 	"It opens beside {0}. Choose where to save it and pick its master password.": "Ще се отвори до {0}. Изберете къде да я запишете и задайте главната ѝ парола.",
 	"It opens beside {0}, and search covers it too. Enter its master password.": "Ще се отвори до {0} и търсенето ще обхваща и нея. Въведете главната ѝ парола.",
 	"Open it with {0} from now on": "Отсега нататък да се отваря с {0}",
-	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Главната ѝ парола се записва в {0}, така че всеки, който може да отвори {0}, може да отвори и тази база данни."
+	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Главната ѝ парола се записва в {0}, така че всеки, който може да отвори {0}, може да отвори и тази база данни.",
+	"The file was changed somewhere else, and that version couldn't be merged. Try again.": "Файлът беше променен на друго място и тази версия не можа да бъде слята. Опитайте отново.",
+	"Try again": "Опитай отново",
+	"Overwriting replaces the file with what you have here, and what was changed elsewhere is lost.": "Презаписването заменя файла с това, което имате тук, а промените, направени другаде, се губят.",
+	"Couldn't merge the changes made elsewhere": "Промените, направени другаде, не можаха да бъдат слети",
+	"{0} was saved somewhere else with a different master password or key file, so it can't be merged with your changes. If someone changed the master password, ask them for the new one. Your changes stay here until you decide.": "{0} е записан на друго място с различна главна парола или ключов файл, затова не може да бъде слят с вашите промени. Ако някой е сменил главната парола, поискайте му новата. Промените ви остават тук, докато решите.",
+	"{0} was saved somewhere else, but that version can't be read, so it can't be merged with your changes: {1}": "{0} е записан на друго място, но тази версия не може да бъде прочетена, затова не може да бъде слята с вашите промени: {1}",
+	"{0} was saved somewhere else with different key settings. {1}\n\nMerge it with your changes anyway?": "{0} е записан на друго място с различни настройки на ключа. {1}\n\nДа се слее ли все пак с вашите промени?",
+	"This file keeps changing": "Този файл непрекъснато се променя",
+	"{0} keeps being saved somewhere else, so your changes couldn't be saved yet. Try again in a moment.": "{0} непрекъснато се записва на друго място, затова промените ви все още не можаха да бъдат записани. Опитайте отново след малко.",
+	"Copies made by a sync service": "Копия, създадени от услуга за синхронизиране",
+	"A sync service such as OneDrive, Dropbox or Syncthing made {0} copies of {1} when it was saved on two computers at once:\n\n{2}\n\nMerge them into {1}? The copies are removed once they're merged.": {
+		"one": "Услуга за синхронизиране като OneDrive, Dropbox или Syncthing създаде копие на {1}, когато файлът беше записан на два компютъра едновременно:\n\n{2}\n\nДа се слее ли с {1}? Копието се премахва, след като бъде слято.",
+		"other": "Услуга за синхронизиране като OneDrive, Dropbox или Syncthing създаде {0} копия на {1}, когато файлът беше записан на два компютъра едновременно:\n\n{2}\n\nДа се слеят ли с {1}? Копията се премахват, след като бъдат слети."
+	},
+	"Some copies weren't merged": "Някои копия не бяха слети",
+	"These were left as they are:\n\n{0}": "Тези бяха оставени както са:\n\n{0}",
+	"{0}: {1}": "{0}: {1}",
+	"{0} is being saved somewhere else. Lockwren will try again in a moment.": "{0} се записва на друго място в момента. Lockwren ще опита отново след малко.",
+	"Included {0} changes made elsewhere in {1}.": {
+		"one": "В {1} е включена {0} промяна, направена другаде.",
+		"other": "В {1} са включени {0} промени, направени другаде."
+	},
+	"Included {0} changes made elsewhere.": {
+		"one": "Включена е {0} промяна, направена другаде.",
+		"other": "Включени са {0} промени, направени другаде."
+	},
+	"A version of {0} saved elsewhere at the same moment couldn't be merged. It's kept as {1}.": "Версия на {0}, записана другаде в същия момент, не можа да бъде слята. Запазена е като {1}.",
+	"It has a different master password or key file.": "Има различна главна парола или ключов файл.",
+	"Its key settings would take very long to open.": "Заради настройките на ключа отварянето му би отнело много време.",
+	"It's a different database.": "Това е друга база данни.",
+	"It can't be read: {0}": "Не може да бъде прочетено: {0}",
+	"It was merged, but couldn't be removed: {0}": "Беше слято, но не можа да бъде премахнато: {0}",
+	"Merged {0} copies made by a sync service into {1}, and removed them.": {
+		"one": "{0} копие, създадено от услуга за синхронизиране, беше слято с {1} и премахнато.",
+		"other": "{0} копия, създадени от услуга за синхронизиране, бяха слети с {1} и премахнати."
+	},
+	"Merged {0} copies made by a sync service, and removed them.": {
+		"one": "{0} копие, създадено от услуга за синхронизиране, беше слято и премахнато.",
+		"other": "{0} копия, създадени от услуга за синхронизиране, бяха слети и премахнати."
+	},
+	"{0} was changed elsewhere. Saving here includes those changes.": "{0} е променен другаде. Записването тук включва тези промени.",
+	"{0} was saved elsewhere with a different master password or key file. Lock it and open it again to see those changes.": "{0} е записан другаде с различна главна парола или ключов файл. Заключете го и го отворете отново, за да видите тези промени.",
+	"{0} was saved elsewhere with key settings that would take very long to open, so those changes aren't shown here.": "{0} е записан другаде с настройки на ключа, заради които отварянето му би отнело много време, затова тези промени не се показват тук.",
+	"{0} was saved elsewhere, but that version can't be read: {1}": "{0} е записан другаде, но тази версия не може да бъде прочетена: {1}",
+	"Save mine": "Запиши моята",
+	"Discard mine": "Отхвърли моята",
+	"Use theirs": "Използвай тяхната",
+	"Deleted somewhere else": "Изтрито на друго място",
+	"“{0}” was deleted somewhere else while you were editing it. Save your version to keep it?": "Записът „{0}“ беше изтрит на друго място, докато го редактирахте. Да се запише ли вашата версия, за да се запази?",
+	"Changed somewhere else": "Променено на друго място",
+	"“{0}” was changed somewhere else while you were editing it. Save your version? The other one is kept in the entry's history.": "Записът „{0}“ беше променен на друго място, докато го редактирахте. Да се запише ли вашата версия? Другата се пази в историята на записа."
 }

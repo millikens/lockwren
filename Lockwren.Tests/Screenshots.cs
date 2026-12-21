@@ -98,7 +98,7 @@ internal static partial class Program
 		yield return ("master key", ShotMasterKey);
 		yield return ("lock screen", ShotLockScreen);
 		yield return ("quick unlock", ShotQuickUnlock);
-		yield return ("save conflict", ShotConflict);
+		yield return ("sync copies", ShotSyncCopies);
 		yield return ("several databases", ShotDatabases);
 		yield return ("opening another database", ShotOpenAnother);
 		yield return ("database menu, several databases", ShotDatabaseMenuMulti);
@@ -409,12 +409,21 @@ internal static partial class Program
 		finally { EndFakeHello(); }
 	}
 
-	private static async Task ShotConflict()
+	/// <summary>The question about copies a sync service left beside the
+	/// database. The copies are removed again, so other pictures don't ask.</summary>
+	private static async Task ShotSyncCopies()
 	{
 		(MainWindow w, DatabaseViewModel vm) = await OpenSample();
-		_ = Call(w, "ResolveConflictAsync", vm);
-		Window d = await Dialog(w);
-		await Render(d, "save-conflict");
+		string strStem = Path.Combine(Path.GetDirectoryName(vm.FilePath)!, Path.GetFileNameWithoutExtension(vm.FilePath));
+		string[] vCopies = { strStem + " (Alex's conflicted copy 2026-12-18).kdbx", strStem + "-LAPTOP.kdbx" };
+		try
+		{
+			foreach(string s in vCopies) File.Copy(vm.FilePath, s, true);
+			await vm.LookForCopiesAsync();
+			Window d = await Dialog(w);
+			await Render(d, "sync-copies");
+		}
+		finally { foreach(string s in vCopies) File.Delete(s); }
 	}
 
 	// ---- Helpers --------------------------------------------------------

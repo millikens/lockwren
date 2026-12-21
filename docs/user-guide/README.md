@@ -32,6 +32,7 @@ If you're new to Lockwren, read these pages first:
 | [Importing and exporting](import-export.md) | Move your passwords in from another password manager, or out to a file. |
 | [Saving and syncing](saving-and-sync.md) | How saving works, and what happens when the file changes on another computer. |
 | [Several databases at once](several-databases.md) | Open your own and your team's databases side by side, and unlock them together. |
+| [Sharing one database](sharing.md) | Use one database with your family or team at the same time, without losing anyone's changes. |
 | [Settings](settings.md) | Every setting, and what it does. |
 | [Keyboard shortcuts](keyboard-shortcuts.md) | Do common jobs without the mouse. |
 | [Questions and problems](troubleshooting.md) | Answers to common questions, and what Lockwren can't do yet. |

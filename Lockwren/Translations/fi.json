@@ -111,7 +111,6 @@
 	"Master key changed and saved.": "Pääavain vaihdettu ja tallennettu.",
 	"Save your changes first": "Tallenna ensin muutokset",
 	"Lockwren saves your changes before changing the master key, and that didn't work: {0}": "Lockwren tallentaa muutokset ennen pääavaimen vaihtamista, eikä se onnistunut: {0}",
-	"The file was changed somewhere else just now. Try again.": "Tiedostoa muutettiin juuri muualla. Yritä uudelleen.",
 	"Changes that couldn't be saved are in “{0}” next to the database, locked with the same master password. Open it to bring them back. The entry that was being edited isn't in it.": "Muutokset, joita ei voitu tallentaa, ovat tiedostossa ”{0}” tietokannan vieressä, lukittuna samalla pääsalasanalla. Avaa se saadaksesi ne takaisin. Muokattavana ollut tietue ei ole siinä.",
 	"Changes that couldn't be saved are in “{0}” next to the database, locked with the same master password. Open it to bring them back.": "Muutokset, joita ei voitu tallentaa, ovat tiedostossa ”{0}” tietokannan vieressä, lukittuna samalla pääsalasanalla. Avaa se saadaksesi ne takaisin.",
 	"Discard": "Hylkää",
@@ -130,12 +129,9 @@
 	"Lockwren is still working, for example opening or merging a file. Quit anyway? Changes that aren't saved yet are lost.": "Lockwren tekee vielä työtä, esimerkiksi avaa tai yhdistää tiedostoa. Lopetetaanko silti? Muutokset, joita ei ole vielä tallennettu, menetetään.",
 	"Keep working": "Jatka työtä",
 	"Overwrite": "Kirjoita päälle",
-	"This file was changed somewhere else": "Tätä tiedostoa on muutettu muualla",
-	"Another program or device has saved {0} since you opened it. Merging keeps the changes from both. Overwriting replaces the file with what you have here, and what was changed elsewhere is lost.": "Toinen ohjelma tai laite on tallentanut tiedoston {0} sen jälkeen, kun avasit sen. Yhdistäminen säilyttää molempien muutokset. Päälle kirjoittaminen korvaa tiedoston sillä, mitä sinulla on täällä, ja muualla tehdyt muutokset menetetään.",
 	"Merged and saved.": "Yhdistetty ja tallennettu.",
 	"Saved.": "Tallennettu.",
 	"Couldn't merge": "Yhdistäminen epäonnistui",
-	"The other version uses a different master password or key file. Nothing has been changed.": "Toinen versio käyttää eri pääsalasanaa tai avaintiedostoa. Mitään ei muutettu.",
 	"The sequence uses “{0}”, which Lockwren can't type yet. Write {1} to type it as a character.": "Sekvenssi käyttää koodia ”{0}”, jota Lockwren ei vielä osaa kirjoittaa. Kirjoita {1}, niin se kirjoitetaan merkkinä.",
 	"The sequence has a “{0}” without a matching “{1}”. Write {2} to type it.": "Sekvenssissä on ”{0}” ilman vastaavaa merkkiä ”{1}”. Kirjoita {2}, niin se kirjoitetaan.",
 	"The sequence has a “{0}” that isn't closed.": "Sekvenssissä on ”{0}”, jota ei ole suljettu.",
@@ -771,5 +767,56 @@
 	"It opens beside {0}. Choose where to save it and pick its master password.": "Se avautuu tietokannan {0} rinnalle. Valitse, minne se tallennetaan, ja valitse sille pääsalasana.",
 	"It opens beside {0}, and search covers it too. Enter its master password.": "Se avautuu tietokannan {0} rinnalle, ja haku kattaa myös sen. Syötä sen pääsalasana.",
 	"Open it with {0} from now on": "Avaa se tästä lähtien tietokannan {0} kanssa",
-	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Sen pääsalasana tallennetaan tietokantaan {0}, joten kuka tahansa, joka voi avata tietokannan {0}, voi avata myös tämän tietokannan."
+	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Sen pääsalasana tallennetaan tietokantaan {0}, joten kuka tahansa, joka voi avata tietokannan {0}, voi avata myös tämän tietokannan.",
+	"The file was changed somewhere else, and that version couldn't be merged. Try again.": "Tiedostoa muutettiin muualla, eikä sitä versiota voitu yhdistää. Yritä uudelleen.",
+	"Try again": "Yritä uudelleen",
+	"Overwriting replaces the file with what you have here, and what was changed elsewhere is lost.": "Päälle kirjoittaminen korvaa tiedoston sillä, mitä sinulla on täällä, ja muualla tehdyt muutokset menetetään.",
+	"Couldn't merge the changes made elsewhere": "Muualla tehtyjen muutosten yhdistäminen epäonnistui",
+	"{0} was saved somewhere else with a different master password or key file, so it can't be merged with your changes. If someone changed the master password, ask them for the new one. Your changes stay here until you decide.": "Tiedosto {0} tallennettiin muualla eri pääsalasanalla tai avaintiedostolla, joten sitä ei voi yhdistää muutoksiisi. Jos joku vaihtoi pääsalasanan, pyydä häneltä uusi. Muutoksesi säilyvät täällä, kunnes päätät.",
+	"{0} was saved somewhere else, but that version can't be read, so it can't be merged with your changes: {1}": "Tiedosto {0} tallennettiin muualla, mutta sitä versiota ei voi lukea, joten sitä ei voi yhdistää muutoksiisi: {1}",
+	"{0} was saved somewhere else with different key settings. {1}\n\nMerge it with your changes anyway?": "Tiedosto {0} tallennettiin muualla eri avainasetuksilla. {1}\n\nYhdistetäänkö se silti muutoksiisi?",
+	"This file keeps changing": "Tämä tiedosto muuttuu jatkuvasti",
+	"{0} keeps being saved somewhere else, so your changes couldn't be saved yet. Try again in a moment.": "Tiedostoa {0} tallennetaan jatkuvasti muualla, joten muutoksiasi ei voitu vielä tallentaa. Yritä hetken päästä uudelleen.",
+	"Copies made by a sync service": "Synkronointipalvelun tekemät kopiot",
+	"A sync service such as OneDrive, Dropbox or Syncthing made {0} copies of {1} when it was saved on two computers at once:\n\n{2}\n\nMerge them into {1}? The copies are removed once they're merged.": {
+		"one": "Synkronointipalvelu, kuten OneDrive, Dropbox tai Syncthing, teki tiedostosta {1} kopion, kun se tallennettiin kahdella tietokoneella yhtä aikaa:\n\n{2}\n\nYhdistetäänkö se tiedostoon {1}? Kopio poistetaan, kun se on yhdistetty.",
+		"other": "Synkronointipalvelu, kuten OneDrive, Dropbox tai Syncthing, teki {0} kopiota tiedostosta {1}, kun se tallennettiin kahdella tietokoneella yhtä aikaa:\n\n{2}\n\nYhdistetäänkö ne tiedostoon {1}? Kopiot poistetaan, kun ne on yhdistetty."
+	},
+	"Some copies weren't merged": "Kaikkia kopioita ei yhdistetty",
+	"These were left as they are:\n\n{0}": "Nämä jätettiin ennalleen:\n\n{0}",
+	"{0}: {1}": "{0}: {1}",
+	"{0} is being saved somewhere else. Lockwren will try again in a moment.": "Tiedostoa {0} tallennetaan parhaillaan muualla. Lockwren yrittää hetken päästä uudelleen.",
+	"Included {0} changes made elsewhere in {1}.": {
+		"one": "{0} muualla tehty muutos sisällytettiin tiedostoon {1}.",
+		"other": "{0} muualla tehtyä muutosta sisällytettiin tiedostoon {1}."
+	},
+	"Included {0} changes made elsewhere.": {
+		"one": "{0} muualla tehty muutos sisällytettiin.",
+		"other": "{0} muualla tehtyä muutosta sisällytettiin."
+	},
+	"A version of {0} saved elsewhere at the same moment couldn't be merged. It's kept as {1}.": "Tiedoston {0} versiota, joka tallennettiin muualla samalla hetkellä, ei voitu yhdistää. Se on tallessa nimellä {1}.",
+	"It has a different master password or key file.": "Sillä on eri pääsalasana tai avaintiedosto.",
+	"Its key settings would take very long to open.": "Sen avainasetuksilla avaaminen kestäisi hyvin kauan.",
+	"It's a different database.": "Se on eri tietokanta.",
+	"It can't be read: {0}": "Sitä ei voi lukea: {0}",
+	"It was merged, but couldn't be removed: {0}": "Se yhdistettiin, mutta sitä ei voitu poistaa: {0}",
+	"Merged {0} copies made by a sync service into {1}, and removed them.": {
+		"one": "{0} synkronointipalvelun tekemä kopio yhdistettiin tiedostoon {1} ja poistettiin.",
+		"other": "{0} synkronointipalvelun tekemää kopiota yhdistettiin tiedostoon {1} ja poistettiin."
+	},
+	"Merged {0} copies made by a sync service, and removed them.": {
+		"one": "{0} synkronointipalvelun tekemä kopio yhdistettiin ja poistettiin.",
+		"other": "{0} synkronointipalvelun tekemää kopiota yhdistettiin ja poistettiin."
+	},
+	"{0} was changed elsewhere. Saving here includes those changes.": "Tiedostoa {0} muutettiin muualla. Kun tallennat täällä, ne muutokset tulevat mukaan.",
+	"{0} was saved elsewhere with a different master password or key file. Lock it and open it again to see those changes.": "Tiedosto {0} tallennettiin muualla eri pääsalasanalla tai avaintiedostolla. Lukitse se ja avaa se uudelleen, niin näet ne muutokset.",
+	"{0} was saved elsewhere with key settings that would take very long to open, so those changes aren't shown here.": "Tiedosto {0} tallennettiin muualla avainasetuksilla, joilla sen avaaminen kestäisi hyvin kauan, joten niitä muutoksia ei näytetä täällä.",
+	"{0} was saved elsewhere, but that version can't be read: {1}": "Tiedosto {0} tallennettiin muualla, mutta sitä versiota ei voi lukea: {1}",
+	"Save mine": "Tallenna oma versio",
+	"Discard mine": "Hylkää oma versio",
+	"Use theirs": "Käytä toista versiota",
+	"Deleted somewhere else": "Poistettu muualla",
+	"“{0}” was deleted somewhere else while you were editing it. Save your version to keep it?": "Tietue ”{0}” poistettiin muualla, kun muokkasit sitä. Tallennetaanko versiosi, jotta se säilyy?",
+	"Changed somewhere else": "Muutettu muualla",
+	"“{0}” was changed somewhere else while you were editing it. Save your version? The other one is kept in the entry's history.": "Tietuetta ”{0}” muutettiin muualla, kun muokkasit sitä. Tallennetaanko versiosi? Toinen versio säilyy tietueen historiassa."
 }
