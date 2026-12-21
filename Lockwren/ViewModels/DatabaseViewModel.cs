@@ -149,7 +149,7 @@ public sealed class DatabaseViewModel : ObservableObject
 		m_statusTimer = new DispatcherTimer();
 		m_statusTimer.Tick += (_, _) => { m_statusTimer.Stop(); StatusMessage = null; };
 		m_checkTimer = new DispatcherTimer();
-		m_checkTimer.Tick += (_, _) => { m_checkTimer.Stop(); m_checkTimer.Interval = CheckInterval; if(!m_bClosed) { m_checkTimer.Start(); _ = CheckForChangesAsync(); } };
+		m_checkTimer.Tick += (_, _) => { m_checkTimer.Stop(); m_checkTimer.Interval = CheckInterval; if(m_bWatching) { m_checkTimer.Start(); _ = CheckForChangesAsync(); } };
 		StartWatching();
 		if(home == null) Reload();
 	}
@@ -293,7 +293,8 @@ public sealed class DatabaseViewModel : ObservableObject
 				}
 				// Another program has the file open for a moment, such as one saving it
 				// or a virus scanner: try again shortly
-				catch(IOException ex) when(DatabaseFile.IsBusy(ex) && ++nBusy < MaxBusy && !m_bClosed) { bBusy = true; }
+				// (On Windows, replacing a file another program has open is "access denied")
+				catch(Exception ex) when(DatabaseFile.IsBusy(ex) && ++nBusy < MaxBusy && !m_bClosed) { bBusy = true; }
 				finally { if(lk != null) await Task.Run(lk.Dispose); }
 				if(bBusy) { bBusy = false; --nMerges; await Task.Delay(Random.Shared.Next(50, 250)); }
 			}
@@ -546,9 +547,11 @@ public sealed class DatabaseViewModel : ObservableObject
 	private (long, DateTime)? m_stat; // The file's size and time when last checked
 	private byte[]? m_pbNotTaken;     // A version that couldn't be merged in, or wasn't yet: told once
 	private bool m_bChecking;
+	private bool m_bWatching; // Until StopWatching: an event or check already on its way then does nothing
 
 	private void StartWatching()
 	{
+		m_bWatching = true;
 		m_checkTimer.Interval = CheckInterval;
 		m_checkTimer.Start();
 		if(!Database.IOConnectionInfo.IsLocalFile()) return;
@@ -563,7 +566,7 @@ public sealed class DatabaseViewModel : ObservableObject
 			// Soon after it's reported, when the program saving it is likely done
 			FileSystemEventHandler h = (_, _) => Dispatcher.UIThread.Post(() =>
 			{
-				if(m_bClosed) return;
+				if(!m_bWatching) return;
 				m_checkTimer.Stop();
 				m_checkTimer.Interval = TimeSpan.FromMilliseconds(300);
 				m_checkTimer.Start();
@@ -581,6 +584,7 @@ public sealed class DatabaseViewModel : ObservableObject
 	/// the database closes, or its window does.</summary>
 	public void StopWatching()
 	{
+		m_bWatching = false;
 		m_checkTimer.Stop();
 		m_watcher?.Dispose();
 		m_watcher = null;
@@ -591,7 +595,7 @@ public sealed class DatabaseViewModel : ObservableObject
 	/// timer call.</summary>
 	public async Task CheckForChangesAsync()
 	{
-		if(m_bChecking || m_bClosed || m_conflict != null || m_nPaused > 0 || !m_tSaved.IsCompleted) return;
+		if(m_bChecking || !m_bWatching || m_bClosed || m_conflict != null || m_nPaused > 0 || !m_tSaved.IsCompleted) return;
 		string strPath = Database.IOConnectionInfo.Path;
 		if(!Database.IOConnectionInfo.IsLocalFile()) return;
 		m_bChecking = true;
@@ -603,11 +607,11 @@ public sealed class DatabaseViewModel : ObservableObject
 				var fi = new FileInfo(strPath);
 				return fi.Exists ? (fi.Length, fi.LastWriteTimeUtc) : ((long, DateTime)?)null;
 			});
-			if(stat == m_stat || m_bClosed) return;
+			if(stat == m_stat || !m_bWatching) return;
 			byte[]? pb = await Task.Run(() => DatabaseFile.Hash(strPath));
 			m_stat = stat;
 			if(pb == null || m_pbFileHash == null || pb.AsSpan().SequenceEqual(m_pbFileHash) ||
-				(m_pbNotTaken != null && pb.AsSpan().SequenceEqual(m_pbNotTaken)) || m_bClosed) return;
+				(m_pbNotTaken != null && pb.AsSpan().SequenceEqual(m_pbNotTaken)) || !m_bWatching) return;
 
 			if(m_bModified || m_strSaveError != null)
 			{
@@ -627,7 +631,7 @@ public sealed class DatabaseViewModel : ObservableObject
 	private async Task TakeInChangesAsync(byte[] pbSeen)
 	{
 		// A save, or a change, may have come meanwhile: it merges then
-		if(!m_tSaved.IsCompleted || m_bModified || m_bClosed) return;
+		if(!m_tSaved.IsCompleted || m_bModified || !m_bWatching) return;
 		var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 		m_tSaved = tcs.Task;
 		try

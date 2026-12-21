@@ -22,6 +22,7 @@ internal static partial class Program
 		await Test("Shared file: what others save shows up by itself, watched or not, and waits for unsaved changes", SharedLiveChanges);
 		await Test("Shared file: saving an entry someone else changed or deleted meanwhile asks first", SharedEditWarning);
 		await Test("Shared file: every open database is watched", SharedLiveSecondDatabase);
+		await Test("Shared file: a closed window stops looking at its file, even for a change reported late", SharedClosedWindowLate);
 		await Test("Sync copies: the names each service gives them are recognised, and nothing else", SharedCopyNames);
 		await Test("Sync copies: offered when found, merged and saved, then removed; others left alone", SharedCopies);
 	}
@@ -139,9 +140,12 @@ internal static partial class Program
 		PwDatabase pd = Open(strPath);
 		try
 		{
-			pd.UseFileTransactions = true;
 			pd.RootGroup.AddEntry(NewEntry(strTitle), true);
-			pd.Save(null);
+			// As KeePass saves: to "<file>.tmp", always that name, then in place of the file
+			string strTemp = strPath + ".tmp";
+			using(FileStream fs = File.Create(strTemp))
+				new KdbxFile(pd).Save(fs, null, KdbxFormat.Default, null);
+			File.Move(strTemp, strPath, true);
 		}
 		finally { pd.Close(); }
 	}
@@ -248,7 +252,7 @@ internal static partial class Program
 				for(int nTry = 0; ; ++nTry)
 				{
 					try { SaveLikeKeePass(strPath, "From KeePass " + i); break; }
-					catch(IOException) when(nTry < 50) { Thread.Sleep(30); }
+					catch(Exception ex) when(ex is IOException or UnauthorizedAccessException && nTry < 50) { Thread.Sleep(30); }
 				}
 				Thread.Sleep(40);
 			}
@@ -292,6 +296,30 @@ internal static partial class Program
 
 	private static bool Has(DatabaseViewModel vm, string strTitle) =>
 		vm.Database.RootGroup.GetEntries(true).Any(pe => pe.Strings.ReadSafe(PwDefs.TitleField) == strTitle);
+
+	/// <summary>A window closed without closing its database (a confirmed
+	/// close) lets go of its file. macOS reports changes late: one that
+	/// arrives after the close, restarting the check, mustn't read the file
+	/// (keeping others from writing it there) or merge into it what's open.</summary>
+	private static async Task SharedClosedWindowLate()
+	{
+		string strPath = Create("closed");
+		(MainWindow w, DatabaseViewModel vm, _) = await OpenWindow(strPath);
+		SetField(w, "m_bCloseConfirmed", true);
+		w.Close();
+		await Settle();
+		AddElsewhere(strPath, "After the close");
+		byte[] pbAfter = File.ReadAllBytes(strPath);
+
+		// What a change reported late did: the check, soon, and the check itself
+		var t = (Avalonia.Threading.DispatcherTimer)Field(vm, "m_checkTimer")!;
+		t.Interval = TimeSpan.FromMilliseconds(100);
+		t.Start();
+		await vm.CheckForChangesAsync();
+		await Task.Delay(1500);
+		Check(!Has(vm, "After the close") && !t.IsEnabled, "still looking at the file");
+		Check(pbAfter.AsSpan().SequenceEqual(File.ReadAllBytes(strPath)), "the file was written");
+	}
 
 	/// <summary>What others save shows up here by itself when nothing here is
 	/// unsaved, without saving anything; also when the folder can't be

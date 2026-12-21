@@ -151,6 +151,14 @@ namespace KeePassLib.Serialization
 			if(m_bTransacted)
 			{
 				m_iocTemp = m_iocBase.CloneDeep();
+#if NET
+				// KeePassLibCore: a name of its own, as another program (KeePass,
+				// another copy of this one) saving the same file at that moment
+				// writes "<file>.tmp", and would move or delete this half-written one
+				if(m_iocTemp.IsLocalFile())
+					m_iocTemp.Path += "." + Convert.ToHexString(
+						System.Security.Cryptography.RandomNumberGenerator.GetBytes(4)).ToLowerInvariant();
+#endif
 				m_iocTemp.Path += StrTempSuffix;
 
 				TxfPrepare(); // Adjusts m_iocTemp
