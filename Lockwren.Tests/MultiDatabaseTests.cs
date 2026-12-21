@@ -25,7 +25,7 @@ internal static partial class Program
 		Check(vm.Nav.Select(n => n.Label).SequenceEqual(new[] { "All entries", "Groups", vm.Database.RootGroup.Name, "Email",
 			"Needs attention", "Expiring soon", "Weak passwords", "Reused passwords" }), "sidebar: " + string.Join(", ", vm.Nav.Select(n => n.Label)));
 		Check(vm.Nav.All(n => n.Kind != NavKind.Database && n.Slot == null), "no database sections");
-		Check(vm.SearchHint == "Search all entries (Ctrl+F)" && vm.Entries.All(e => !e.ShowDatabaseLabel), "no database labels");
+		Check(vm.SearchHint == Lang.T("Search all entries (Ctrl+F)") && vm.Entries.All(e => !e.ShowDatabaseLabel), "no database labels");
 		Check(vm.WindowTitle == "one-db.kdbx – Lockwren" && vm.SaveLabel == "Save", "title and save button");
 
 		// Deleting a group can be undone, and every change marks this database
@@ -108,7 +108,7 @@ internal static partial class Program
 		UnlockView v = AddForm(w) ?? throw new TestException("no form");
 		Check(v.IsInPlace && TextOf(v, "Heading") == "Open another database" && (string?)Find<Button>(v, "PrimaryButton").Content == "Unlock and add" &&
 			(string?)Find<Button>(v, "SwitchModeButton").Content == "Cancel" && !Find<Border>(v, "BrandPanel").IsVisible, "the form opening another database");
-		Check(vm.Nav.Count(n => n.Kind == NavKind.Database) == 2 && vm.LockLabel == "Lock all" && vm.SearchHint == "Search all databases (Ctrl+F)",
+		Check(vm.Nav.Count(n => n.Kind == NavKind.Database) == 2 && vm.LockLabel == "Lock all" && vm.SearchHint == Lang.T("Search all databases (Ctrl+F)"),
 			"two sections, Lock all, search all");
 
 		// The personal password doesn't open the team's file; the team's does
@@ -416,5 +416,34 @@ internal static partial class Program
 		Call(view, "OnEntryContextRequested", list, e);
 		menu = opened;
 		return e.Handled && menu != null;
+	}
+	/// <summary>The command bar refits when a second database makes its texts
+	/// longer ("Lock all", "Search all databases"), in a narrow window and a
+	/// language with long words.</summary>
+	private static async Task CommandBarFitsSecondDatabase()
+	{
+		string strPersonal = Create("personal-fit"), strTeam = CreateTeam("team-fit");
+		Lang.Load("de");
+		try
+		{
+			(MainWindow w, DatabaseViewModel vm, _) = await OpenWindow(strPersonal);
+			w.Width = 960;
+			await Task.Delay(300);
+			var view = (DatabaseView)Host(w)!;
+			await OpenTeam(w, vm, strTeam);
+			await Task.Delay(300);
+			var bar = Find<Grid>(view, "CommandBar");
+			var buttons = Find<StackPanel>(view, "CommandButtons");
+			var search = Find<TextBox>(view, "SearchBox");
+			Point? pButtons = buttons.TranslatePoint(new Point(buttons.Bounds.Width, 0), bar);
+			Point? pSearch = search.TranslatePoint(new Point(0, 0), bar);
+			Point? pEnd = search.TranslatePoint(new Point(search.Bounds.Width, 0), bar);
+			Check(vm.LockLabel == "Alle sperren", "not in German: " + vm.LockLabel);
+			Check(pButtons != null && pSearch != null && pEnd != null && pButtons.Value.X <= pSearch.Value.X + 0.5 &&
+				pEnd.Value.X <= bar.Bounds.Width + 0.5,
+				$"doesn't fit: buttons end at {pButtons?.X:0}, search from {pSearch?.X:0} to {pEnd?.X:0}, bar {bar.Bounds.Width:0}");
+			await CloseWindow(w);
+		}
+		finally { Lang.Load("en"); }
 	}
 }

@@ -103,7 +103,9 @@ internal static partial class Program
 		yield return ("opening another database", ShotOpenAnother);
 		yield return ("database menu, several databases", ShotDatabaseMenuMulti);
 		yield return ("a database that didn't open", ShotAutoOpenFailed);
-		yield return ("opening a database on another computer", ShotAutoOpenNetwork);
+		// \\server\share paths are Windows's
+		if(OperatingSystem.IsWindows())
+			yield return ("opening a database on another computer", ShotAutoOpenNetwork);
 		yield return ("browser saving to one of several databases", ShotBrowserSaveTo);
 		yield return ("entry menu, several databases", ShotEntryMenuMulti);
 	}

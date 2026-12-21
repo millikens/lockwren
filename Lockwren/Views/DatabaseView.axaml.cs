@@ -63,6 +63,9 @@ public partial class DatabaseView : UserControl
 		vm.PropertyChanged += (_, e) =>
 		{
 			if(e.PropertyName == nameof(DatabaseViewModel.SelectedEntry)) ShowSelected();
+			// "Lock all" and "Search all databases" are longer: refit once they show
+			else if(e.PropertyName is nameof(DatabaseViewModel.SearchHint) or nameof(DatabaseViewModel.LockLabel))
+				Avalonia.Threading.Dispatcher.UIThread.Post(FitCommandBar, Avalonia.Threading.DispatcherPriority.Loaded);
 			// Screen readers say each new notice, but not the clipboard's countdown
 			else if(e.PropertyName == nameof(DatabaseViewModel.StatusMessage) && vm.StatusMessage is string strNotice && !m_bCountdown)
 				Announcer.Say(ToastText, strNotice, false);
