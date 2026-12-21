@@ -17,16 +17,22 @@ public static class SharedMerge
 	private const PwCompareOptions Content = PwCompareOptions.NullEmptyEquivStd | PwCompareOptions.IgnoreParentGroup |
 		PwCompareOptions.IgnoreTimes | PwCompareOptions.IgnoreHistory | PwCompareOptions.NormalizeNewLines;
 
-	/// <summary>Merges pdOther into pd. Returns how many entries and groups
-	/// that added, removed, changed or moved in pd.</summary>
-	public static int Merge(PwDatabase pd, PwDatabase pdOther)
+	/// <summary>What a merge did: how many entries and groups it added,
+	/// removed, changed or moved here; and whether the copy merged in lacks
+	/// something this one has (so this one has to be saved for it).</summary>
+	public readonly record struct Result(int Changes, bool OtherBehind);
+
+	/// <summary>Merges pdOther into pd.</summary>
+	public static Result Merge(PwDatabase pd, PwDatabase pdOther)
 	{
-		Dictionary<PwUuid, ItemVersion> dBefore = Versions(pd);
+		Dictionary<PwUuid, ItemVersion> dBefore = Versions(pd), dOther = Versions(pdOther);
 		Dictionary<PwUuid, List<PwEntry>> dAll = EveryVersion(pd, pdOther);
 		SeparateTies(pd, pdOther);
 		pd.MergeIn(pdOther, PwMergeMethod.Synchronize);
 		KeepEveryVersion(pd, dAll);
-		return CountChanges(dBefore, Versions(pd));
+		Dictionary<PwUuid, ItemVersion> dAfter = Versions(pd);
+		bool bBehind = dAfter.Count != dOther.Count || dAfter.Any(kv => !dOther.TryGetValue(kv.Key, out ItemVersion v) || v != kv.Value);
+		return new Result(CountChanges(dBefore, dAfter), bBehind);
 	}
 
 	private static DateTime WholeSecond(DateTime dt) =>
@@ -130,13 +136,14 @@ public static class SharedMerge
 
 	private readonly record struct ItemVersion(DateTime Modified, DateTime Moved, PwUuid? Parent);
 
-	/// <summary>When each entry and group was last changed and where it is.</summary>
+	/// <summary>When each entry and group was last changed and where it is, to
+	/// the second, as the file keeps it.</summary>
 	private static Dictionary<PwUuid, ItemVersion> Versions(PwDatabase pd)
 	{
 		var d = new Dictionary<PwUuid, ItemVersion>();
 		pd.RootGroup.TraverseTree(TraversalMethod.PreOrder,
-			pg => { d[pg.Uuid] = new ItemVersion(pg.LastModificationTime, pg.LocationChanged, pg.ParentGroup?.Uuid); return true; },
-			pe => { d[pe.Uuid] = new ItemVersion(pe.LastModificationTime, pe.LocationChanged, pe.ParentGroup?.Uuid); return true; });
+			pg => { d[pg.Uuid] = new ItemVersion(WholeSecond(pg.LastModificationTime), WholeSecond(pg.LocationChanged), pg.ParentGroup?.Uuid); return true; },
+			pe => { d[pe.Uuid] = new ItemVersion(WholeSecond(pe.LastModificationTime), WholeSecond(pe.LocationChanged), pe.ParentGroup?.Uuid); return true; });
 		return d;
 	}
 

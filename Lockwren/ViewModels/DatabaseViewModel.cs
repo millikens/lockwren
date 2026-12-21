@@ -148,6 +148,9 @@ public sealed class DatabaseViewModel : ObservableObject
 		m_undoTimer.Tick += (_, _) => { m_undoTimer.Stop(); SetUndo(null, null); };
 		m_statusTimer = new DispatcherTimer();
 		m_statusTimer.Tick += (_, _) => { m_statusTimer.Stop(); StatusMessage = null; };
+		m_checkTimer = new DispatcherTimer();
+		m_checkTimer.Tick += (_, _) => { m_checkTimer.Stop(); m_checkTimer.Interval = CheckInterval; if(!m_bClosed) { m_checkTimer.Start(); _ = CheckForChangesAsync(); } };
+		StartWatching();
 		if(home == null) Reload();
 	}
 
@@ -255,7 +258,7 @@ public sealed class DatabaseViewModel : ObservableObject
 					if(m_pbFileHash is byte[] pbKnown && bLocal &&
 						await Task.Run(() => DatabaseFile.Hash(strPath)) is byte[] pbNow && !pbNow.AsSpan().SequenceEqual(pbKnown))
 					{
-						nIncluded += await MergeInAsync(false);
+						nIncluded += (await MergeInAsync(false)).Changes;
 						if(m_bClosed) return;
 					}
 
@@ -358,7 +361,7 @@ public sealed class DatabaseViewModel : ObservableObject
 	public async Task MergeFromDiskAsync()
 	{
 		int n;
-		try { n = await MergeInAsync(true); }
+		try { n = (await MergeInAsync(true)).Changes; }
 		catch(DatabaseChangedException ex) { m_conflict = ex; throw; }
 		m_conflict = null;
 		IsModified = true;
@@ -366,27 +369,27 @@ public sealed class DatabaseViewModel : ObservableObject
 	}
 
 	/// <summary>Reads the file and merges it into the open database on the UI
-	/// thread. Returns how many entries and groups that changed here. With
+	/// thread. Returns what changed here (see SharedMerge.Result). With
 	/// strFrom, another file is merged (a copy of this database), and the
 	/// hash of the database file isn't touched.</summary>
-	private async Task<int> MergeInAsync(bool bAllowCostly, string? strFrom = null)
+	private async Task<SharedMerge.Result> MergeInAsync(bool bAllowCostly, string? strFrom = null)
 	{
 		PwDatabase pd = Database;
 		IOConnectionInfo ioc = strFrom != null ? IOConnectionInfo.FromPath(strFrom) : pd.IOConnectionInfo;
 		CompositeKey key = pd.MasterKey;
 		(PwDatabase? pdOther, byte[]? pbHash) = await Task.Run(() => ReadForMerge(ioc, key, pd, bAllowCostly));
-		if(pdOther == null) { if(strFrom == null) m_pbFileHash = null; return 0; } // The file is gone: the save puts it back
+		if(pdOther == null) { if(strFrom == null) m_pbFileHash = null; return new SharedMerge.Result(0, true); } // The file is gone: the save puts it back
 		try
 		{
-			if(m_bClosed || !pd.IsOpen) return 0;
-			int n = SharedMerge.Merge(pd, pdOther);
+			if(m_bClosed || !pd.IsOpen) return default;
+			SharedMerge.Result r = SharedMerge.Merge(pd, pdOther);
 			if(strFrom == null) m_pbFileHash = pbHash ?? pdOther.HashOfFileOnDisk;
-			if(n > 0)
+			if(r.Changes > 0)
 			{
 				Home.ClearUndo(); // What it would put back may have changed
 				Reload();
 			}
-			return n;
+			return r;
 		}
 		finally { pdOther.Close(); }
 	}
@@ -398,7 +401,7 @@ public sealed class DatabaseViewModel : ObservableObject
 	{
 		try
 		{
-			int n = await MergeInAsync(false, strReplaced);
+			int n = (await MergeInAsync(false, strReplaced)).Changes;
 			await Task.Run(() => File.Delete(strReplaced));
 			return n;
 		}
@@ -461,11 +464,127 @@ public sealed class DatabaseViewModel : ObservableObject
 		m_conflict = null;
 	}
 
+	// ---- Changes made elsewhere ----------------------------------------
+	// The file is watched, and checked every few seconds as well (network
+	// drives don't always report changes). What others saved is merged in
+	// at once when nothing here is unsaved; otherwise the next save does it.
+
+	/// <summary>How often the file is checked, besides being watched.</summary>
+	internal static TimeSpan CheckInterval { get; set; } = TimeSpan.FromSeconds(5);
+
+	private readonly DispatcherTimer m_checkTimer;
+	private FileSystemWatcher? m_watcher;
+	private (long, DateTime)? m_stat; // The file's size and time when last checked
+	private byte[]? m_pbNotTaken;     // A version that couldn't be merged in, or wasn't yet: told once
+	private bool m_bChecking;
+
+	private void StartWatching()
+	{
+		m_checkTimer.Interval = CheckInterval;
+		m_checkTimer.Start();
+		if(!Database.IOConnectionInfo.IsLocalFile()) return;
+		try
+		{
+			string strPath = Database.IOConnectionInfo.Path;
+			var w = new FileSystemWatcher(Path.GetDirectoryName(strPath)!, Path.GetFileName(strPath))
+			{
+				NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.Size
+			};
+			// Soon after it's reported, when the program saving it is likely done
+			FileSystemEventHandler h = (_, _) => Dispatcher.UIThread.Post(() =>
+			{
+				if(m_bClosed) return;
+				m_checkTimer.Stop();
+				m_checkTimer.Interval = TimeSpan.FromMilliseconds(300);
+				m_checkTimer.Start();
+			});
+			w.Changed += h;
+			w.Created += h;
+			w.Renamed += (s, e) => h(s, e);
+			w.EnableRaisingEvents = true;
+			m_watcher = w;
+		}
+		catch(Exception) { } // Can't be watched there: checking every few seconds still works
+	}
+
+	private void StopWatching()
+	{
+		m_checkTimer.Stop();
+		m_watcher?.Dispose();
+		m_watcher = null;
+	}
+
+	/// <summary>Looks whether the file was saved elsewhere; with nothing
+	/// unsaved here, takes those changes in. Also what the watcher and the
+	/// timer call.</summary>
+	public async Task CheckForChangesAsync()
+	{
+		if(m_bChecking || m_bClosed || m_conflict != null || m_nPaused > 0 || !m_tSaved.IsCompleted) return;
+		string strPath = Database.IOConnectionInfo.Path;
+		if(!Database.IOConnectionInfo.IsLocalFile()) return;
+		m_bChecking = true;
+		try
+		{
+			(long, DateTime)? stat = await Task.Run(() =>
+			{
+				var fi = new FileInfo(strPath);
+				return fi.Exists ? (fi.Length, fi.LastWriteTimeUtc) : ((long, DateTime)?)null;
+			});
+			if(stat == m_stat || m_bClosed) return;
+			byte[]? pb = await Task.Run(() => DatabaseFile.Hash(strPath));
+			m_stat = stat;
+			if(pb == null || m_pbFileHash == null || pb.AsSpan().SequenceEqual(m_pbFileHash) ||
+				(m_pbNotTaken != null && pb.AsSpan().SequenceEqual(m_pbNotTaken)) || m_bClosed) return;
+
+			if(m_bModified || m_strSaveError != null)
+			{
+				// The next save merges it; with auto-save that's in a moment
+				m_pbNotTaken = pb;
+				if(!m_bAutoSave) Home.StatusMessage = T("{0} was changed elsewhere. Saving here includes those changes.", FileName);
+				return;
+			}
+			await TakeInChangesAsync(pb);
+		}
+		catch(Exception) { } // Tried again at the next check
+		finally { m_bChecking = false; }
+	}
+
+	/// <summary>Merges what was saved elsewhere into the open database, which
+	/// has nothing unsaved; saves wait meanwhile.</summary>
+	private async Task TakeInChangesAsync(byte[] pbSeen)
+	{
+		// A save, or a change, may have come meanwhile: it merges then
+		if(!m_tSaved.IsCompleted || m_bModified || m_bClosed) return;
+		var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+		m_tSaved = tcs.Task;
+		try
+		{
+			SharedMerge.Result r = await MergeInAsync(false);
+			// This one has something the file lacks (it was written by something
+			// that doesn't merge): save it back
+			if(r.OtherBehind) IsModified = true;
+			if(r.Changes > 0) ReportIncluded(r.Changes);
+		}
+		catch(DatabaseChangedException ex)
+		{
+			// Can't be merged: said once, and asked about only when saving
+			m_pbNotTaken = pbSeen;
+			Home.StatusMessage = ex.Problem switch
+			{
+				MergeProblem.OtherKey => T("{0} was saved elsewhere with a different master password or key file. Lock it and open it again to see those changes.", FileName),
+				MergeProblem.Costly => T("{0} was saved elsewhere with key settings that would take very long to open, so those changes aren't shown here.", FileName),
+				_ => T("{0} was saved elsewhere, but that version can't be read: {1}", FileName, ex.Detail ?? ex.Message)
+			};
+		}
+		finally { tcs.SetResult(); }
+	}
+
 	/// <summary>Closes the database and lets go of everything read from it.</summary>
 	public void Close()
 	{
 		m_bClosed = true;
 		foreach(DispatcherTimer t in new[] { m_saveTimer, m_retryTimer, m_undoTimer, m_statusTimer }) t.Stop();
+		StopWatching();
 		m_undoNext = null;
 		SetUndo(null, null);
 		SelectedEntry = null;

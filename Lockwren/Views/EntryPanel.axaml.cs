@@ -42,6 +42,13 @@ public partial class EntryPanel : UserControl
 	/// <summary>Raised after Save with the saved entry, or null if nothing changed.</summary>
 	public event Action<PwEntry?>? Saved;
 	public event Action? Cancelled;
+
+	/// <summary>Asked before saving an entry that was changed (false) or
+	/// deleted (true) somewhere else while it was being edited, as merged in
+	/// meanwhile; true to save anyway. Unset, it is saved without asking.</summary>
+	public Func<PwEntry, bool, Task<bool>>? ConfirmChangedElsewhere { get; set; }
+	private DateTime m_dtEditedFrom; // The entry's time when editing began
+	private bool m_bAsking, m_bConfirmed;
 	public event Action? EditRequested;
 	public event Action? DeleteRequested;
 	public event Action? CopyUserNameRequested;
@@ -750,6 +757,7 @@ public partial class EntryPanel : UserControl
 	{
 		if(m_entry == null) return;
 		m_bNewEntry = false;
+		m_dtEditedFrom = m_entry.LastModificationTime;
 		StartEditing(pgDefault);
 		PasswordBox.Text = ReadPassword();
 		ExpiresSwitch.IsChecked = m_entry.Expires;
@@ -1021,6 +1029,15 @@ public partial class EntryPanel : UserControl
 			return;
 		}
 
+		// Someone else changed or deleted it meanwhile (merged in while this
+		// was open): ask first, as saving puts this version over theirs
+		bool bGone = pe != null && m_db.RootGroup.FindEntry(pe.Uuid, true) != pe;
+		if(pe != null && !m_bConfirmed && (bGone || pe.LastModificationTime != m_dtEditedFrom) && ConfirmChangedElsewhere != null)
+		{
+			_ = SaveIfConfirmedAsync(pe, bGone);
+			return;
+		}
+
 		bool bNew = pe == null;
 		pe ??= new PwEntry(true, true);
 		if(!bNew) pe.CreateBackup(m_db); // Keep the old version in History
@@ -1054,7 +1071,13 @@ public partial class EntryPanel : UserControl
 		pe.Expires = odtExpiry.HasValue;
 		if(odtExpiry.HasValue) pe.ExpiryTime = odtExpiry.Value;
 
-		if(bNew) pgTarget.AddEntry(pe, true);
+		// One deleted elsewhere goes back, as new, where it's being saved to
+		// (or at the top, if that group went too)
+		if(bNew || bGone)
+		{
+			if(pgTarget != m_db.RootGroup && m_db.RootGroup.FindGroup(pgTarget.Uuid, true) != pgTarget) pgTarget = m_db.RootGroup;
+			pgTarget.AddEntry(pe, true);
+		}
 		else if(pe.ParentGroup != pgTarget)
 		{
 			pe.ParentGroup?.Entries.Remove(pe);
@@ -1064,6 +1087,20 @@ public partial class EntryPanel : UserControl
 
 		m_entry = pe;
 		Saved?.Invoke(pe);
+	}
+
+	private async Task SaveIfConfirmedAsync(PwEntry pe, bool bGone)
+	{
+		if(m_bAsking || ConfirmChangedElsewhere is not Func<PwEntry, bool, Task<bool>> f) return;
+		m_bAsking = true;
+		bool bSave;
+		try { bSave = await f(pe, bGone); }
+		finally { m_bAsking = false; }
+		if(!bSave || !m_bEditing || m_entry != pe) return;
+		m_dtEditedFrom = pe.LastModificationTime; // Seen, and their version goes into the history
+		m_bConfirmed = true;
+		try { Save(); }
+		finally { m_bConfirmed = false; }
 	}
 
 	private static bool IsChanged(PwEntry pe, string strTitle, string strUser, string strPassword,

@@ -3,6 +3,9 @@ using Lockwren.Services;
 using Lockwren.ViewModels;
 using KeePassLib;
 using KeePassLib.Security;
+using KeePassLib.Serialization;
+using Avalonia.Controls;
+using Lockwren.Views;
 
 // Several people editing one shared file (issue #28). All data here is made up.
 internal static partial class Program
@@ -14,6 +17,9 @@ internal static partial class Program
 		await Test("Shared file: three windows saving at the same moment lose nothing", SharedThreeWindows);
 		await Test("Shared file: a save waits for a live lock, takes over one left by a crash, whatever the clocks say", SharedLocks);
 		await Test("Shared file: KeePass saving at the same time, ignoring the lock, loses nothing once Lockwren saves", SharedWithKeePass);
+		await Test("Shared file: what others save shows up by itself, watched or not, and waits for unsaved changes", SharedLiveChanges);
+		await Test("Shared file: saving an entry someone else changed or deleted meanwhile asks first", SharedEditWarning);
+		await Test("Shared file: every open database is watched", SharedLiveSecondDatabase);
 	}
 
 	/// <summary>The passwords an entry has had: now and in its history.</summary>
@@ -256,5 +262,148 @@ internal static partial class Program
 			string.Join(", ", Enumerable.Range(0, 8).SelectMany(i => new[] { "From KeePass " + i, "From Lockwren " + i }).Where(s => !titles.Contains(s))));
 		Check(!vm.IsConflict, "conflict");
 		vm.Close();
+	}
+
+	/// <summary>Changes the password of an entry in the file, as another
+	/// copy of Lockwren would, or deletes it for good.</summary>
+	private static void ChangeElsewhere(string strPath, string strTitle, string? strPassword)
+	{
+		PwDatabase pd = Open(strPath);
+		PwEntry pe = Entry(pd, strTitle);
+		if(strPassword != null)
+		{
+			pe.CreateBackup(pd);
+			pe.Strings.Set(PwDefs.PasswordField, new ProtectedString(true, strPassword));
+			pe.Touch(true, false);
+		}
+		else
+		{
+			pe.ParentGroup.Entries.Remove(pe);
+			pd.DeletedObjects.Add(new PwDeletedObject(pe.Uuid, DateTime.UtcNow));
+		}
+		pd.UseFileTransactions = true;
+		pd.Save(null);
+		pd.Close();
+	}
+
+	private static bool Has(DatabaseViewModel vm, string strTitle) =>
+		vm.Database.RootGroup.GetEntries(true).Any(pe => pe.Strings.ReadSafe(PwDefs.TitleField) == strTitle);
+
+	/// <summary>What others save shows up here by itself when nothing here is
+	/// unsaved, without saving anything; also when the folder can't be
+	/// watched (a network drive), by checking every few seconds. With
+	/// something unsaved here it waits for the save. A copy that wrote over
+	/// this one's entries gets them back.</summary>
+	private static async Task SharedLiveChanges()
+	{
+		string strPath = Create("live");
+		(MainWindow w, DatabaseViewModel vm, _) = await OpenWindow(strPath);
+		AddElsewhere(strPath, "From the phone");
+		byte[] pbPhone = File.ReadAllBytes(strPath);
+		await Until(() => Has(vm, "From the phone"), "not shown");
+		Check(vm.StatusMessage == "Included 1 change made elsewhere." && !vm.IsModified, "status: " + vm.StatusMessage);
+		await Task.Delay(1500);
+		Check(pbPhone.AsSpan().SequenceEqual(File.ReadAllBytes(strPath)), "saved for nothing");
+
+		// Not watched: found by the regular check
+		TimeSpan tBefore = DatabaseViewModel.CheckInterval;
+		DatabaseViewModel.CheckInterval = TimeSpan.FromSeconds(1);
+		try
+		{
+			((FileSystemWatcher?)Field(vm, "m_watcher"))?.Dispose();
+			AddElsewhere(strPath, "Found by checking");
+			await Until(() => Has(vm, "Found by checking"), "not found without the watcher", 10000);
+		}
+		finally { DatabaseViewModel.CheckInterval = tBefore; }
+
+		// Something unsaved here (saving by hand): it waits, and saving includes it
+		vm.AutoSave = false;
+		AddEntry(vm, "Unsaved here");
+		AddElsewhere(strPath, "Saved meanwhile");
+		await Until(() => vm.StatusMessage == "live.kdbx was changed elsewhere. Saving here includes those changes.", "not told: " + vm.StatusMessage);
+		Check(!Has(vm, "Saved meanwhile"), "merged with changes unsaved");
+		await vm.SaveAsync();
+		Check(Titles(strPath).IsSupersetOf(new[] { "Unsaved here", "Saved meanwhile" }) && Has(vm, "Saved meanwhile"), "not merged by the save");
+		vm.AutoSave = true;
+
+		// Something that doesn't merge wrote over the file without this one's entry
+		PwDatabase pd = Open(strPath);
+		PwEntry peGone = Entry(pd, "Unsaved here");
+		peGone.ParentGroup.Entries.Remove(peGone);
+		pd.RootGroup.AddEntry(NewEntry("From KeePass"), true);
+		pd.Save(null);
+		pd.Close();
+		await Until(() => Has(vm, "From KeePass"), "not merged");
+		await Until(() => !vm.IsModified && Titles(strPath).IsSupersetOf(new[] { "Unsaved here", "From KeePass" }), "not saved back");
+		await CloseWindow(w);
+	}
+
+	/// <summary>Editing an entry that someone else changes meanwhile: saving
+	/// asks first. "Save mine" keeps theirs in the history, "Use theirs" ends
+	/// the editing; one deleted elsewhere can be kept.</summary>
+	private static async Task SharedEditWarning()
+	{
+		string strPath = Create("edit-warn");
+		Age(strPath);
+		(MainWindow w, DatabaseViewModel vm, EntryPanel p) = await OpenWindow(strPath);
+
+		BeginEdit(w);
+		ChangeElsewhere(strPath, "First", "Theirs-Made-Up-1");
+		await Until(() => vm.StatusMessage == "Included 1 change made elsewhere.", "not merged while editing");
+		Check(vm.IsEditing && p.IsEditing, "the editor closed");
+		Find<TextBox>(p, "PasswordBox").Text = "Mine-Made-Up-1";
+		p.Save();
+		Window d = await Dialog(w);
+		Check(d.Title == "Changed somewhere else", d.Title ?? string.Empty);
+		d.Close("Save mine");
+		await Until(() => !vm.IsEditing && !vm.IsModified, "not saved");
+		PwEntry pe = Entry(Open(strPath), "First");
+		Check(pe.Strings.ReadSafe(PwDefs.PasswordField) == "Mine-Made-Up-1" && Passwords(pe).Contains("Theirs-Made-Up-1"), "theirs not kept in the history");
+
+		// Use theirs: editing ends, and theirs stays
+		BeginEdit(w);
+		ChangeElsewhere(strPath, "First", "Theirs-Made-Up-2");
+		await Until(() => Entry(vm.Database, "First").Strings.ReadSafe(PwDefs.PasswordField) == "Theirs-Made-Up-2", "not merged while editing");
+		Find<TextBox>(p, "PasswordBox").Text = "Mine-Made-Up-2";
+		p.Save();
+		d = await Dialog(w);
+		d.Close("Use theirs");
+		await Until(() => !vm.IsEditing, "still editing");
+		Check(!vm.IsModified && Entry(Open(strPath), "First").Strings.ReadSafe(PwDefs.PasswordField) == "Theirs-Made-Up-2", "theirs not kept");
+
+		// Deleted elsewhere while editing: kept if asked. (A deletion in the same
+		// second as the last change loses to it, as the file keeps whole seconds.)
+		await Task.Delay(1100);
+		BeginEdit(w);
+		ChangeElsewhere(strPath, "First", null);
+		await Until(() => !Has(vm, "First"), "the deletion not merged while editing");
+		Find<TextBox>(p, "PasswordBox").Text = "Mine-Made-Up-3";
+		p.Save();
+		d = await Dialog(w);
+		Check(d.Title == "Deleted somewhere else", d.Title ?? string.Empty);
+		d.Close("Save mine");
+		await Until(() => !vm.IsEditing && !vm.IsModified, "not saved");
+		await Task.Delay(500);
+		Check(Titles(strPath).Contains("First") && Entry(Open(strPath), "First").Strings.ReadSafe(PwDefs.PasswordField) == "Mine-Made-Up-3", "not kept");
+		await CloseWindow(w);
+	}
+
+	/// <summary>Every database open in a window is watched: a teammate's
+	/// change shows up in the team's, named.</summary>
+	private static async Task SharedLiveSecondDatabase()
+	{
+		string strPersonal = Create("personal-live"), strTeam = CreateTeam("team-live");
+		(MainWindow w, DatabaseViewModel vm, _) = await OpenWindow(strPersonal);
+		DatabaseViewModel vmTeam = await OpenTeam(w, vm, strTeam);
+		var pd = new PwDatabase();
+		pd.Open(IOConnectionInfo.FromPath(strTeam), Key(TeamMaster), null);
+		pd.RootGroup.AddEntry(NewEntry("From a teammate"), true);
+		pd.Save(null);
+		pd.Close();
+		await Until(() => Has(vmTeam, "From a teammate"), "not shown");
+		Check(vm.StatusMessage == "Included 1 change made elsewhere in Team – Acme.", "status: " + vm.StatusMessage);
+		Check(vm.Entries.Any(e => e.Title == "From a teammate"), "not in the list");
+		Check(!vm.IsModified && !vmTeam.IsModified, "saved for nothing");
+		await CloseWindow(w);
 	}
 }
