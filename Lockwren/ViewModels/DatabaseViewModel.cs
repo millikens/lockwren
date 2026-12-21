@@ -82,6 +82,7 @@ public sealed class DatabaseViewModel : ObservableObject
 	public DatabaseViewModel AddDatabase(PwDatabase pd, string strPath, DatabaseSlot? slot = null)
 	{
 		var vm = new DatabaseViewModel(pd, strPath, Home) { AutoSave = Home.AutoSave };
+		slot ??= Slots.FirstOrDefault(s => !s.IsOpen && s.IsPath(strPath));
 		if(slot != null && Slots.Contains(slot)) { slot.Vm = vm; slot.Problem = null; }
 		else Slots.Add(new DatabaseSlot(strPath, vm));
 		Home.Reload();
@@ -358,6 +359,14 @@ public sealed class DatabaseViewModel : ObservableObject
 		SetUndo(null, null);
 	}
 
+	/// <summary>Offers to undo something that isn't a change to a database,
+	/// such as opening another one.</summary>
+	public void OfferUndo(string strMessage, Action undo)
+	{
+		SetUndoNext(undo);
+		OfferUndo(strMessage);
+	}
+
 	/// <summary>Shows a status message for the change just made, with an Undo
 	/// link for a few seconds if that change can be undone.</summary>
 	public void OfferUndo(string strMessage)
@@ -382,7 +391,6 @@ public sealed class DatabaseViewModel : ObservableObject
 		SetUndo(null, null);
 		a();
 		DatabaseViewModel[] owners = m_undoOwners;
-		if(owners.Length == 0) owners = new[] { this };
 		foreach(DatabaseViewModel vm in owners) vm.IsModified = true;
 		Reload();
 		StatusMessage = T("Undone.");
@@ -444,7 +452,7 @@ public sealed class DatabaseViewModel : ObservableObject
 	/// window is disabled until it is saved or cancelled.</summary>
 	public bool IsEditing
 	{
-		get => m_bEditing;
+		get => m_home?.IsEditing ?? m_bEditing;
 		set { if(Set(ref m_bEditing, value)) { Raise(nameof(IsBrowsing)); Raise(nameof(ShowEmptyDetails)); } }
 	}
 	public bool IsBrowsing => !m_bEditing;
@@ -489,9 +497,10 @@ public sealed class DatabaseViewModel : ObservableObject
 
 	public string? StatusMessage
 	{
-		get => m_strStatus;
+		get => m_home != null ? m_home.StatusMessage : m_strStatus;
 		set
 		{
+			if(m_home != null) { m_home.StatusMessage = value; return; } // The window shows the home's
 			if(!Set(ref m_strStatus, value)) return;
 			if(value != null)
 			{
@@ -526,6 +535,9 @@ public sealed class DatabaseViewModel : ObservableObject
 
 	/// <summary>The search box's hint: it searches every open database.</summary>
 	public string SearchHint => IsMulti ? T("Search all databases (Ctrl+F)") : T("Search all entries (Ctrl+F)");
+
+	/// <summary>The toolbar's Lock locks every database.</summary>
+	public string LockLabel => IsMulti ? T("Lock all") : T("Lock");
 
 	/// <summary>Rebuilds everything from the database (after edits). With
 	/// several databases open, the home builds it from all of them.</summary>
@@ -594,11 +606,11 @@ public sealed class DatabaseViewModel : ObservableObject
 
 				PwGroup? pgBin = vm.RecycleBin;
 				PwGroup pgRoot = vm.Database.RootGroup;
-				Nav.Add(new NavItem(NavKind.Group, string.IsNullOrEmpty(pgRoot.Name) ? vm.DatabaseName : pgRoot.Name, Icons.Folder, pgRoot)
+				Nav.Add(new NavItem(NavKind.Group, string.IsNullOrEmpty(pgRoot.Name) ? vm.DatabaseName : pgRoot.Name, Icons.Folder, pgRoot, 1)
 					{ Owner = vm, Count = (int)pgRoot.Entries.UCount });
-				AddGroups(pgRoot, 1, pgBin, vm);
+				AddGroups(pgRoot, 2, pgBin, vm);
 				if(pgBin != null)
-					Nav.Add(new NavItem(NavKind.RecycleBin, T("Recycle bin"), Icons.Trash, pgBin)
+					Nav.Add(new NavItem(NavKind.RecycleBin, T("Recycle bin"), Icons.Trash, pgBin, 1)
 						{ Owner = vm, Count = m_lAll.Count(e => e.IsRecycled && e.Owner == vm) });
 			}
 			AddAttention(live);
@@ -620,6 +632,7 @@ public sealed class DatabaseViewModel : ObservableObject
 		Raise(nameof(DatabaseName));
 		Raise(nameof(SelectedLockedSlot));
 		Raise(nameof(SearchHint));
+		Raise(nameof(LockLabel));
 		Raise(nameof(IsMulti));
 	}
 
@@ -706,6 +719,7 @@ public sealed class DatabaseViewModel : ObservableObject
 
 	public void SelectGroup(PwGroup pg)
 	{
+		if(m_home != null) { m_home.SelectGroup(pg); return; }
 		NavItem? nav = Nav.FirstOrDefault(n => n.Kind == NavKind.Group && n.Group == pg);
 		if(nav != null) SelectedNav = nav;
 	}

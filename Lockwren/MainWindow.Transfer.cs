@@ -22,7 +22,7 @@ public partial class MainWindow
 
 	/// <summary>The open database, if nothing else is going on.</summary>
 	private DatabaseViewModel? ReadyForTransfer() =>
-		m_vm is { IsEditing: false } vm && m_cover == null && m_nBusy == 0 ? vm : null;
+		m_vm is { IsEditing: false } vm && m_cover == null && m_nBusy == 0 ? vm.CurrentDatabase : null;
 
 	private static string ImportGroupName(string strFrom) => T("Imported from {0} {1}", strFrom, ShortDate(DateTime.Now));
 
@@ -37,7 +37,7 @@ public partial class MainWindow
 			AllowMultiple = false,
 			FileTypeFilter = new[] { CsvFileType, AllFiles }
 		});
-		if(l.Count == 0 || m_vm != vm || m_cover != null) return; // Locked meanwhile
+		if(l.Count == 0 || !IsOpen(vm) || m_cover != null) return; // Locked meanwhile
 		IStorageFile f = l[0];
 
 		List<string[]> lRows;
@@ -78,7 +78,7 @@ public partial class MainWindow
 				f.Name, strFormat, strGroup) +
 			(bNotUtf8 ? "\n\n" + T("The file isn't in UTF-8, so it was read in the older text encoding this computer uses: check that accented and other special characters came through.") : ""),
 			strImport, T("Cancel"));
-		if(strChoice != strImport || m_vm != vm || vm.IsEditing) return;
+		if(strChoice != strImport || !IsOpen(vm) || vm.IsEditing) return;
 
 		CsvImportResult r = CsvTransfer.Import(vm.Database, lRows, strGroup);
 		lRows.Clear();
@@ -109,13 +109,13 @@ public partial class MainWindow
 			FileTypeFilter = new[] { KdbxFileType, AllFiles }
 		});
 		string? strPath = l.Count > 0 ? l[0].TryGetLocalPath() : null;
-		if(strPath == null || m_vm != vm || m_cover != null) return;
+		if(strPath == null || !IsOpen(vm) || m_cover != null) return;
 		if(string.Equals(Path.GetFullPath(strPath), Path.GetFullPath(vm.FilePath), StringComparison.OrdinalIgnoreCase))
 		{
 			await Dialogs.ShowErrorAsync(this, T("Couldn't import"), T("That's the database you have open."));
 			return;
 		}
-		if(!await AcceptKdfCostAsync(strPath, vm.Database) || m_vm != vm) return;
+		if(!await AcceptKdfCostAsync(strPath, vm.Database) || !IsOpen(vm)) return;
 
 		PwDatabase? pdOther = null;
 		KeyPromptResult? k = await KeyPromptDialog.ShowAsync(this, T("Open {0}", Path.GetFileName(strPath)),
@@ -133,14 +133,14 @@ public partial class MainWindow
 
 		try
 		{
-			if(m_vm != vm || vm.IsEditing || m_cover != null) return; // Locked meanwhile
+			if(!IsOpen(vm) || vm.IsEditing || m_cover != null) return; // Locked meanwhile
 			if(DatabaseImport.IsSameDatabase(vm.Database, pdOther))
 			{
 				string strMerge = T("Merge");
 				string? strChoice = await Dialogs.AskAsync(this, T("Merge with this copy?"),
 					T("{0} is another copy of this database. Merging keeps the newer version of each entry, with the older one in its history, and adds what's only in one of them.",
 						Path.GetFileName(strPath)), strMerge, T("Cancel"));
-				if(strChoice != strMerge || m_vm != vm || vm.IsEditing) return;
+				if(strChoice != strMerge || !IsOpen(vm) || vm.IsEditing) return;
 				vm.Database.MergeIn(pdOther, PwMergeMethod.Synchronize);
 				vm.IsModified = true;
 				vm.Reload();
@@ -155,7 +155,7 @@ public partial class MainWindow
 					N(n, "Its entries ({0}, not counting its recycle bin) will be copied into a new group, “{1}”. {2} itself isn't changed.",
 						"Its entries ({0}, not counting its recycle bin) will be copied into a new group, “{1}”. {2} itself isn't changed.",
 						strGroup, Path.GetFileName(strPath)), strImport, T("Cancel"));
-				if(strChoice != strImport || m_vm != vm || vm.IsEditing) return;
+				if(strChoice != strImport || !IsOpen(vm) || vm.IsEditing) return;
 				bool bKeepAutoType = false;
 				int nAt = DatabaseImport.CountAutoTypeSettings(pdOther);
 				if(nAt > 0)
@@ -166,7 +166,7 @@ public partial class MainWindow
 							"{1} has {0} auto-type rules and sequences. They decide what auto-type types, and into which windows. Keep them only if you made this database yourself; left out, its entries type the usual username and password, and only when you choose.",
 							Path.GetFileName(strPath)),
 						T("Leave them out"), strKeep, strCancel);
-					if(strAt == null || strAt == strCancel || m_vm != vm || vm.IsEditing || m_cover != null) return;
+					if(strAt == null || strAt == strCancel || !IsOpen(vm) || vm.IsEditing || m_cover != null) return;
 					bKeepAutoType = strAt == strKeep;
 				}
 				(PwGroup pg, int nAdded) = DatabaseImport.AddCopyOf(vm.Database, pdOther, strGroup);
@@ -215,7 +215,7 @@ public partial class MainWindow
 		string? strChoice = await Dialogs.AskAsync(this, T("Export without encryption?"),
 			T("The CSV file will hold every password in this database as plain text. Anyone who gets the file, or a copy of it, can read them all. Delete the file as soon as you've used it.\n\nOnly the main fields and one-time codes go in: custom fields, attachments, passkeys and history are left out. To move everything, copy the database file itself.\n\nDon't open it in Excel or another spreadsheet: a password starting with = or + can run there as a formula."),
 			strContinue, T("Cancel"));
-		if(strChoice != strContinue || m_vm != vm) return;
+		if(strChoice != strContinue || !IsOpen(vm)) return;
 
 		// Whoever is at an unlocked computer shouldn't be able to walk off with everything
 		CompositeKey key = vm.Database.MasterKey;
@@ -224,7 +224,7 @@ public partial class MainWindow
 			KeyPromptResult? r = await KeyPromptDialog.ShowAsync(this, T("Confirm it's you"),
 				T("Enter the master password to export."), T("Export"), false,
 				async x => await MasterKeyChange.CheckCurrentPasswordAsync(key, x.Password) ? null : T("The master password is wrong."));
-			if(r == null || m_vm != vm) return;
+			if(r == null || !IsOpen(vm)) return;
 		}
 		else if(MasterKeyChange.HasKeyFile(key))
 		{
@@ -232,7 +232,7 @@ public partial class MainWindow
 			KeyPromptResult? r = await KeyPromptDialog.ShowAsync(this, T("Confirm it's you"),
 				T("This database has no master password. Choose its key file to export."), T("Export"), true,
 				x => Task.FromResult(MasterKeyChange.IsCurrentKeyFile(key, x.KeyFilePath) ? null : T("That isn't this database's key file.")));
-			if(r == null || m_vm != vm || m_cover != null) return;
+			if(r == null || !IsOpen(vm) || m_cover != null) return;
 		}
 
 		IStorageFile? f = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
@@ -243,7 +243,7 @@ public partial class MainWindow
 			FileTypeChoices = new[] { CsvFileType },
 			ShowOverwritePrompt = true
 		});
-		if(f == null || m_vm != vm || m_cover != null) return; // Never export from behind the lock screen
+		if(f == null || !IsOpen(vm) || m_cover != null) return; // Never export from behind the lock screen
 
 		try
 		{

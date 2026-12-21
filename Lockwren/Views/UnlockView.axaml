@@ -56,9 +56,9 @@
     </Style>
   </UserControl.Styles>
 
-  <Grid ColumnDefinitions="400,*">
-    <!-- Brand panel -->
-    <Border Background="{DynamicResource KpBrandBg}">
+  <Grid x:Name="RootGrid" ColumnDefinitions="400,*">
+    <!-- Brand panel; not shown when the form opens another database in the window -->
+    <Border x:Name="BrandPanel" Background="{DynamicResource KpBrandBg}">
       <Grid Margin="48,56">
         <StackPanel VerticalAlignment="Top" Spacing="20">
           <!-- Lockwren mark: the wren from the app icon, with the eye and keyhole cut through -->
@@ -133,6 +133,8 @@
                 <Path x:Name="ChevronIcon" Grid.Column="2" Classes="icon" Width="12" Height="12" Margin="12,0,0,0" />
               </Grid>
             </Button>
+            <!-- The databases that open with this one, from its AutoOpen group -->
+            <TextBlock x:Name="AlsoOpensText" Classes="caption" TextWrapping="Wrap" IsVisible="False" Margin="2,8,0,0" />
           </StackPanel>
 
           <!-- Master password -->
@@ -175,6 +177,14 @@
                 <Button Grid.Column="2" Content="{l:T 'Remove'}" Classes="link" Margin="12,0,0,0" Click="OnRemoveKeyFile" />
               </Grid>
             </Border>
+          </StackPanel>
+
+          <!-- Opening another database: open it with the first one from now on -->
+          <StackPanel x:Name="RememberPanel" IsVisible="False" Spacing="4">
+            <CheckBox x:Name="RememberCheck" IsChecked="True">
+              <TextBlock x:Name="RememberText" TextWrapping="Wrap" />
+            </CheckBox>
+            <TextBlock x:Name="RememberNote" Classes="caption" TextWrapping="Wrap" Margin="28,0,0,0" />
           </StackPanel>
 
           <Button x:Name="PrimaryButton" Classes="accent" Content="{l:T 'Unlock'}" IsDefault="True"

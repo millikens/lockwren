@@ -99,6 +99,9 @@ internal static partial class Program
 		yield return ("lock screen", ShotLockScreen);
 		yield return ("quick unlock", ShotQuickUnlock);
 		yield return ("save conflict", ShotConflict);
+		yield return ("several databases", ShotDatabases);
+		yield return ("opening another database", ShotOpenAnother);
+		yield return ("database menu, several databases", ShotDatabaseMenuMulti);
 	}
 
 	/// <summary>The four pictures in the README, without marks:
@@ -403,7 +406,7 @@ internal static partial class Program
 	private static async Task ShotConflict()
 	{
 		(MainWindow w, DatabaseViewModel vm) = await OpenSample();
-		_ = Invoke(w, "ResolveConflictAsync");
+		_ = Call(w, "ResolveConflictAsync", vm);
 		Window d = await Dialog(w);
 		await Render(d, "save-conflict");
 	}
@@ -632,5 +635,53 @@ internal static partial class Program
 
 		pd.Save(null);
 		return strPath;
+	}
+	/// <summary>The sample database with a team's open beside it and another
+	/// locked, as the screenshots and layout checks show them.</summary>
+	private static async Task<(MainWindow, DatabaseViewModel)> OpenSampleWithTeam(double dHeight = 760)
+	{
+		(MainWindow w, DatabaseViewModel vm) = await OpenSample(dHeight);
+		string strTeam = Path.Combine(g_strDir, "Team-Acme.kdbx");
+		if(!File.Exists(strTeam))
+		{
+			CreateTeam("Team-Acme", "Shared Wi-Fi");
+			var pd = new PwDatabase();
+			pd.Open(KeePassLib.Serialization.IOConnectionInfo.FromPath(strTeam), Key(TeamMaster), null);
+			foreach(string s in new[] { "Office printer", "Company newsletter", "Build server" }) pd.RootGroup.AddEntry(NewEntry(s), true);
+			pd.RootGroup.AddGroup(new PwGroup(true, true, "Clients", PwIcon.Folder), true);
+			pd.Save(null);
+			pd.Close();
+		}
+		await OpenTeam(w, vm, strTeam);
+		vm.AddLocked(Path.Combine(g_strDir, "Family.kdbx"));
+		vm.SelectedNav = vm.Nav[0];
+		await Settle();
+		return (w, vm);
+	}
+
+	private static async Task ShotDatabases()
+	{
+		(MainWindow w, DatabaseViewModel vm) = await OpenSampleWithTeam();
+		Select(vm, "Shared Wi-Fi");
+		await Settle();
+		await Render(w, "databases");
+	}
+
+	private static async Task ShotOpenAnother()
+	{
+		(MainWindow w, DatabaseViewModel vm) = await OpenSample();
+		await Run(w, "OpenAnotherAsync", Path.Combine(g_strDir, "Family.kdbx"));
+		await Settle();
+		await Render(w, "open-another");
+	}
+
+	private static async Task ShotDatabaseMenuMulti()
+	{
+		(MainWindow w, DatabaseViewModel vm) = await OpenSampleWithTeam();
+		vm.SelectedNav = vm.Nav.First(n => n.Kind == NavKind.Database && n.Slot?.Vm != null && n.Slot != vm.Slots[0]);
+		var b = Find<Button>((Control)Host(w)!, "DatabaseMenuButton");
+		b.Flyout!.ShowAt(b);
+		await Settle();
+		await Render(w, "database-menu-multi", new[] { new Mark(b, 1) }, new[] { PopupOf(b.Flyout) });
 	}
 }

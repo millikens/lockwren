@@ -10,6 +10,23 @@ public sealed class AppSettings
 
 	/// <summary>Most recently opened first.</summary>
 	public List<string> RecentDatabases { get; set; } = new List<string>();
+
+	/// <summary>For each database (by its path), the others that were open
+	/// beside it, shown locked in its sidebar the next time it's unlocked.</summary>
+	public Dictionary<string, List<string>> OpenBeside { get; set; } = new();
+
+	/// <summary>For each database, the names of those its AutoOpen group
+	/// opens, for its unlock screen ("Also opens: …"). Only names: the
+	/// paths and passwords stay in the database.</summary>
+	public Dictionary<string, List<string>> AlsoOpens { get; set; } = new();
+
+	/// <summary>AutoOpen entries allowed to reach another computer (a
+	/// \server\share path): SHA-256 of the database's path and the entry's.</summary>
+	public List<string> AllowedNetworkAutoOpen { get; set; } = new();
+
+	/// <summary>Where a login saved from the browser goes, with several
+	/// databases open: by site ("" for any site), the database's path.</summary>
+	public Dictionary<string, string> BrowserSaveTo { get; set; } = new();
 	public int AutoLockMinutes { get; set; } = 5;
 
 	/// <summary>Lock when Windows is locked or the computer goes to sleep.</summary>
@@ -78,6 +95,10 @@ public sealed class AppSettings
 				s.RecentDatabases ??= new List<string>();
 				s.RecentDatabases.RemoveAll(x => string.IsNullOrEmpty(x));
 				s.BrowserReplaced ??= new Dictionary<string, string>();
+				s.OpenBeside ??= new();
+				s.AlsoOpens ??= new();
+				s.AllowedNetworkAutoOpen ??= new();
+				s.BrowserSaveTo ??= new();
 				s.TrustedAutoTypeSequences ??= new List<string>();
 				s.AutoTypeHotkey ??= string.Empty;
 				s.Theme ??= "System";
@@ -95,12 +116,14 @@ public sealed class AppSettings
 		return new AppSettings();
 	}
 
-	public void AddRecent(string strPath)
+	/// <param name="bMakeLast">The one the next start opens with; not so
+	/// for a database opened beside another, which goes second.</param>
+	public void AddRecent(string strPath, bool bMakeLast = true)
 	{
 		RecentDatabases.RemoveAll(s => string.Equals(s, strPath, StringComparison.OrdinalIgnoreCase));
-		RecentDatabases.Insert(0, strPath);
+		RecentDatabases.Insert(bMakeLast || RecentDatabases.Count == 0 ? 0 : 1, strPath);
 		if(RecentDatabases.Count > 6) RecentDatabases.RemoveRange(6, RecentDatabases.Count - 6);
-		LastDatabasePath = strPath;
+		if(bMakeLast) LastDatabasePath = strPath;
 	}
 
 	public void Save()
