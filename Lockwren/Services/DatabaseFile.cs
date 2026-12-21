@@ -5,10 +5,33 @@ using static Lockwren.Services.Lang;
 
 namespace Lockwren.Services;
 
-/// <summary>The file on disk is not the one this app last read or wrote.</summary>
+/// <summary>Why what was saved elsewhere couldn't be merged in on its own.</summary>
+public enum MergeProblem
+{
+	None,
+	/// <summary>It opens with another master password or key file.</summary>
+	OtherKey,
+	/// <summary>It can't be read: damaged, or not a database.</summary>
+	Damaged,
+	/// <summary>Its key settings would take very long to open (see KdfCost).</summary>
+	Costly
+}
+
+/// <summary>The file on disk is not the one this app last read or wrote.
+/// Saving merges such a change in; this is thrown when it couldn't.</summary>
 public sealed class DatabaseChangedException : IOException
 {
 	public DatabaseChangedException() : base(T("The file was changed by another program or device.")) { }
+
+	public DatabaseChangedException(MergeProblem problem, string? strDetail = null) : this()
+	{
+		Problem = problem;
+		Detail = strDetail;
+	}
+
+	public MergeProblem Problem { get; }
+	/// <summary>More about the problem, such as the reading error.</summary>
+	public string? Detail { get; }
 }
 
 /// <summary>Writes database files so that a crash, a full disk or a change

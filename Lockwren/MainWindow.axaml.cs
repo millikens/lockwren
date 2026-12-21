@@ -319,7 +319,7 @@ public partial class MainWindow : Window
 		{
 			pd.MasterKey = keyOld;
 			pd.MasterKeyChanged = dtOld;
-			return ex is DatabaseChangedException ? T("The file was changed somewhere else just now. Try again.") : ex.Message;
+			return ex is DatabaseChangedException ? T("The file was changed somewhere else, and that version couldn't be merged. Try again.") : ex.Message;
 		}
 		finally { vm.PauseAutoSave(false); SetBusy(false); }
 
@@ -631,36 +631,44 @@ public partial class MainWindow : Window
 		SetBusy(true);
 		try
 		{
-			string strMerge = T("Merge"), strOverwrite = T("Overwrite");
+			string strMerge = T("Merge"), strOverwrite = T("Overwrite"), strTryAgain = T("Try again"), strNotNow = T("Not now");
 			while(IsOpen(vm))
 			{
-				string? strChoice = await Dialogs.AskAsync(this, T("This file was changed somewhere else"),
-					T("Another program or device has saved {0} since you opened it. Merging keeps the changes from both. Overwriting replaces the file with what you have here, and what was changed elsewhere is lost.",
-						vm.FileName),
-					strMerge, strOverwrite, T("Not now"));
+				// Saving merges what was saved elsewhere by itself; this is
+				// only asked when that couldn't be done
+				DatabaseChangedException c = vm.Conflict ?? new DatabaseChangedException();
+				string strLost = T("Overwriting replaces the file with what you have here, and what was changed elsewhere is lost.");
+				string? strChoice = c.Problem switch
+				{
+					MergeProblem.OtherKey => await Dialogs.AskCarefullyAsync(this, T("Couldn't merge the changes made elsewhere"),
+						T("{0} was saved somewhere else with a different master password or key file, so it can't be merged with your changes. If someone changed the master password, ask them for the new one. Your changes stay here until you decide.", vm.FileName)
+							+ "\n\n" + strLost,
+						strNotNow, strOverwrite),
+					MergeProblem.Damaged => await Dialogs.AskCarefullyAsync(this, T("Couldn't merge the changes made elsewhere"),
+						T("{0} was saved somewhere else, but that version can't be read, so it can't be merged with your changes: {1}", vm.FileName, c.Detail ?? c.Message)
+							+ "\n\n" + strLost,
+						strNotNow, strOverwrite),
+					// The other version's settings may have been changed to hold
+					// Lockwren for hours while it's opened
+					MergeProblem.Costly => await Dialogs.AskCarefullyAsync(this, T("This file could take very long to open"),
+						T("{0} was saved somewhere else with different key settings. {1}\n\nMerge it with your changes anyway?", vm.FileName, c.Detail ?? string.Empty)
+							+ "\n\n" + strLost,
+						strNotNow, strMerge, strOverwrite),
+					_ => await Dialogs.AskAsync(this, T("This file keeps changing"),
+						T("{0} keeps being saved somewhere else, so your changes couldn't be saved yet. Try again in a moment.", vm.FileName),
+						strTryAgain, strNotNow)
+				};
 				try
 				{
-					if(strChoice == strMerge)
-					{
-						// The other version's settings may have been changed to
-						// hold Lockwren for hours while it's opened
-						if(!await AcceptKdfCostAsync(vm.Database.IOConnectionInfo.Path, vm.Database) || !IsOpen(vm)) return false;
-						await vm.MergeFromDiskAsync();
-					}
+					if(strChoice == strMerge) await vm.MergeFromDiskAsync();
 					else if(strChoice == strOverwrite) await vm.IgnoreDiskChangesAsync();
-					else return false;
+					else if(strChoice != strTryAgain) return false;
 
 					await vm.SaveAsync();
-					vm.StatusMessage = strChoice == strMerge ? T("Merged and saved.") : T("Saved.");
+					vm.StatusMessage = strChoice == strOverwrite ? T("Saved.") : T("Merged and saved.");
 					return true;
 				}
-				catch(DatabaseChangedException) { } // Changed again meanwhile: ask again
-				catch(InvalidCompositeKeyException)
-				{
-					await Dialogs.ShowErrorAsync(this, T("Couldn't merge"),
-						T("The other version uses a different master password or key file. Nothing has been changed."));
-					return false;
-				}
+				catch(DatabaseChangedException) { } // Still can't merge: ask again, about the new problem
 				catch(Exception ex)
 				{
 					await Dialogs.ShowErrorAsync(this, strChoice == strMerge ? T("Couldn't merge") : T("Couldn't save"), ex.Message);

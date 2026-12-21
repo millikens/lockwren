@@ -2,6 +2,9 @@ using System.Collections.ObjectModel;
 using Avalonia.Threading;
 using Lockwren.Services;
 using KeePassLib;
+using KeePassLib.Keys;
+using KeePassLib.Serialization;
+using KeePassLib.Utility;
 using static Lockwren.Services.Lang;
 
 namespace Lockwren.ViewModels;
@@ -153,7 +156,7 @@ public sealed class DatabaseViewModel : ObservableObject
 	private readonly DispatcherTimer m_saveTimer;
 	private readonly DispatcherTimer m_retryTimer; // After a failed automatic save
 	private byte[]? m_pbFileHash; // The file as last read or written here
-	private bool m_bConflict;
+	private DatabaseChangedException? m_conflict; // Why the last save couldn't merge
 	private bool m_bClosed;
 	private ulong m_uChange; // Bumped by every change, so a save knows if it caught them all
 	private Task? m_tSaving; // The file being written
@@ -182,10 +185,14 @@ public sealed class DatabaseViewModel : ObservableObject
 	public string? SaveError => m_strSaveError;
 
 	/// <summary>The file was changed by something else since it was read or
-	/// written here. Automatic saves stop until the user decides what to do.</summary>
-	public bool IsConflict => m_bConflict;
+	/// written here, and that couldn't be merged in (another master key, a
+	/// damaged file). Automatic saves stop until the user decides what to do.</summary>
+	public bool IsConflict => m_conflict != null;
 
-	/// <summary>An automatic save found such a change.</summary>
+	/// <summary>Why the change elsewhere couldn't be merged, while IsConflict.</summary>
+	public DatabaseChangedException? Conflict => m_conflict;
+
+	/// <summary>An automatic save found such a change it couldn't merge.</summary>
 	public event Action? ConflictFound;
 
 	/// <summary>The toolbar's save button: "Save" when saving by hand; with
@@ -207,11 +214,15 @@ public sealed class DatabaseViewModel : ObservableObject
 		if(m_home != null) { m_home.RaiseSaveState(); m_home.Raise(nameof(WindowTitle)); }
 	}
 
+	// Someone saving again and again could keep a save merging forever
+	private const int MaxMerges = 10;
+
 	/// <summary>Writes the file on a worker thread; call from the UI thread.
 	/// It saves a copy of the tree taken now, so editing can carry on while
-	/// it's written. Waits for a save already under way first. Throws
-	/// DatabaseChangedException, writing nothing, if the file was changed
-	/// by something else.</summary>
+	/// it's written. Waits for a save already under way first. If the file
+	/// was saved elsewhere since it was read or written here, that version is
+	/// merged in first (see MergeFromDiskAsync), without asking. Throws
+	/// DatabaseChangedException, writing nothing, if it can't be merged.</summary>
 	public async Task SaveAsync()
 	{
 		m_saveTimer.Stop();
@@ -221,37 +232,53 @@ public sealed class DatabaseViewModel : ObservableObject
 		while(!m_tSaved.IsCompleted) await m_tSaved;
 		if(m_bClosed || (!m_bModified && m_strSaveError == null)) return;
 
-		ulong uChange = m_uChange;
-		PwDatabase pd = Database;
-		pd.MaintainBackups(); // Here, so the save's own pass over the live tree changes nothing
-		PwGroup pgSnapshot = pd.RootGroup.CloneDeep();
-
-		byte[]? pbExpected = m_pbFileHash;
-		Task<byte[]?> t = Task.Run(() => DatabaseFile.Write(pd, pgSnapshot, pbExpected));
 		var tcsSaved = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-		m_tSaving = t;
-		m_tSaved = tcsSaved.Task;
+		m_tSaving = m_tSaved = tcsSaved.Task;
 		RaiseSaveState();
+		int nIncluded = 0;
 		try
 		{
-			m_pbFileHash = await t;
+			for(int nMerges = 0; ; ++nMerges)
+			{
+				ulong uChange = m_uChange;
+				PwDatabase pd = Database;
+				pd.MaintainBackups(); // Here, so the save's own pass over the live tree changes nothing
+				PwGroup pgSnapshot = pd.RootGroup.CloneDeep();
+				byte[]? pbExpected = m_pbFileHash;
+				try
+				{
+					m_pbFileHash = await Task.Run(() => DatabaseFile.Write(pd, pgSnapshot, pbExpected));
+					if(m_uChange == uChange) IsModified = false; // Else a newer change is still to be written
+					break;
+				}
+				catch(DatabaseChangedException ex) when(ex.Problem == MergeProblem.None && nMerges < MaxMerges && !m_bClosed) { }
+				// Saved elsewhere meanwhile: take that in, then write both
+				nIncluded += await MergeInAsync(false);
+				if(m_bClosed) return;
+			}
 			m_strSaveError = null;
-			m_bConflict = false;
-			if(m_uChange == uChange) IsModified = false; // Else a newer change is still to be written
+			m_conflict = null;
 		}
 		catch(Exception ex)
 		{
 			m_strSaveError = ex.Message;
-			m_bConflict = ex is DatabaseChangedException;
+			m_conflict = ex as DatabaseChangedException;
 			throw;
 		}
 		finally
 		{
-			if(m_tSaving == t) m_tSaving = null;
+			m_tSaving = null;
 			RaiseSaveState();
 			tcsSaved.SetResult();
 		}
+		if(nIncluded > 0) ReportIncluded(nIncluded);
 	}
+
+	/// <summary>Tells the user that changes made elsewhere are now here.</summary>
+	private void ReportIncluded(int n) =>
+		Home.StatusMessage = Home.IsMulti
+			? N(n, "Included {0} change made elsewhere in {1}.", "Included {0} changes made elsewhere in {1}.", DatabaseName)
+			: N(n, "Included {0} change made elsewhere.", "Included {0} changes made elsewhere.");
 
 	private int m_nPaused;
 
@@ -261,7 +288,7 @@ public sealed class DatabaseViewModel : ObservableObject
 	public void PauseAutoSave(bool bPause)
 	{
 		m_nPaused += bPause ? 1 : -1;
-		if(m_nPaused == 0 && m_bAutoSave && (m_bModified || m_strSaveError != null) && !m_bClosed && !m_bConflict) m_saveTimer.Start();
+		if(m_nPaused == 0 && m_bAutoSave && (m_bModified || m_strSaveError != null) && !m_bClosed && m_conflict == null) m_saveTimer.Start();
 	}
 
 	/// <summary>Waits for a save under way, if any; its outcome is the save's business.</summary>
@@ -274,7 +301,7 @@ public sealed class DatabaseViewModel : ObservableObject
 
 	private async Task AutoSaveAsync()
 	{
-		if(!m_bAutoSave || m_bConflict || m_bClosed || m_nPaused > 0) return;
+		if(!m_bAutoSave || m_conflict != null || m_bClosed || m_nPaused > 0) return;
 		string? strErrorBefore = m_strSaveError;
 		try { await SaveAsync(); }
 		catch(DatabaseChangedException) { ConflictFound?.Invoke(); }
@@ -287,35 +314,92 @@ public sealed class DatabaseViewModel : ObservableObject
 
 	/// <summary>Takes over what was changed in the file elsewhere, as classic
 	/// KeePass's Synchronize does: the newer version of each entry wins and the
-	/// other is kept in its history. Nothing is written yet.</summary>
+	/// other is kept in its history; deletions are kept. Nothing is written
+	/// yet. The user asked for it, so a file with costly key settings is read too.
+	/// Throws DatabaseChangedException with the problem if it can't be merged.</summary>
 	public async Task MergeFromDiskAsync()
 	{
-		var pdOther = new PwDatabase();
+		int n;
+		try { n = await MergeInAsync(true); }
+		catch(DatabaseChangedException ex) { m_conflict = ex; throw; }
+		m_conflict = null;
+		IsModified = true;
+		if(n > 0) ReportIncluded(n);
+	}
+
+	/// <summary>Reads the file and merges it into the open database on the UI
+	/// thread. Returns how many entries and groups that changed here.</summary>
+	private async Task<int> MergeInAsync(bool bAllowCostly)
+	{
+		PwDatabase pd = Database;
+		IOConnectionInfo ioc = pd.IOConnectionInfo;
+		CompositeKey key = pd.MasterKey;
+		(PwDatabase? pdOther, byte[]? pbHash) = await Task.Run(() => ReadForMerge(ioc, key, pd, bAllowCostly));
+		if(pdOther == null) { m_pbFileHash = null; return 0; } // The file is gone: the save puts it back
 		try
 		{
-			byte[]? pbBefore = null;
-			await Task.Run(() =>
+			if(m_bClosed || !pd.IsOpen) return 0;
+			int n = SharedMerge.Merge(pd, pdOther);
+			m_pbFileHash = pbHash ?? pdOther.HashOfFileOnDisk;
+			if(n > 0)
 			{
-				// The whole file, hashed before reading it: see DatabaseFile.OpenAndHash
-				pbBefore = DatabaseFile.Hash(Database.IOConnectionInfo.Path);
-				pdOther.Open(Database.IOConnectionInfo, Database.MasterKey, null);
-				DatabaseImport.CheckDepth(pdOther.RootGroup);
-			});
-			Database.MergeIn(pdOther, PwMergeMethod.Synchronize);
-			m_pbFileHash = pbBefore ?? pdOther.HashOfFileOnDisk;
+				Home.ClearUndo(); // What it would put back may have changed
+				Reload();
+			}
+			return n;
 		}
 		finally { pdOther.Close(); }
-		m_bConflict = false;
-		IsModified = true;
-		Reload();
 	}
+
+	/// <summary>Opens the file on disk with the open database's key, for a
+	/// merge. Null if there's no file. A file that can't be read is tried
+	/// again a few times: a program that writes in place may be half-way.</summary>
+	private static (PwDatabase?, byte[]?) ReadForMerge(IOConnectionInfo ioc, CompositeKey key, PwDatabase pdCompare, bool bAllowCostly)
+	{
+		string strPath = ioc.Path;
+		for(int i = 0; ; ++i)
+		{
+			// Settings that would hold Lockwren for hours wait for the user
+			if(!bAllowCostly && KdfCost.Warning(strPath, pdCompare) is string strCost)
+				throw new DatabaseChangedException(MergeProblem.Costly, strCost);
+
+			var pdOther = new PwDatabase();
+			try
+			{
+				// The whole file, hashed before reading it: see DatabaseFile.OpenAndHash
+				byte[]? pbHash = DatabaseFile.Hash(strPath);
+				if(pbHash == null) return (null, null);
+				pdOther.Open(ioc, key, null);
+				DatabaseImport.CheckDepth(pdOther.RootGroup);
+				return (pdOther, pbHash);
+			}
+			catch(InvalidCompositeKeyException)
+			{
+				pdOther.Close();
+				throw new DatabaseChangedException(MergeProblem.OtherKey);
+			}
+			catch(Exception ex) when(IsDamaged(ex))
+			{
+				pdOther.Close();
+				if(i >= 3) throw new DatabaseChangedException(MergeProblem.Damaged, ex.Message);
+				Thread.Sleep(250 * (i + 1));
+			}
+			catch(Exception) { pdOther.Close(); throw; } // Can't reach it: a save error, tried again later
+		}
+	}
+
+	/// <summary>The file was read, but isn't a database this key opens
+	/// properly; not just out of reach, like a network drive that's gone.</summary>
+	private static bool IsDamaged(Exception ex) =>
+		ex is not (UnauthorizedAccessException or OperationCanceledException) &&
+		(ex is not IOException || ex is EndOfStreamException || ex is InvalidDataException);
 
 	/// <summary>Lets the next save replace what was changed elsewhere.</summary>
 	public async Task IgnoreDiskChangesAsync()
 	{
 		string strPath = Database.IOConnectionInfo.Path;
 		m_pbFileHash = await Task.Run(() => DatabaseFile.Hash(strPath));
-		m_bConflict = false;
+		m_conflict = null;
 	}
 
 	/// <summary>Closes the database and lets go of everything read from it.</summary>
