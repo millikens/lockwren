@@ -582,6 +582,8 @@
 	},
 	"Settings": "Настройки",
 	"Same as the system": "Как в системе",
+	"Same as the system ({0})": "Как в системе ({0})",
+	"Text size": "Размер текста",
 	"Lockwren uses the new language from its next start.": "Новый язык будет использоваться после перезапуска Lockwren.",
 	"Lock when the computer is locked, goes to sleep or its screen turns off": "Блокировать, когда компьютер блокируется, переходит в спящий режим или выключается экран",
 	"Hide Lockwren from screenshots, screen recording and screen sharing": "Скрывать Lockwren на снимках экрана, при записи и демонстрации экрана",

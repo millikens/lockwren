@@ -54,6 +54,9 @@ internal static partial class Program
 			// Screenshots and layout checks in a contrast theme: --contrast=dark or light
 			string? strContrast = args.FirstOrDefault(a => a.StartsWith("--contrast=", StringComparison.Ordinal))?[11..];
 			if(strContrast != null) HighContrast.Apply(strContrast == "light" ? ContrastLight : ContrastDark);
+			// And at a larger text size, as Windows' Text size makes it: --text-size=225 (percent)
+			string? strTextSize = args.FirstOrDefault(a => a.StartsWith("--text-size=", StringComparison.Ordinal))?[12..];
+			TextSize.Apply(strTextSize != null ? double.Parse(strTextSize, System.Globalization.CultureInfo.InvariantCulture) / 100 : 1);
 			string? strLayout = args.FirstOrDefault(a => a.StartsWith("--check-layout", StringComparison.Ordinal))?[14..].TrimStart('=');
 			if(strLayout != null) await CheckLayouts(strLayout);
 			else if(strShots != null) await TakeScreenshots(strShots, Shots());
@@ -112,6 +115,9 @@ internal static partial class Program
 		await Test("Typing in a password box is kept from other programs only while it has focus", SecureInputFollowsFocus);
 		await Test("On a Mac, windows stay out of screen capture and copied passwords stay on this Mac", MacProtections);
 		await Test("A contrast theme's colours are used, and Lockwren's own again without one", ContrastTheme);
+		await Test("Text gets larger with the text size, and nothing else does", TextSizeFollows);
+		await Test("On a Mac, locking, sleep and switching user lock Lockwren", MacLocksWithSystem);
+		await Test("On Linux, locking, sleep and the screensaver lock Lockwren", LinuxLocksWithSystem);
 		await Test("Quick unlock is switched on and off in Settings, and follows a new master key", QuickUnlockSettings);
 		await Test("Windows Hello and Touch ID are found where the system has them", QuickUnlockSystem);
 		await Test("CSV: quotes, line breaks, delimiters and byte order marks", CsvParsing);
@@ -126,6 +132,7 @@ internal static partial class Program
 		await Test("Browsers reach Lockwren through the proxy", BrowserThroughProxy);
 		await Test("The proxy finds a Lockwren that starts later, and ends when it closes", BrowserProxyLifetime);
 		await Test("Uninstalling takes Lockwren out of the browsers and puts KeePassXC back", BrowserUninstall);
+		await Test("On Linux, Snap Firefox and Flatpak browsers are registered too, and put back", BrowserSandboxed);
 		await Test("Passkeys register and sign in as websites check them", BrowserPasskeys);
 		await Test("A browser goes through the proxy to the real window and its questions", BrowserRealWindow);
 		await Test("Browsers: logins come from every connected database, marked, and saves go where chosen", BrowserSeveralDatabases);
@@ -1615,6 +1622,7 @@ internal static partial class Program
 		Check(Affinity(d) == Expect(0x11), "the Settings window itself can be captured");
 		ComboBox Combo(string strName) => d.GetVisualDescendants().OfType<ComboBox>().Single(c => c.Name == strName);
 		Combo("AutoLockBox").SelectedIndex = 3; // 10 minutes
+		Combo("TextSizeBox").SelectedIndex = Array.IndexOf(TextSize.Choices, 150);
 		// The language takes effect from the next start, and says so
 		int iGerman = Array.FindIndex(Lang.Languages, l => l.Code == "de") + 1;
 		Combo("LanguageBox").SelectedIndex = iGerman;
@@ -1637,12 +1645,14 @@ internal static partial class Program
 		else
 		{
 			// Not offered where they don't work (a Mac can hide from screen capture)
-			Check((Box("Hide Lockwren") != null) == MainWindow.CanExcludeFromCapture && Box("Lock when the computer") == null &&
+			Check((Box("Hide Lockwren") != null) == MainWindow.CanExcludeFromCapture && Box("Lock when the computer") != null &&
 				!d.GetVisualDescendants().OfType<TextBox>().Any(t => t.PlaceholderText == "None"), "Windows-only settings shown");
 		}
 		Btn("OK").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
 		await tShow;
 		var s = AppSettings.Load();
+		Check(s.TextSize == 150 && TextSize.Factor == 1.5, "the text size not saved and used");
+		TextSize.Apply(1);
 		Check(s.AutoLockMinutes == 10 && s.Language == "de" && (!bWindows || (!s.ProtectFromCapture && s.AutoTypeHotkey == "Ctrl+Alt+K")),
 			"settings not saved");
 		Check(Lang.Code == "en", "the language changed before the next start");
@@ -1655,8 +1665,11 @@ internal static partial class Program
 		if(bWindows) Box("Hide Lockwren")!.IsChecked = true;
 		Check(Combo("LanguageBox").SelectedIndex == iGerman, "the chosen language isn't shown");
 		Combo("LanguageBox").SelectedIndex = 0; // Same as the system
+		Check(Combo("TextSizeBox").SelectedIndex == Array.IndexOf(TextSize.Choices, 150), "the chosen text size isn't shown");
+		Combo("TextSizeBox").SelectedIndex = 0;
 		Btn("OK").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
 		await tShow;
+		TextSize.Apply(1); // Not this computer's own size, for the tests after
 		Check(Affinity(w) == Expect(0x11), "not kept out of screenshots after switching it back on");
 		Check(AppSettings.Load().Language == "", "following the system language not saved");
 		await CloseWindow(w);

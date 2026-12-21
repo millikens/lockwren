@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -12,6 +13,8 @@ namespace Lockwren.Views;
 /// <summary>Lockwren's own settings (not the database's).</summary>
 public static class SettingsDialog
 {
+	private static string Percent(double d) => (d / 100).ToString("P0", CultureInfo.CurrentCulture);
+
 	/// <summary>Auto-lock choices in minutes; 0 is never.</summary>
 	private static readonly int[] g_vAutoLock = { 1, 2, 5, 10, 15, 30, 60, 0 };
 
@@ -51,6 +54,14 @@ public static class SettingsDialog
 			Text = T("Lockwren uses the new language from its next start.")
 		};
 		language.SelectionChanged += (_, _) => languageNote.IsVisible = (language.SelectedIndex != iLanguage + 1);
+
+		// The size of text: the system's, or one chosen here
+		var vSizes = TextSize.Choices.Select(n => n == 0
+			? T("Same as the system ({0})", Percent(TextSize.SystemFactor * 100)) : Percent(n)).ToList();
+		var textSize = new ComboBox { Name = "TextSizeBox", ItemsSource = vSizes, MinWidth = 140,
+			// Onto two lines with large text rather than cut off
+			ItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<string>((str, _) => new TextBlock { Text = str, TextWrapping = TextWrapping.Wrap }) };
+		textSize.SelectedIndex = Math.Max(0, Array.IndexOf(TextSize.Choices, s.TextSize));
 
 		var autoLock = new ComboBox { Name = "AutoLockBox", ItemsSource = g_vAutoLock.Select(AutoLockText).ToList(), MinWidth = 140 };
 		int iLock = Array.IndexOf(g_vAutoLock, s.AutoLockMinutes);
@@ -101,14 +112,20 @@ public static class SettingsDialog
 		var cancel = new Button { Content = T("Cancel"), MinWidth = 96, HorizontalContentAlignment = HorizontalAlignment.Center, IsCancel = true };
 
 		// Screen readers name each box by the words beside or above it
-		var languageRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-		var languageLabel = new TextBlock { Text = T("Language"), VerticalAlignment = VerticalAlignment.Center };
+		var languageRow = new WrapPanel { ItemSpacing = 8, LineSpacing = 6 }; // The box under its label if they don't fit side by side
+		var languageLabel = new TextBlock { Text = T("Language"), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
 		AutomationProperties.SetLabeledBy(language, languageLabel);
 		languageRow.Children.Add(languageLabel);
 		languageRow.Children.Add(language);
 
-		var lockRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-		var lockLabel = new TextBlock { Text = T("Lock after no use for"), VerticalAlignment = VerticalAlignment.Center };
+		var sizeRow = new WrapPanel { ItemSpacing = 8, LineSpacing = 6 }; // The box under its label if they don't fit side by side
+		var sizeLabel = new TextBlock { Text = T("Text size"), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+		AutomationProperties.SetLabeledBy(textSize, sizeLabel);
+		sizeRow.Children.Add(sizeLabel);
+		sizeRow.Children.Add(textSize);
+
+		var lockRow = new WrapPanel { ItemSpacing = 8, LineSpacing = 6 }; // The box under its label if they don't fit side by side
+		var lockLabel = new TextBlock { Text = T("Lock after no use for"), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
 		AutomationProperties.SetLabeledBy(autoLock, lockLabel);
 		lockRow.Children.Add(lockLabel);
 		lockRow.Children.Add(autoLock);
@@ -117,11 +134,12 @@ public static class SettingsDialog
 		AutomationProperties.SetHelpText(hotkey, hotkeyNote.Text);
 
 		var panel = new StackPanel { Margin = new Thickness(20, 20, 20, 0), Spacing = 10 };
-		panel.Children.Add(new TextBlock { Text = T("Settings"), FontSize = 18, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap });
+		panel.Children.Add(new TextBlock { Text = T("Settings"), Classes = { "heading" }, TextWrapping = TextWrapping.Wrap });
 		panel.Children.Add(languageRow);
 		panel.Children.Add(languageNote);
+		panel.Children.Add(sizeRow);
 		panel.Children.Add(lockRow);
-		if(bWindows) panel.Children.Add(lockWithSystem);
+		panel.Children.Add(lockWithSystem);
 		if(bCapture) panel.Children.Add(capture);
 		if(bQuick)
 		{
@@ -189,13 +207,12 @@ public static class SettingsDialog
 				if(!bQuickOn) { try { QuickUnlock.ForgetAll(); } catch(Exception) { } }
 			}
 			s.Language = (language.SelectedIndex > 0) ? Languages[language.SelectedIndex - 1].Code : string.Empty;
+			s.TextSize = TextSize.Choices[Math.Max(0, textSize.SelectedIndex)];
+			TextSize.Choose(s.TextSize);
 			s.AutoLockMinutes = g_vAutoLock[Math.Max(0, autoLock.SelectedIndex)];
 			s.WarnWeakKeySettings = weak.IsChecked == true;
-			if(bWindows)
-			{
-				s.LockWithSystem = lockWithSystem.IsChecked == true;
-				s.AutoTypeHotkey = strHotkey;
-			}
+			s.LockWithSystem = lockWithSystem.IsChecked == true;
+			if(bWindows) s.AutoTypeHotkey = strHotkey;
 			if(bCapture) s.ProtectFromCapture = capture.IsChecked == true;
 			if(bForgetSequences) s.TrustedAutoTypeSequences.Clear();
 			s.Save();

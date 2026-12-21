@@ -245,7 +245,7 @@ public partial class EntryPanel : UserControl
 		{
 			m_otpTimer?.Stop();
 			OtpCodeText.Text = bHasStored ? T("Can't read this code's setup") : string.Empty;
-			OtpCodeText.FontSize = bHasStored ? 13 : 20;
+			OtpCodeText.FontSize = TextSize.Px(bHasStored ? 13 : 20);
 			OtpSecondsText.Text = string.Empty;
 			OtpBar.Value = 0;
 			return;
@@ -254,7 +254,7 @@ public partial class EntryPanel : UserControl
 		try
 		{
 			int nLeft = Totp.SecondsLeft(s);
-			OtpCodeText.FontSize = 20;
+			OtpCodeText.FontSize = TextSize.Px(20);
 			// Like a password, the code stays hidden until asked for: it's
 			// enough, with the password, to sign in
 			OtpCodeText.Text = m_bOtpShown ? Totp.Format(Totp.Generate(s)) : Totp.Format(new string('•', s.Digits));

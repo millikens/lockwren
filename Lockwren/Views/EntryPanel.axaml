@@ -10,8 +10,9 @@
        nothing on screen jumps. Root has the "view" class while viewing. -->
   <UserControl.Styles>
     <Style Selector="TextBlock.fieldLabel">
-      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontSize" Value="{DynamicResource KpSize12}" />
       <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="TextWrapping" Value="Wrap" />
       <Setter Property="Foreground" Value="{DynamicResource KpSubtle}" />
       <Setter Property="Margin" Value="11,0,0,6" />
     </Style>
@@ -41,7 +42,7 @@
 
     <!-- The title reads as a heading; while editing it gets an underline -->
     <Style Selector="TextBox.title">
-      <Setter Property="FontSize" Value="20" />
+      <Setter Property="FontSize" Value="{DynamicResource KpSize20}" />
       <Setter Property="FontWeight" Value="SemiBold" />
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0,0,0,1" />
@@ -68,6 +69,11 @@
     </Style>
     <Style Selector="Grid#Root.view TextBox.title">
       <Setter Property="CaretBrush" Value="Transparent" />
+    </Style>
+
+    <!-- With large text the date's hint ends in "…" rather than being cut off -->
+    <Style Selector="CalendarDatePicker#ExpiryPicker /template/ TextBox /template/ TextBlock#PART_Placeholder">
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
 
     <!-- Cross-fades for what only one mode has -->
@@ -132,9 +138,11 @@
         </StackPanel>
 
         <StackPanel>
-          <Grid ColumnDefinitions="*,Auto">
+          <!-- The label keeps its room; the strength goes onto more lines if it must -->
+          <Grid ColumnDefinitions="Auto,*">
             <TextBlock Text="{l:T 'Password'}" Classes="fieldLabel" />
-            <TextBlock x:Name="StrengthText" Grid.Column="1" FontSize="12" FontWeight="SemiBold" />
+            <TextBlock x:Name="StrengthText" Grid.Column="1" FontSize="{DynamicResource KpSize12}" FontWeight="SemiBold"
+                       TextWrapping="Wrap" TextAlignment="Right" Margin="12,0,0,0" VerticalAlignment="Bottom" />
           </Grid>
           <TextBox x:Name="PasswordBox" Classes="field secret" IsUndoEnabled="False" FontFamily="{StaticResource KpMono}"
                    AutomationProperties.Name="{l:T 'Password'}">
@@ -155,9 +163,9 @@
                     <Button.Flyout>
                       <Flyout Placement="BottomEdgeAlignedRight">
                         <StackPanel Width="320" Spacing="12" Margin="4">
-                          <TextBlock Text="{l:T 'Generate password'}" FontSize="15" FontWeight="SemiBold" />
+                          <TextBlock Text="{l:T 'Generate password'}" FontSize="{DynamicResource KpSize15}" FontWeight="SemiBold" TextWrapping="Wrap" />
                           <Border Background="{DynamicResource KpMonoBg}" CornerRadius="6" Padding="12,10">
-                            <SelectableTextBlock x:Name="GeneratedText" FontFamily="{StaticResource KpMono}" FontSize="15" TextWrapping="Wrap" />
+                            <SelectableTextBlock x:Name="GeneratedText" FontFamily="{StaticResource KpMono}" FontSize="{DynamicResource KpSize15}" TextWrapping="Wrap" />
                           </Border>
                           <TextBlock x:Name="GeneratedStrengthText" Classes="caption" TextWrapping="Wrap" />
                           <Grid ColumnDefinitions="*,Auto">
@@ -192,10 +200,10 @@
         <StackPanel x:Name="OtpSection" IsVisible="False">
           <Grid ColumnDefinitions="*,Auto">
             <TextBlock Text="{l:T 'One-time code'}" Classes="fieldLabel" />
-            <TextBlock x:Name="OtpSecondsText" Grid.Column="1" FontSize="12" FontWeight="SemiBold" />
+            <TextBlock x:Name="OtpSecondsText" Grid.Column="1" FontSize="{DynamicResource KpSize12}" FontWeight="SemiBold" />
           </Grid>
           <Grid ColumnDefinitions="*,Auto" MinHeight="34">
-            <TextBlock x:Name="OtpCodeText" FontFamily="{StaticResource KpMono}" FontSize="20" FontWeight="SemiBold"
+            <TextBlock x:Name="OtpCodeText" FontFamily="{StaticResource KpMono}" FontSize="{DynamicResource KpSize20}" FontWeight="SemiBold"
                        VerticalAlignment="Center" Margin="11,0,0,0" AutomationProperties.Name="{l:T 'One-time code'}" />
             <StackPanel Grid.Column="1" Orientation="Horizontal">
               <ToggleButton x:Name="OtpRevealToggle" Classes="iconButton" Click="OnOtpReveal" ToolTip.Tip="{l:T 'Show code'}"
@@ -220,10 +228,10 @@
         </StackPanel>
         <Button x:Name="SetUpOtpButton" Click="OnSetUpOtp" HorizontalAlignment="Left" Margin="11,0,0,0" IsVisible="False"
                 ToolTip.Tip="{l:T 'Add the two-factor code a site gives you, so Lockwren shows it here'}">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <Path Classes="icon" Data="{x:Static svc:Icons.Clock}" />
-            <TextBlock Text="{l:T 'Set up one-time code'}" VerticalAlignment="Center" />
-          </StackPanel>
+          <DockPanel>
+            <Path Classes="icon" Data="{x:Static svc:Icons.Clock}" Margin="0,0,8,0" />
+            <TextBlock Text="{l:T 'Set up one-time code'}" VerticalAlignment="Center" TextWrapping="Wrap" />
+          </DockPanel>
         </Button>
 
         <!-- Auto-type: while viewing, shown only when the entry types something other than the usual login,
@@ -231,9 +239,9 @@
         <StackPanel x:Name="AutoTypeSection" IsVisible="False">
           <TextBlock Text="{l:T 'Auto-type'}" Classes="fieldLabel" />
           <!-- Tooltip set in code: the sequence in it isn't translated -->
-          <TextBox x:Name="AutoTypeBox" Classes="field" FontFamily="{StaticResource KpMono}" IsVisible="False"
+          <TextBox x:Name="AutoTypeBox" Classes="field" FontFamily="{StaticResource KpMono}" IsVisible="False" TextWrapping="Wrap"
                    AutomationProperties.Name="{l:T 'Auto-type sequence'}" />
-          <TextBlock x:Name="AutoTypeText" Margin="11,4,0,0" TextWrapping="Wrap" FontSize="12"
+          <TextBlock x:Name="AutoTypeText" Margin="11,4,0,0" TextWrapping="Wrap" FontSize="{DynamicResource KpSize12}"
                      FontFamily="{StaticResource KpMono}" />
         </StackPanel>
 
@@ -296,7 +304,7 @@
         <StackPanel>
           <TextBlock Text="{l:T 'Expires'}" Classes="fieldLabel" />
           <Panel>
-            <TextBox x:Name="ExpiresText" Classes="field viewOnly" IsReadOnly="True" AutomationProperties.Name="{l:T 'Expires'}" />
+            <TextBox x:Name="ExpiresText" Classes="field viewOnly" IsReadOnly="True" TextWrapping="Wrap" AutomationProperties.Name="{l:T 'Expires'}" />
             <!-- Editing: the date where the value was, and an On/Off switch beside it -->
             <Grid Classes="editOnly" ColumnDefinitions="*,Auto">
               <CalendarDatePicker x:Name="ExpiryPicker" HorizontalAlignment="Stretch" MinHeight="34" Padding="10,0,4,0"
@@ -312,7 +320,7 @@
 
         <StackPanel>
           <TextBlock Text="{l:T 'Tags'}" Classes="fieldLabel" />
-          <TextBox x:Name="TagsBox" Classes="field" AutomationProperties.Name="{l:T 'Tags'}" />
+          <TextBox x:Name="TagsBox" Classes="field" TextWrapping="Wrap" AutomationProperties.Name="{l:T 'Tags'}" />
         </StackPanel>
 
         <StackPanel>
@@ -351,11 +359,10 @@
 
     <!-- Footer: Delete while viewing, Cancel and Save while editing, same place -->
     <Border Grid.Row="2" BorderBrush="{DynamicResource KpBorder}" BorderThickness="0,1,0,0" Padding="24,12">
-      <Grid ColumnDefinitions="*,Auto">
-        <TextBlock x:Name="HistoryText" Classes="caption" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                   Margin="0,0,12,0" />
-        <Panel Grid.Column="1">
-          <StackPanel Classes="viewOnly" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+      <!-- The buttons take the room they need, onto two lines if they must; the note gets what's left -->
+      <DockPanel>
+        <Panel DockPanel.Dock="Right">
+          <WrapPanel Classes="viewOnly" ItemSpacing="8" LineSpacing="8" HorizontalAlignment="Right">
             <Button x:Name="HistoryButton" Click="OnHistoryClick" ToolTip.Tip="{l:T 'See and restore earlier versions of this entry'}">
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <Path Classes="icon" Data="{x:Static svc:Icons.History}" />
@@ -368,14 +375,16 @@
                 <TextBlock Text="{l:T 'Delete'}" VerticalAlignment="Center" />
               </StackPanel>
             </Button>
-          </StackPanel>
-          <StackPanel Classes="editOnly" Orientation="Horizontal" Spacing="8">
+          </WrapPanel>
+          <WrapPanel Classes="editOnly" ItemSpacing="8" LineSpacing="8" HorizontalAlignment="Right">
             <Button Content="{l:T 'Cancel'}" MinWidth="84" HorizontalContentAlignment="Center" Click="OnCancel" ToolTip.Tip="Esc" />
             <Button x:Name="SaveButton" Content="{l:T 'Save'}" Classes="accent" MinWidth="84"
                     HorizontalContentAlignment="Center" Click="OnSave" ToolTip.Tip="{l:T 'Enter or Ctrl+S'}" />
-          </StackPanel>
+          </WrapPanel>
         </Panel>
-      </Grid>
+        <TextBlock x:Name="HistoryText" Classes="caption" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                   Margin="0,0,12,0" />
+      </DockPanel>
     </Border>
   </Grid>
 </UserControl>

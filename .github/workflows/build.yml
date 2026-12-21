@@ -86,7 +86,7 @@ jobs:
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
       - name: Run the tests
-        run: xvfb-run --auto-servernum dotnet run --project Lockwren.Tests -c Release
+        run: dbus-run-session -- xvfb-run --auto-servernum dotnet run --project Lockwren.Tests -c Release
 
   # Every window and dialog in every language: text that's cut off, a dialog
   # too big for a small screen, a control Tab can't reach or a screen reader
@@ -120,6 +120,15 @@ jobs:
         run: >-
           xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24"
           dotnet run --project Lockwren.Tests -c Release -- --check-layout=${{ matrix.languages }}
+      # Again with text at 225%, the most Windows' Text size goes to
+      - name: Check every window with large text
+        if: (success() || failure()) && runner.os != 'Linux'
+        run: dotnet run --project Lockwren.Tests -c Release --no-build -- --check-layout=${{ matrix.languages }} --text-size=225
+      - name: Check every window with large text
+        if: (success() || failure()) && runner.os == 'Linux'
+        run: >-
+          xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24"
+          dotnet run --project Lockwren.Tests -c Release --no-build -- --check-layout=${{ matrix.languages }} --text-size=225
 
   windows:
     name: Windows ${{ matrix.arch }}
@@ -336,7 +345,7 @@ jobs:
           dotnet-version: ${{ env.DOTNET_VERSION }}
       - name: Run the tests
         if: ${{ matrix.arch == 'arm64' }}
-        run: xvfb-run --auto-servernum dotnet run --project Lockwren.Tests -c Release
+        run: dbus-run-session -- xvfb-run --auto-servernum dotnet run --project Lockwren.Tests -c Release
       - uses: actions/download-artifact@v8
         if: ${{ !cancelled() }}
         with:

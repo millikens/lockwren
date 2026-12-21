@@ -47,22 +47,23 @@ types the master password. Lockwren locks:
 - when you click **Lock** or press **Ctrl+L**;
 - after 5 minutes without use (you can change this). Time while the
   computer is asleep counts too;
-- on Windows, when you lock Windows, the computer goes to sleep, or the
-  screen turns off;
+- when you lock the computer, it goes to sleep, its screen turns off, or
+  you switch to another user;
 - when you ask it to from the KeePassXC-Browser extension.
 
 You can change when Lockwren locks in [Settings](settings.md).
 
-### On a Mac or Linux
+### What counts as stepping away
 
-Lockwren can't tell yet when you lock your Mac or Linux computer, or when
-it goes to sleep. It still locks after the time you chose without use. If
-the computer slept for longer than that, Lockwren locks within 15 seconds
-of waking up. Until then, anyone at the computer could see it.
-
-So before you step away, lock Lockwren yourself: click **Lock** or press
-**Ctrl+L**. A short time in **Lock after no use for**, such as 2 minutes,
-helps too.
+- **Windows:** locking Windows (**Windows+L**), signing out or switching
+  user, sleep, and the screen turning off.
+- **Mac:** locking the screen, sleep, the displays going to sleep, and
+  switching to another user.
+- **Linux:** locking the screen, sleep, the screensaver starting, and
+  switching to another user. This uses the standard parts most desktops
+  have (systemd's logind and the screensaver). A desktop without them
+  can't tell Lockwren, so there it still locks after the time you chose
+  without use.
 
 To unlock, type your master password and press **Enter**.
 

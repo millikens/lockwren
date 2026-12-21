@@ -556,6 +556,8 @@
 	},
 	"Settings": "Ρυθμίσεις",
 	"Same as the system": "Ίδια με το σύστημα",
+	"Same as the system ({0})": "Ίδια με το σύστημα ({0})",
+	"Text size": "Μέγεθος κειμένου",
 	"Lockwren uses the new language from its next start.": "Το Lockwren θα χρησιμοποιήσει τη νέα γλώσσα από την επόμενη εκκίνηση.",
 	"Lock when the computer is locked, goes to sleep or its screen turns off": "Κλείδωμα όταν ο υπολογιστής κλειδώνει, μπαίνει σε αναστολή λειτουργίας ή σβήνει η οθόνη του",
 	"Hide Lockwren from screenshots, screen recording and screen sharing": "Απόκρυψη του Lockwren από στιγμιότυπα οθόνης, εγγραφή οθόνης και κοινή χρήση οθόνης",

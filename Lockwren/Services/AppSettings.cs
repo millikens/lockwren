@@ -68,6 +68,10 @@ public sealed class AppSettings
 	/// <summary>A code from Lang.Languages, or empty to follow the system.</summary>
 	public string Language { get; set; } = string.Empty;
 
+	/// <summary>The size of text in percent (see TextSize.Choices), or 0 to
+	/// follow the system's text size.</summary>
+	public int TextSize { get; set; }
+
 	private static readonly string g_strDefaultPath = Path.Combine(
 		Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
 		"Lockwren", "settings.json");

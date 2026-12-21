@@ -38,6 +38,14 @@ Spotted a translation that reads wrong? Please
 [open an issue](https://github.com/millikens/lockwren/issues) and tell us
 the language, the words you saw and what they should say.
 
+## Text size
+
+**Text size**: how big Lockwren's text is. At first it's **Same as the
+system**, which follows Windows' **Settings › Accessibility › Text size**
+and the **Large Text** setting on Linux (GNOME). You can pick 100%, 125%,
+150%, 175% or 200% for Lockwren alone. Only the text gets bigger; icons and
+spacing stay the same, and windows grow or scroll to fit.
+
 ## Locking
 
 **Lock after no use for**: how long Lockwren waits, with no typing or clicking,
@@ -45,11 +53,10 @@ before it locks. You can pick 1, 2, 5, 10, 15 or 30 minutes, 1 hour, or
 Never. The usual setting is 5 minutes. Time while the computer is asleep
 counts too.
 
-**Lock when the computer is locked, goes to sleep or its screen turns off**
-(Windows only): locks Lockwren whenever you step away from Windows. This is
-on at first. We suggest you leave it on. On a Mac or Linux this setting
-isn't there yet, so lock Lockwren yourself before you step away. See
-[Locking and security](locking-and-security.md#on-a-mac-or-linux).
+**Lock when the computer is locked, goes to sleep or its screen turns off**:
+locks Lockwren whenever you step away from the computer. This is on at
+first. We suggest you leave it on. See
+[what counts as stepping away](locking-and-security.md#what-counts-as-stepping-away).
 
 **Unlock with Windows Hello** (Windows) or **Unlock with Touch ID** (a Mac
 with Touch ID): unlocks with your face, finger or PIN instead of the master

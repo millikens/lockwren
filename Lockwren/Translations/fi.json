@@ -556,6 +556,8 @@
 	},
 	"Settings": "Asetukset",
 	"Same as the system": "Sama kuin järjestelmässä",
+	"Same as the system ({0})": "Sama kuin järjestelmässä ({0})",
+	"Text size": "Tekstin koko",
 	"Lockwren uses the new language from its next start.": "Lockwren käyttää uutta kieltä seuraavasta käynnistyksestä alkaen.",
 	"Lock when the computer is locked, goes to sleep or its screen turns off": "Lukitse, kun tietokone lukitaan, siirtyy lepotilaan tai sen näyttö sammuu",
 	"Hide Lockwren from screenshots, screen recording and screen sharing": "Piilota Lockwren kuvakaappauksista, näytön tallennuksista ja näytön jakamisesta",

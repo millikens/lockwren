@@ -70,7 +70,7 @@
             BorderThickness="0,0,0,1" Padding="12,8">
       <!-- When the buttons don't fit (a long translation, a narrow window),
            FitCommandBar shows the "optional" labels as tooltips instead -->
-      <Grid x:Name="CommandBar" ColumnDefinitions="Auto,*,Auto">
+      <Grid x:Name="CommandBar" ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
         <StackPanel x:Name="CommandButtons" Orientation="Horizontal" Spacing="2" IsEnabled="{Binding IsBrowsing}">
           <Button Classes="accent" Click="OnNewEntry" ToolTip.Tip="{l:Keys 'Ctrl+N'}" Margin="0,0,8,0">
             <StackPanel Orientation="Horizontal" Spacing="8">
@@ -137,7 +137,7 @@
           <Button x:Name="DatabaseMenuButton" Classes="command" ToolTip.Tip="{l:T 'Database settings'}">
             <StackPanel Orientation="Horizontal" Spacing="8">
               <Path Classes="icon" Data="{x:Static svc:Icons.Database}" />
-              <TextBlock Text="{l:T 'Database'}" VerticalAlignment="Center" />
+              <TextBlock Classes="lastResort" Text="{l:T 'Database'}" VerticalAlignment="Center" />
               <Path Classes="icon" Width="10" Height="10" Data="{x:Static svc:Icons.ChevronDown}" />
             </StackPanel>
             <Button.Flyout>
@@ -210,7 +210,7 @@
                 <TextBlock Grid.Column="1" Text="{Binding Label}" IsVisible="{Binding IsPlainRow}"
                            VerticalAlignment="Center" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
                 <TextBlock Grid.Column="1" Text="{Binding Label}" IsVisible="{Binding IsHeader}"
-                           FontSize="12" FontWeight="SemiBold" Margin="0,8,0,0" />
+                           FontSize="{DynamicResource KpSize12}" FontWeight="SemiBold" Margin="0,8,0,0" TextWrapping="Wrap" />
                 <!-- A database's section, when several are open: its name, and
                      how it opens or that it's locked -->
                 <StackPanel Grid.Column="1" IsVisible="{Binding IsDatabase}" VerticalAlignment="Center">
@@ -233,10 +233,10 @@
       </ListBox>
       <Button Grid.Row="1" Classes="command" Margin="8,4,8,10" HorizontalAlignment="Stretch"
               Click="OnNewGroup" ToolTip.Tip="{l:T 'New group inside the selected group'}">
-        <StackPanel Orientation="Horizontal" Spacing="10">
-          <Path x:Name="NewGroupIcon" Classes="icon" />
-          <TextBlock Text="{l:T 'New group'}" VerticalAlignment="Center" />
-        </StackPanel>
+        <DockPanel>
+          <Path x:Name="NewGroupIcon" Classes="icon" Margin="0,0,10,0" />
+          <TextBlock Text="{l:T 'New group'}" VerticalAlignment="Center" TextWrapping="Wrap" />
+        </DockPanel>
       </Button>
       </Grid>
 
@@ -246,8 +246,8 @@
         <Grid RowDefinitions="Auto,Auto,*">
           <Grid ColumnDefinitions="*,Auto" Margin="16,14,16,8">
             <StackPanel>
-              <TextBlock Text="{Binding ListTitle}" FontSize="20" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-              <TextBlock Text="{Binding ListCountText}" Classes="caption" />
+              <TextBlock Text="{Binding ListTitle}" FontSize="{DynamicResource KpSize20}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+              <TextBlock Text="{Binding ListCountText}" Classes="caption" TextWrapping="Wrap" />
             </StackPanel>
             <!-- Its name for screen readers is the order shown, such as "Sort: Name" -->
             <ComboBox x:Name="SortBox" Grid.Column="1" VerticalAlignment="Center" ItemsSource="{Binding SortOptions}"
@@ -264,9 +264,9 @@
                    DoubleTapped="OnEntryDoubleTapped" ContextRequested="OnEntryContextRequested">
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="vm:EntryItem">
-                <Grid ColumnDefinitions="44,2*,1.3*,160" Height="40">
+                <Grid ColumnDefinitions="44,2*,1.3*,160" MinHeight="40">
                   <Border Width="30" Height="30" CornerRadius="15" Background="{Binding AvatarBrush}" HorizontalAlignment="Left">
-                    <TextBlock Text="{Binding Initial}" Foreground="White" FontWeight="SemiBold"
+                    <TextBlock Text="{Binding Initial}" Foreground="White" FontWeight="SemiBold" FontSize="14"
                                HorizontalAlignment="Center" VerticalAlignment="Center" />
                   </Border>
                   <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
@@ -275,7 +275,7 @@
                       <!-- Which database, when several are open -->
                       <Border Grid.Column="1" Classes="dbChip" IsVisible="{Binding ShowDatabaseLabel}" Margin="8,0,0,0"
                               VerticalAlignment="Center">
-                        <TextBlock Text="{Binding DatabaseLabel}" FontSize="11" TextTrimming="CharacterEllipsis" MaxWidth="140" />
+                        <TextBlock Text="{Binding DatabaseLabel}" FontSize="{DynamicResource KpSize11}" TextTrimming="CharacterEllipsis" MaxWidth="140" />
                       </Border>
                     </Grid>
                     <TextBlock Text="{Binding DisplayUserName}" Classes="caption" TextTrimming="CharacterEllipsis" />

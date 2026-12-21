@@ -423,6 +423,65 @@ internal static partial class Program
 		return Task.CompletedTask;
 	}
 
+	/// <summary>A made-up home with Firefox as a Snap (only ~/snap/firefox,
+	/// no ~/.mozilla) and Firefox and Brave as Flatpaks, KeePassXC already
+	/// registered in Brave's.</summary>
+	private static Task BrowserSandboxed()
+	{
+		if(!OperatingSystem.IsLinux()) throw new SkipException("Linux only");
+		string strHome = Path.Combine(g_strDir, "sandboxed-home");
+		string strFolder = Path.Combine(strHome, ".local", "share", "Lockwren", "browser");
+		string strSettings = AppSettings.FilePath;
+		AppSettings.FilePath = Path.Combine(strHome, "settings.json");
+		BrowserRegistration.HomeForTests = strHome;
+		BrowserRegistration.FolderForTests = strFolder;
+		try
+		{
+			Directory.CreateDirectory(Path.Combine(strHome, "snap", "firefox", "common"));
+			string strFirefoxApp = Path.Combine(strHome, ".var", "app", "org.mozilla.firefox");
+			string strBraveApp = Path.Combine(strHome, ".var", "app", "com.brave.Browser");
+			Directory.CreateDirectory(strFirefoxApp);
+			string strBraveDir = Path.Combine(strBraveApp, "config", "BraveSoftware", "Brave-Browser", "NativeMessagingHosts");
+			Directory.CreateDirectory(strBraveDir);
+			string strBrave = Path.Combine(strBraveDir, BrowserRegistration.HostName + ".json");
+			const string KeePassXC = "{\"name\": \"org.keepassxc.keepassxc_browser\", \"path\": \"/usr/bin/keepassxc-proxy\"}";
+			File.WriteAllText(strBrave, KeePassXC);
+
+			AppSettings s = AppSettings.Load();
+			Check(BrowserRegistration.OtherAppRegistered(), "KeePassXC in a Flatpak browser not noticed");
+			Check(BrowserRegistration.Enable(s) == null, "Lockwren registers");
+			string? PathIn(string f) => File.Exists(f) ? System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(f))?["path"]?.GetValue<string>() : null;
+
+			// The Snap's portal reads ~/.mozilla
+			string strSnap = Path.Combine(strHome, ".mozilla", "native-messaging-hosts", BrowserRegistration.HostName + ".json");
+			Check(PathIn(strSnap) == BrowserRegistration.ProxyPath, "not registered for Firefox as a Snap");
+			Check(!Directory.Exists(Path.Combine(strHome, ".config", "chromium")), "registered for a browser that isn't there");
+
+			// Each Flatpak: a manifest in its own folder, starting a script there
+			// that starts the proxy outside the sandbox
+			string strScript = Path.Combine(strFirefoxApp, "data", "lockwren", "lockwren-proxy.sh");
+			Check(PathIn(Path.Combine(strFirefoxApp, ".mozilla", "native-messaging-hosts", BrowserRegistration.HostName + ".json")) == strScript,
+				"Firefox as a Flatpak not registered");
+			string strText = File.ReadAllText(strScript);
+			Check(strText.StartsWith("#!/bin/sh") && strText.Contains("exec flatpak-spawn --host '" + BrowserRegistration.ProxyPath + "' \"$@\""),
+				"the script: " + strText);
+			Check((File.GetUnixFileMode(strScript) & UnixFileMode.UserExecute) != 0, "the script can't be run");
+			Check(PathIn(strBrave)?.EndsWith("lockwren-proxy.sh") == true && File.ReadAllText(strBrave + ".before-lockwren") == KeePassXC,
+				"Brave as a Flatpak not registered, or KeePassXC not kept");
+
+			BrowserRegistration.Disable(s);
+			Check(!File.Exists(strSnap) && !File.Exists(strScript), "Lockwren's files left behind");
+			Check(File.ReadAllText(strBrave) == KeePassXC && !File.Exists(strBrave + ".before-lockwren"), "KeePassXC not put back");
+		}
+		finally
+		{
+			AppSettings.FilePath = strSettings;
+			BrowserRegistration.HomeForTests = null;
+			BrowserRegistration.FolderForTests = null;
+		}
+		return Task.CompletedTask;
+	}
+
 	/// <summary>Passkeys checked the way a website checks them.</summary>
 	private static async Task BrowserPasskeys()
 	{
