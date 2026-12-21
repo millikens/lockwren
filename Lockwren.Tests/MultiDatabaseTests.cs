@@ -247,4 +247,78 @@ internal static partial class Program
 		Check(TeamTitles(strTeam).Contains("Unsaved"), "saved");
 		await CloseWindow(w);
 	}
+	private static PwEntry WithPassword(PwEntry pe, string strPassword)
+	{
+		pe.Strings.Set(PwDefs.PasswordField, new ProtectedString(true, strPassword));
+		return pe;
+	}
+
+	/// <summary>Step 3: All entries, search and Needs attention cover every
+	/// open database, a password used in both is reused, and the list and
+	/// details say which database each entry is in.</summary>
+	private static async Task ViewsAcrossDatabases()
+	{
+		string strPersonal = Create("personal-v"), strTeam = CreateTeam("team-v");
+		var pd = Open(strPersonal);
+		pd.RootGroup.AddEntry(WithPassword(NewEntry("Own bank"), "kept-only-here-4417-unique"), true);
+		pd.RootGroup.Entries.First(e => e.Strings.ReadSafe(PwDefs.TitleField) == "First").Strings.Set(PwDefs.PasswordField,
+			new ProtectedString(true, "used-at-work-too-9921"));
+		pd.Save(null);
+		pd.Close();
+		pd = new PwDatabase();
+		pd.Open(KeePassLib.Serialization.IOConnectionInfo.FromPath(strTeam), Key(TeamMaster), null);
+		var peWork = WithPassword(NewEntry("Work portal"), "used-at-work-too-9921");
+		pd.RootGroup.AddEntry(peWork, true);
+		var peExp = WithPassword(NewEntry("Expiring contract"), "contract-6612-unique-pw");
+		peExp.Expires = true;
+		peExp.ExpiryTime = DateTime.UtcNow.AddDays(3);
+		pd.RootGroup.AddEntry(peExp, true);
+		pd.RootGroup.AddEntry(WithPassword(NewEntry("Weak team thing"), "abc"), true);
+		pd.Save(null);
+		pd.Close();
+
+		(MainWindow w, DatabaseViewModel vm, EntryPanel details) = await OpenWindow(strPersonal);
+		Check(vm.Entries.All(e => !e.ShowDatabaseLabel), "no labels with one database");
+		int nReusedBefore = vm.Nav.First(n => n.Kind == NavKind.Reused).Count;
+		await OpenTeam(w, vm, strTeam);
+
+		// All entries: both databases, each labelled
+		vm.SelectedNav = vm.Nav.First(n => n.Kind == NavKind.All);
+		Check(vm.Entries.Any(e => e.Title == "Own bank" && e.DatabaseLabel == "personal-v") &&
+			vm.Entries.Any(e => e.Title == "Work portal" && e.DatabaseLabel == "Team – Acme") && vm.Entries.All(e => e.ShowDatabaseLabel),
+			"all entries from both, labelled");
+
+		// Search finds the team's entry from anywhere
+		vm.SelectedNav = vm.Nav.First(n => n.Slot == vm.Slots[0]);
+		vm.SearchText = "portal";
+		Check(vm.Entries.Count == 1 && vm.Entries[0].Title == "Work portal" && vm.Entries[0].Owner == vm.Slots[1].Vm, "search across databases");
+		vm.SearchText = "Acme"; // The team's group name finds its entries
+		Check(vm.Entries.Count == 4 && vm.Entries.All(e => e.Owner == vm.Slots[1].Vm), "search by the team's group");
+		Check(vm.Entries[0].ToString().EndsWith(", Team – Acme"), "screen readers hear the database: " + vm.Entries[0]);
+		vm.SearchText = string.Empty;
+
+		// Needs attention counts both; a password used in both databases is reused
+		NavItem Nav(NavKind k) => vm.Nav.First(n => n.Kind == k);
+		vm.SelectedNav = Nav(NavKind.Reused);
+		Check(vm.Entries.Any(e => e.Title == "First") && vm.Entries.Any(e => e.Title == "Work portal") &&
+			!vm.Entries.Any(e => e.Title == "Own bank"), "reused between databases: " + string.Join(", ", vm.Entries.Select(e => e.Title)));
+		vm.SelectedNav = Nav(NavKind.Expiring);
+		Check(vm.Entries.Any(e => e.Title == "Expiring contract" && e.DatabaseLabel == "Team – Acme"), "expiring in the team's");
+		vm.SelectedNav = Nav(NavKind.Weak);
+		Check(vm.Entries.Any(e => e.Title == "Weak team thing"), "weak in the team's");
+
+		// The details say which database and group
+		vm.SelectedNav = Nav(NavKind.All);
+		vm.SelectedEntry = vm.Entries.First(e => e.Title == "Work portal");
+		await Task.Delay(100);
+		Check(Find<TextBox>(details, "GroupText").Text == "Team – Acme › Acme", "details: " + Find<TextBox>(details, "GroupText").Text);
+		vm.SelectedEntry = vm.Entries.First(e => e.Title == "Own bank");
+		await Task.Delay(100);
+		Check(Find<TextBox>(details, "GroupText").Text == "personal-v › personal-v", "details: " + Find<TextBox>(details, "GroupText").Text);
+
+		// Closing the team's takes its entries, labels and reuse away again
+		await Run(w, "CloseOtherAsync", vm.Slots[1]);
+		Check(vm.Entries.All(e => e.Owner == vm && !e.ShowDatabaseLabel) && Nav(NavKind.Reused).Count == nReusedBefore, "back to one");
+		await CloseWindow(w);
+	}
 }
