@@ -26,11 +26,26 @@ public partial class MainWindow
 		vm.PropertyChanged += (_, e) =>
 		{
 			if(e.PropertyName == nameof(DatabaseViewModel.SelectedLockedSlot) && m_vm == vm) FollowSelection();
+			if(e.PropertyName == nameof(DatabaseViewModel.SelectedNav) && m_vm == vm) NoteBrowserDatabase();
 		};
 
 		if(m_settings.OpenBeside.TryGetValue(KeyOf(vm.FilePath), out List<string>? l))
 			foreach(string strPath in l.ToList())
 				if(!DatabaseSlot.SamePath(strPath, vm.FilePath)) vm.AddLocked(strPath);
+	}
+
+	// The database the browser extension was last told about
+	private PwDatabase? m_pdBrowserLast;
+
+	/// <summary>Selecting another database changes the one the extension
+	/// connects to: "database-unlocked" makes it ask for the hash again.</summary>
+	private void NoteBrowserDatabase()
+	{
+		PwDatabase? pd = ((IBrowserHost)this).Database;
+		if(pd == null || pd == m_pdBrowserLast) return;
+		bool bChanged = m_pdBrowserLast != null && m_vm?.IsMulti == true;
+		m_pdBrowserLast = pd;
+		if(bChanged && m_bBrowserUnlocked) m_browserServer?.Broadcast(BrowserProtocol.Notice(true));
 	}
 
 	private static string KeyOf(string strPath)

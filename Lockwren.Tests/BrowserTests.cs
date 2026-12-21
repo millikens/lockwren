@@ -53,7 +53,15 @@ internal static partial class Program
 		}
 		public Task ShowPasskeyExistsAsync(string strRpId, string strHost) { ++PasskeyExists; return Task.CompletedTask; }
 		public Task<Passkey?> ChoosePasskeyAsync(string strRpId, string strHost, IReadOnlyList<Passkey> l) { PasskeyChoices = l.Count; return Task.FromResult(PasskeyChoice(l)); }
-		public void Changed() => ++Changes;
+		public void Changed(PwDatabase pd) { ++Changes; ChangedIn.Add(pd); }
+		public List<PwDatabase> ChangedIn = new();
+		// Databases open beside Database (issue #29), and where a new login goes
+		public List<PwDatabase> Others = new();
+		public IReadOnlyList<PwDatabase> Databases => Database == null ? Array.Empty<PwDatabase>() : Others.Prepend(Database).ToList();
+		public string NameOf(PwDatabase pd) => pd.Name;
+		public Func<PwDatabase?> SaveTo = () => null;
+		public List<string> ChooseAsked = new();
+		public Task<PwDatabase?> ChooseDatabaseAsync(string strHost) { ChooseAsked.Add(strHost); return Task.FromResult(SaveTo()); }
 		public void Lock() => ++Locks;
 		public void AutoType(string strSearch) { }
 	}
@@ -909,5 +917,188 @@ internal static partial class Program
 			(Field(w, "m_browserServer") as IDisposable)?.Dispose();
 			await CloseWindow(w);
 		}
+	}
+	/// <summary>Step 5: two databases open, each with its own connection to
+	/// the extension, stored in it as KeePassXC stores it. Logins come from
+	/// every database the browser is connected to, marked with their database;
+	/// a new login goes where the user says; changes go to the right one.</summary>
+	private static async Task BrowserSeveralDatabases()
+	{
+		PwDatabase NewDb(string strFile, string strName)
+		{
+			var pd = new PwDatabase();
+			pd.New(IOConnectionInfo.FromPath(Path.Combine(g_strDir, strFile)), Key(Master));
+			pd.Name = strName;
+			var pgBin = new PwGroup(true, true, "Recycle Bin", PwIcon.TrashBin);
+			pd.RootGroup.AddGroup(pgBin, true);
+			pd.RecycleBinUuid = pgBin.Uuid; pd.RecycleBinEnabled = true;
+			return pd;
+		}
+		PwEntry Add(PwDatabase pd, string strTitle, string strUrl)
+		{
+			PwEntry pe = NewEntry(strTitle);
+			pe.Strings.Set(PwDefs.UrlField, new ProtectedString(false, strUrl));
+			pe.Strings.Set(PwDefs.UserNameField, new ProtectedString(false, "alice"));
+			pd.RootGroup.AddEntry(pe, true);
+			return pe;
+		}
+		PwDatabase pdMine = NewDb("browser-mine.kdbx", "Personal"), pdTeam = NewDb("browser-team.kdbx", "Team – Acme");
+		PwEntry peMine = Add(pdMine, "GitHub", "https://github.com");
+		PwEntry peTeam = Add(pdTeam, "GitHub (shared)", "https://github.com");
+		var pgTeamWork = new PwGroup(true, true, "Work", PwIcon.Folder);
+		pdTeam.RootGroup.AddGroup(pgTeamWork, true);
+
+		// Personal selected and connected; the team's open beside it, not connected
+		var host = new FakeBrowserHost { Database = pdMine, Others = { pdTeam } };
+		var p = new BrowserProtocol(host);
+		var ext = new FakeExtension(p);
+		await ext.ChangeKeysAsync();
+		await ext.SendAsync("associate", new JsonObject { ["key"] = ext.PublicKey, ["idKey"] = ext.IdKey });
+		Check(pdMine.CustomData.Exists("KPXC_BROWSER_Test browser") && !pdTeam.CustomData.Exists("KPXC_BROWSER_Test browser") &&
+			host.ChangedIn.SequenceEqual(new[] { pdMine }), "connected to the selected database only");
+		JsonObject GetLogins() => new() { ["url"] = "https://github.com/", ["keys"] = ext.Keys("Test browser") };
+		JsonObject r = await ext.SendAsync("get-logins", GetLogins());
+		Check(r["count"]!.GetValue<int>() == 1 && r["entries"]![0]!["name"]!.GetValue<string>() == "GitHub", "a database not connected isn't searched");
+
+		// The team's selected: the extension sees its hash, and connects it too
+		string Hash(PwDatabase pd) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(pd.RootGroup.Uuid.ToHexString().ToLowerInvariant())));
+		host.Database = pdTeam;
+		host.Others = new() { pdMine };
+		Check((await ext.SendAsync("get-databasehash", new JsonObject()))["hash"]!.GetValue<string>() == Hash(pdTeam), "the selected database's hash");
+		await ext.SendAsync("associate", new JsonObject { ["key"] = ext.PublicKey, ["idKey"] = ext.IdKey });
+		Check(pdTeam.CustomData.Get("KPXC_BROWSER_Test browser") == ext.IdKey, "stored in the team's database");
+
+		// Both searched; matches marked with their database
+		host.Asked = 0;
+		r = await ext.SendAsync("get-logins", GetLogins());
+		var names = r["entries"]!.AsArray().Select(e => e!["name"]!.GetValue<string>()).ToHashSet();
+		Check(r["count"]!.GetValue<int>() == 2 && names.SetEquals(new[] { "GitHub (shared) (Team – Acme)", "GitHub (Personal)" }) && host.Asked == 1,
+			"both, marked: " + string.Join(", ", names));
+		Check(host.ChangedIn.Contains(pdTeam) && BrowserEntryConfig.Load(peTeam).IsAllowed("github.com"), "the answer kept in each entry's own database");
+
+		// One-time code and update for the team's entry
+		Check((await ext.SendAsync("get-totp", new JsonObject { ["uuid"] = peTeam.Uuid.ToHexString() })).ContainsKey("totp"), "totp across");
+		host.ChangedIn.Clear();
+		await ext.SendAsync("set-login", new JsonObject { ["url"] = "https://github.com", ["login"] = "alice", ["password"] = "new-shared-pw",
+			["uuid"] = peTeam.Uuid.ToHexString() });
+		Check(peTeam.Strings.ReadSafe(PwDefs.PasswordField) == "new-shared-pw" && peTeam.History.UCount == 1 &&
+			host.ChangedIn.SequenceEqual(new[] { pdTeam }) && host.ChooseAsked.Count == 0, "updated in its own database, not asked where");
+
+		// A new login: asked where; refused saves nothing
+		int nMine = (int)pdMine.RootGroup.GetEntriesCount(true), nTeam = (int)pdTeam.RootGroup.GetEntriesCount(true);
+		JsonObject SetNew(string strUser, string? strGroup = null)
+		{
+			var o = new JsonObject { ["url"] = "https://new.example.com/signup", ["login"] = strUser, ["password"] = "pw-" + strUser };
+			if(strGroup != null) o["groupUuid"] = strGroup;
+			return o;
+		}
+		r = await ext.SendAsync("set-login", SetNew("refused"));
+		Check(r["error"]!.GetValue<string>() == "error" && host.ChooseAsked.SequenceEqual(new[] { "new.example.com" }) &&
+			pdMine.RootGroup.GetEntriesCount(true) == nMine && pdTeam.RootGroup.GetEntriesCount(true) == nTeam, "refused");
+		host.SaveTo = () => pdMine;
+		await ext.SendAsync("set-login", SetNew("bob"));
+		Check(pdMine.RootGroup.GetEntries(true).Any(e => e.Strings.ReadSafe(PwDefs.UserNameField) == "bob") &&
+			pdTeam.RootGroup.GetEntriesCount(true) == nTeam && host.ChangedIn.Last() == pdMine, "saved where chosen");
+		// The extension's chosen group decides it, without asking
+		host.ChooseAsked.Clear();
+		await ext.SendAsync("set-login", SetNew("carol", pgTeamWork.Uuid.ToHexString()));
+		Check(pgTeamWork.Entries.Any(e => e.Strings.ReadSafe(PwDefs.UserNameField) == "carol") && host.ChooseAsked.Count == 0, "the group's database");
+
+		// Deleting the team's entry: to the team's own recycle bin
+		await ext.SendAsync("delete-entry", new JsonObject { ["uuid"] = peTeam.Uuid.ToHexString() });
+		Check(peTeam.ParentGroup?.Uuid == pdTeam.RecycleBinUuid && host.ChangedIn.Last() == pdTeam, "deleted in its own database");
+
+		// Passkeys: a new one asks where; signing in finds them in either
+		string strChallenge = WebAuthn.B64Url(RandomNumberGenerator.GetBytes(32));
+		JsonObject Register(string strUser) => new()
+		{
+			["origin"] = "https://example.com", ["keys"] = ext.Keys("Test browser"),
+			["publicKey"] = new JsonObject
+			{
+				["challenge"] = strChallenge, ["rp"] = new JsonObject { ["id"] = "example.com", ["name"] = "Example" },
+				["user"] = new JsonObject { ["id"] = WebAuthn.B64Url(Encoding.UTF8.GetBytes(strUser)), ["name"] = strUser, ["displayName"] = strUser },
+				["pubKeyCredParams"] = new JsonArray(new JsonObject { ["type"] = "public-key", ["alg"] = -7 })
+			}
+		};
+		host.SaveTo = () => pdTeam;
+		await ext.SendAsync("passkeys-register", Register("team-account"));
+		host.SaveTo = () => pdMine;
+		await ext.SendAsync("passkeys-register", Register("own-account"));
+		Check(Passkeys(pdTeam).Single().UserName == "team-account" && Passkeys(pdMine).Single().UserName == "own-account", "each where chosen");
+		r = await ext.SendAsync("passkeys-get", new JsonObject
+		{
+			["origin"] = "https://example.com", ["keys"] = ext.Keys("Test browser"),
+			["publicKey"] = new JsonObject { ["challenge"] = strChallenge, ["rpId"] = "example.com", ["allowCredentials"] = new JsonArray() }
+		});
+		Check(host.PasskeyChoices == 2 && r["response"]!["type"] != null, "offered from both databases");
+
+		// The team's locked: its logins are gone at once
+		host.Others.Clear();
+		host.Database = pdMine;
+		host.Asked = 0;
+		r = await ext.SendAsync("get-logins", GetLogins());
+		Check(r["entries"]!.AsArray().All(e => !e!["name"]!.GetValue<string>().Contains("shared")), "a locked database's logins aren't given");
+		pdMine.Close();
+		pdTeam.Close();
+	}
+
+	private static List<Passkey> Passkeys(PwDatabase pd) =>
+		pd.RootGroup.GetEntries(true).Select(Passkey.FromEntry).OfType<Passkey>().ToList();
+
+	/// <summary>Step 5 in the real window: where a browser's new login goes is
+	/// asked, the last answer first; auto-type finds entries in every open
+	/// database and says which each is in.</summary>
+	private static async Task BrowserAndAutoTypeInWindow()
+	{
+		string strPersonal = Create("personal-b"), strTeam = CreateTeam("team-b", "Acme build server");
+		(MainWindow w, DatabaseViewModel vm, _) = await OpenWindow(strPersonal);
+		vm.Database.RootGroup.AddEntry(NewEntry("Acme build server"), true);
+		vm.Reload();
+		DatabaseViewModel vmTeam = await OpenTeam(w, vm, strTeam);
+		var host = (IBrowserHost)w;
+		var s = (AppSettings)Field(w, "m_settings")!;
+
+		Check(host.Databases.Count == 2 && host.Databases.Contains(vmTeam.Database), "both offered to the browser");
+		Check(host.Database == vmTeam.Database, "the selected one is what the extension connects to");
+		vm.SelectedNav = vm.Nav[0];
+		Check(host.Database == vm.Database, "…and follows the selection");
+		Check(Field(w, "m_pdBrowserLast") == vm.Database, "the extension is told the selected database changed");
+
+		Task<PwDatabase?> t = host.ChooseDatabaseAsync("new.example.com");
+		Window d = await Dialog(w);
+		List<string> Buttons(Window dlg) => dlg.GetVisualDescendants().OfType<Button>().Select(b => b.Content as string ?? "").Where(x => x.Length > 0).ToList();
+		Check(d.Title == "Save in which database?" && Buttons(d).SequenceEqual(new[] { "personal-b", "Team – Acme", "Don't save" }), "asked: " +
+			string.Join(", ", Buttons(d)));
+		d.Close("Team – Acme");
+		Check(await t == vmTeam.Database && s.BrowserSaveTo["new.example.com"] == vmTeam.FilePath, "the team's, remembered for the site");
+		t = host.ChooseDatabaseAsync("other.example.com");
+		d = await Dialog(w);
+		Check(Buttons(d)[0] == "Team – Acme", "the last choice comes first anywhere");
+		d.Close("Don't save");
+		Check(await t == null, "refused");
+
+		host.Changed(vmTeam.Database);
+		Check(vmTeam.IsModified && !vm.IsModified, "a browser's change marks the right database");
+
+		// Auto-type: a window whose title matches an entry in each database
+		if(OperatingSystem.IsWindows())
+		{
+			var target = new Window { Title = "Acme build server - Sign in", Width = 300, Height = 200, ShowActivated = false, ShowInTaskbar = false,
+				WindowStartupLocation = WindowStartupLocation.Manual, Position = new Avalonia.PixelPoint(-4000, -4000) };
+			target.Show();
+			try
+			{
+				nint h = target.TryGetPlatformHandle()!.Handle;
+				var tType = (Task)Call(w, "AutoTypeMatchingAsync", vm, (DatabaseView)Host(w)!, h, null)!;
+				d = await Dialog(w);
+				var texts = d.GetVisualDescendants().OfType<TextBlock>().Select(x => x.Text ?? "").ToList();
+				Check(texts.Count(x => x == "Acme build server") == 2 && texts.Any(x => x.Contains("Team – Acme")) && texts.Any(x => x.Contains("personal-b")),
+					"both offered, with their databases: " + string.Join(" | ", texts));
+				d.Close(null);
+				await tType;
+			}
+			finally { target.Close(); }
+		}
+		await CloseWindow(w);
 	}
 }

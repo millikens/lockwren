@@ -92,3 +92,20 @@ to crack. Lockwren doesn't touch the file until you agree.
   **IfDevice** to its entry, with the computers' names separated by commas.
   `!LAPTOP` means every computer but LAPTOP. KeePassXC reads it the same way.
 - The entry's **user name**, if there is one, is the key file to use.
+
+## Browsers and auto-type
+
+The KeePassXC-Browser extension connects to each database on its own. The
+connection is kept in that database, as KeePassXC keeps it. To connect
+another database, click it in the sidebar, then click **Connect** in the
+extension.
+
+- The browser gets logins from every unlocked database it's connected to.
+  When they come from more than one, each login shows its database's name
+  in brackets.
+- When the browser saves a new login or passkey, Lockwren asks which
+  database it goes in. The one you chose last time for that site comes
+  first; for a new site, the one you chose last.
+- A login the browser updates stays in its own database.
+- **Auto-type** looks for a matching entry in every open database. If more
+  than one matches, the list says which database each one is in.

@@ -22,7 +22,7 @@ public static class AutoTypePickDialog
 	private static readonly TimeSpan InputGrace = TimeSpan.FromMilliseconds(500);
 
 	public static Task<AutoTypeCandidate?> ShowAsync(Window owner, string strWindow, string strProgram, IReadOnlyList<AutoTypeCandidate> l,
-		AutoTypeTrust? trust = null)
+		AutoTypeTrust? trust = null, Func<PwEntry, string?>? databaseOf = null)
 	{
 		var w = new Window
 		{
@@ -45,7 +45,7 @@ public static class AutoTypePickDialog
 			var item = new StackPanel { Spacing = 2, Margin = new Thickness(2, 4), Tag = c };
 			item.Children.Add(new TextBlock { Text = pe.Strings.ReadSafe(PwDefs.TitleField), FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
 			// With one entry, why it was picked is said below instead
-			string strDetail = string.Join(" · ", new[] { strUser, strGroup, l.Count > 1 ? Why(c) : string.Empty }.Where(s => s.Length > 0));
+			string strDetail = string.Join(" · ", new[] { strUser, databaseOf?.Invoke(pe) ?? string.Empty, strGroup, l.Count > 1 ? Why(c) : string.Empty }.Where(s => s.Length > 0));
 			if(strDetail.Length > 0) item.Children.Add(new TextBlock { Text = strDetail, Opacity = 0.7, TextTrimming = TextTrimming.CharacterEllipsis });
 			if(!AutoTypeSequence.IsDefault(c.Sequence))
 			{

@@ -16,7 +16,7 @@ public static class BrowserDialogs
 	/// answer. Only a click on Allow or Deny is remembered: Esc or closing the
 	/// window means "not now".</summary>
 	internal static async Task<(IReadOnlyList<PwEntry> Allowed, bool Remember)> AskAccessAsync(Window owner, string strHost, string? strFormHost,
-		IReadOnlyList<PwEntry> l)
+		IReadOnlyList<PwEntry> l, Func<PwEntry, string?>? databaseOf = null)
 	{
 		var w = NewWindow(T("Allow access?"), 480);
 		var checks = new List<(CheckBox Box, PwEntry Entry)>();
@@ -28,6 +28,8 @@ public static class BrowserDialogs
 			string? strEntryHost = BrowserUrl.Host(pe.Strings.ReadSafe(PwDefs.UrlField));
 			var text = new StackPanel();
 			text.Children.Add(new TextBlock { Text = strUser.Length > 0 ? $"{strTitle} · {strUser}" : strTitle, TextTrimming = TextTrimming.CharacterEllipsis });
+			if(databaseOf?.Invoke(pe) is string strDb)
+				text.Children.Add(new TextBlock { Text = T("In {0}", strDb), Opacity = 0.7, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis });
 			if(strEntryHost != null && strEntryHost != strHost)
 				text.Children.Add(new TextBlock { Text = T("Saved for {0}", strEntryHost), Opacity = 0.7, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis });
 			var cb = new CheckBox { IsChecked = l.Count == 1, Content = text };
@@ -65,7 +67,7 @@ public static class BrowserDialogs
 	}
 
 	/// <summary>Which passkey to sign in with; null if cancelled.</summary>
-	internal static Task<Passkey?> PickPasskeyAsync(Window owner, string strSite, IReadOnlyList<Passkey> l)
+	internal static Task<Passkey?> PickPasskeyAsync(Window owner, string strSite, IReadOnlyList<Passkey> l, Func<PwEntry, string?>? databaseOf = null)
 	{
 		var w = NewWindow(T("Sign in with a passkey"), 460);
 		var list = new ListBox { MaxHeight = 280 };
@@ -75,7 +77,9 @@ public static class BrowserDialogs
 		{
 			var item = new StackPanel { Spacing = 2, Margin = new Thickness(2, 4), Tag = k };
 			item.Children.Add(new TextBlock { Text = k.UserName.Length > 0 ? k.UserName : T("(no username)"), FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
-			item.Children.Add(new TextBlock { Text = k.Entry.Strings.ReadSafe(PwDefs.TitleField), Opacity = 0.7, TextTrimming = TextTrimming.CharacterEllipsis });
+			string strEntry = k.Entry.Strings.ReadSafe(PwDefs.TitleField);
+			if(databaseOf?.Invoke(k.Entry) is string strDb) strEntry = T("{0} · in {1}", strEntry, strDb);
+			item.Children.Add(new TextBlock { Text = strEntry, Opacity = 0.7, TextTrimming = TextTrimming.CharacterEllipsis });
 			list.Items.Add(item);
 		}
 		list.SelectedIndex = 0;

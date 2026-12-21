@@ -13,8 +13,17 @@ namespace Lockwren.Services;
 /// database and the user's answers.</summary>
 internal interface IBrowserHost
 {
-	/// <summary>The unlocked database, or null.</summary>
+	/// <summary>The database the extension connects to: the one selected,
+	/// or the first. Null while locked.</summary>
 	PwDatabase? Database { get; }
+	/// <summary>Every unlocked database, Database among them (issue #29).
+	/// Logins are found in each one the browser is connected to.</summary>
+	IReadOnlyList<PwDatabase> Databases { get; }
+	/// <summary>The name an entry's database goes by, to tell matches apart.</summary>
+	string NameOf(PwDatabase pd);
+	/// <summary>With several databases open: which one a new login or passkey
+	/// for the site goes in, or null to refuse.</summary>
+	Task<PwDatabase?> ChooseDatabaseAsync(string strHost);
 	/// <summary>Brings Lockwren forward to be unlocked.</summary>
 	void RequestUnlock();
 	/// <summary>A name for a newly connecting browser, or null to refuse.</summary>
@@ -38,8 +47,8 @@ internal interface IBrowserHost
 	/// <summary>Tells the user the site asked for a passkey they already have
 	/// (the site is told only after this is seen).</summary>
 	Task ShowPasskeyExistsAsync(string strRpId, string strHost);
-	/// <summary>The database was changed: mark it modified and refresh.</summary>
-	void Changed();
+	/// <summary>That database was changed: mark it modified and refresh.</summary>
+	void Changed(PwDatabase pd);
 	void Lock();
 	void AutoType(string strSearch);
 }
@@ -276,12 +285,12 @@ internal sealed class BrowserProtocol
 		if(string.IsNullOrWhiteSpace(strName) || pd == null) return Err(ErrDenied);
 		strName = strName.Trim();
 		if(pd.CustomData.Exists(KeyPrefix + strName) && !await m_host.ConfirmReplaceConnectionAsync(strName)) return Err(ErrDenied);
-		if(m_host.Database != pd) return Err(ErrNotOpen);
+		if(pd == null || !IsOpen(pd)) return Err(ErrNotOpen);
 
 		if(strName.Length > 64 || strName.Any(char.IsControl)) return Err(ErrDenied);
 		pd.CustomData.Set(KeyPrefix + strName, strIdKey);
 		pd.CustomData.Set(CreatedPrefix + strName, DateTime.Now.ToString("g"));
-		m_host.Changed();
+		m_host.Changed(pd);
 		ForgetUnknown(); // A browser this one replaced is cut off now
 		(s.AssocId, s.AssocKey) = (strName, strIdKey);
 		return Reply(("hash", DatabaseHash()), ("id", strName));
@@ -297,21 +306,38 @@ internal sealed class BrowserProtocol
 		return Reply(("hash", DatabaseHash()), ("id", strId));
 	}
 
-	private bool IsKnown(string strId, string strKey)
+	/// <summary>Connected to any unlocked database under this name and key.</summary>
+	private bool IsKnown(string strId, string strKey) => m_host.Databases.Any(pd => IsKnownIn(pd, strId, strKey));
+
+	private static bool IsKnownIn(PwDatabase pd, string strId, string strKey)
 	{
-		string? strStored = m_host.Database?.CustomData.Get(KeyPrefix + strId);
+		string? strStored = pd.CustomData.Get(KeyPrefix + strId);
 		return !string.IsNullOrEmpty(strStored) && CryptographicOperations.FixedTimeEquals(
 			Encoding.UTF8.GetBytes(strStored), Encoding.UTF8.GetBytes(strKey));
+	}
+
+	private bool IsOpen(PwDatabase pd) => m_host.Databases.Contains(pd);
+
+	/// <summary>The unlocked database holding the entry, or null.</summary>
+	private PwDatabase? OwnerOf(PwEntry pe)
+	{
+		PwGroup? pg = pe.ParentGroup;
+		while(pg?.ParentGroup != null) pg = pg.ParentGroup;
+		return m_host.Databases.FirstOrDefault(pd => pd.RootGroup == pg);
 	}
 
 	private async Task<JsonObject?> GetLoginsAsync(Session s, JsonObject m)
 	{
 		string strUrl = Str(m, "url");
 		if(strUrl.Length == 0 || strUrl.Length > MaxUrlLength) return Err(ErrNoUrl);
-		// The extension names the connections it holds; one has to be known here
-		bool bKnown = m["keys"] is JsonArray a && a.OfType<JsonObject>().Any(k => IsKnown(Str(k, "id"), Str(k, "key")));
-		if(!bKnown) return Err(ErrNoLogins);
-		PwDatabase pd = m_host.Database!;
+		// The extension names the connections it holds: every unlocked
+		// database one of them is known in is searched, and only those
+		var lKeys = (m["keys"] as JsonArray)?.OfType<JsonObject>().Select(k => (Id: Str(k, "id"), Key: Str(k, "key"))).ToList() ?? new();
+		var lSearch = new List<(PwDatabase Pd, string Id)>();
+		foreach(PwDatabase pdOpen in m_host.Databases)
+			foreach((string strId, string strKey) in lKeys)
+				if(IsKnownIn(pdOpen, strId, strKey)) { lSearch.Add((pdOpen, strId)); break; }
+		if(lSearch.Count == 0) return Err(ErrNoLogins);
 
 		string strSubmit = Str(m, "submitUrl");
 		bool bHttpAuth = Str(m, "httpAuth") == "true";
@@ -323,11 +349,12 @@ internal sealed class BrowserProtocol
 		// One question per site at a time: a second request waits for the
 		// first one's answer rather than asking again
 		while(m_asking.TryGetValue(strHost, out Task? tAsking)) await tAsking;
-		if(m_host.Database != pd || !IsAssociated(s)) return Err(ErrNotOpen);
+		if(!IsAssociated(s)) return Err(ErrNotOpen);
+		lSearch.RemoveAll(x => !IsOpen(x.Pd));
 
 		// Matched on the page alone. A form that sends the login somewhere
 		// other than the entry's own site needs its own yes for that host.
-		var lMatches = BrowserUrl.Find(pd, strUrl, bHttpAuth, s.AssocId);
+		var lMatches = lSearch.SelectMany(x => BrowserUrl.Find(x.Pd, strUrl, bHttpAuth, x.Id)).ToList();
 		var lAllowed = new List<PwEntry>();
 		var lAsk = new List<PwEntry>();
 		foreach(PwEntry pe in lMatches)
@@ -345,7 +372,7 @@ internal sealed class BrowserProtocol
 			(IReadOnlyList<PwEntry> lYes, bool bRemember) = (Array.Empty<PwEntry>(), false);
 			try { (lYes, bRemember) = await m_host.AskAccessAsync(strHost, strFormHost, lAsk); }
 			finally { m_asking.Remove(strHost); tcs.SetResult(); }
-			if(m_host.Database != pd || !IsAssociated(s)) return Err(ErrNotOpen);
+			if(!IsAssociated(s)) return Err(ErrNotOpen);
 			lAllowed.AddRange(lYes);
 			if(bRemember)
 			{
@@ -362,26 +389,31 @@ internal sealed class BrowserProtocol
 					}
 					c.Save(pe);
 				}
-				m_host.Changed();
+				foreach(PwDatabase pdChanged in lAsk.Select(OwnerOf).OfType<PwDatabase>().Distinct()) m_host.Changed(pdChanged);
 			}
 		}
+		// Only from databases still open after the question
+		lAllowed.RemoveAll(pe => OwnerOf(pe) == null);
 		if(lAllowed.Count == 0) return Err(ErrNoLogins);
 
+		// Marked with their database when they come from more than one
+		bool bMark = lAllowed.Select(OwnerOf).Distinct().Count() > 1;
 		var arr = new JsonArray();
 		foreach(PwEntry pe in lMatches.Where(lAllowed.Contains))
 		{
-			arr.Add(EntryJson(pe));
+			arr.Add(EntryJson(pe, bMark ? m_host.NameOf(OwnerOf(pe)!) : null));
 			s.Given.Add(pe.Uuid);
 		}
 		return Reply(("hash", DatabaseHash()), ("id", Str(m, "id")), ("count", arr.Count), ("entries", arr));
 	}
 
-	private static JsonObject EntryJson(PwEntry pe)
+	private static JsonObject EntryJson(PwEntry pe, string? strDatabase = null)
 	{
+		string strTitle = pe.Strings.ReadSafe(PwDefs.TitleField);
 		var o = new JsonObject
 		{
 			["login"] = pe.Strings.ReadSafe(PwDefs.UserNameField),
-			["name"] = pe.Strings.ReadSafe(PwDefs.TitleField),
+			["name"] = strDatabase == null ? strTitle : $"{strTitle} ({strDatabase})",
 			["password"] = Secrets.ReadPassword(pe),
 			["uuid"] = pe.Uuid.ToHexString().ToLowerInvariant(),
 			["group"] = pe.ParentGroup?.Name ?? string.Empty
@@ -413,7 +445,7 @@ internal sealed class BrowserProtocol
 
 	private async Task<JsonObject?> SetLoginAsync(Session session, JsonObject m)
 	{
-		PwDatabase pd = m_host.Database!;
+		PwDatabase? pd = m_host.Database!;
 		string strUrl = Str(m, "url"), strLogin = Str(m, "login"), strPassword = Str(m, "password");
 		if(strUrl.Length > MaxUrlLength || strLogin.Length > MaxFieldLength || strPassword.Length > MaxFieldLength) return Err(ErrNoUrl);
 		if(strLogin.Contains("{REF:", StringComparison.OrdinalIgnoreCase) || strPassword.Contains("{REF:", StringComparison.OrdinalIgnoreCase))
@@ -426,7 +458,8 @@ internal sealed class BrowserProtocol
 		{
 			PwEntry? pe = FindEntry(strUuid, out bool bValid);
 			if(!bValid) return Err(ErrNoUuid);
-			if(pe == null || !await m_host.ConfirmUpdateAsync(pe, strHost) || m_host.Database != pd)
+			pd = pe != null ? OwnerOf(pe) : null;
+			if(pe == null || pd == null || !await m_host.ConfirmUpdateAsync(pe, strHost) || !IsOpen(pd) || OwnerOf(pe) != pd)
 				return Reply(("hash", DatabaseHash()), ("count", null), ("entries", null), ("error", "error"));
 			pe.CreateBackup(pd);
 			pe.Strings.Set(PwDefs.UserNameField, new ProtectedString(pd.MemoryProtection.ProtectUserName, strLogin));
@@ -436,7 +469,16 @@ internal sealed class BrowserProtocol
 		}
 		else
 		{
-			PwGroup pg = FindGroup(Str(m, "groupUuid")) ?? FindOrAddGroup(pd, NewEntryGroup);
+			// The group the extension chose decides the database; else the user does
+			PwGroup? pg = FindGroup(Str(m, "groupUuid"), out PwDatabase? pdGroup);
+			if(pdGroup != null) pd = pdGroup;
+			else if(m_host.Databases.Count > 1)
+			{
+				pd = await m_host.ChooseDatabaseAsync(strHost);
+				if(pd == null || !IsOpen(pd) || !IsAssociated(session))
+					return Reply(("hash", DatabaseHash()), ("count", null), ("entries", null), ("error", "error"));
+			}
+			pg ??= FindOrAddGroup(pd, NewEntryGroup);
 			var pe = new PwEntry(true, true);
 			pe.Strings.Set(PwDefs.TitleField, new ProtectedString(pd.MemoryProtection.ProtectTitle, strHost));
 			pe.Strings.Set(PwDefs.UrlField, new ProtectedString(pd.MemoryProtection.ProtectUrl, strUrl));
@@ -448,7 +490,7 @@ internal sealed class BrowserProtocol
 			c.Save(pe);
 			pg.AddEntry(pe, true, true);
 		}
-		m_host.Changed();
+		m_host.Changed(pd);
 		return Reply(("hash", DatabaseHash()), ("count", null), ("entries", null), ("error", "success"));
 	}
 
@@ -489,9 +531,9 @@ internal sealed class BrowserProtocol
 		PwGroup? pgExisting = FindPath(pd, strPath, false);
 		if(pgExisting == null)
 		{
-			if(!await m_host.ConfirmCreateGroupAsync(strPath) || m_host.Database != pd) return Err(ErrCreateGroup);
+			if(!await m_host.ConfirmCreateGroupAsync(strPath) || !IsOpen(pd)) return Err(ErrCreateGroup);
 			pgExisting = FindPath(pd, strPath, true)!;
-			m_host.Changed();
+			m_host.Changed(pd);
 		}
 		return Reply(("name", pgExisting.Name), ("uuid", pgExisting.Uuid.ToHexString().ToLowerInvariant()));
 	}
@@ -500,9 +542,10 @@ internal sealed class BrowserProtocol
 	{
 		PwEntry? pe = FindEntry(Str(m, "uuid"), out bool bValid);
 		if(!bValid) return Err(ErrNoUuid);
-		PwDatabase pd = m_host.Database!;
+		PwDatabase? pd = pe != null ? OwnerOf(pe) : null;
+		if(pe == null || pd == null) return Reply(("success", "false"));
 		bool bPermanent = !pd.RecycleBinEnabled;
-		if(pe == null || !await m_host.ConfirmDeleteAsync(pe, bPermanent) || m_host.Database != pd || pe.ParentGroup == null
+		if(!await m_host.ConfirmDeleteAsync(pe, bPermanent) || !IsOpen(pd) || OwnerOf(pe) != pd || pe.ParentGroup == null
 			|| pd.RecycleBinEnabled == bPermanent) // Changed while asking
 			return Reply(("success", "false"));
 		if(bPermanent)
@@ -510,7 +553,7 @@ internal sealed class BrowserProtocol
 			// No recycle bin: gone for good, as the question said
 			pe.ParentGroup.Entries.Remove(pe);
 			pd.DeletedObjects.Add(new PwDeletedObject(pe.Uuid, DateTime.UtcNow));
-			m_host.Changed();
+			m_host.Changed(pd);
 			return Reply();
 		}
 		// To the recycle bin, as a delete in the app would
@@ -525,7 +568,7 @@ internal sealed class BrowserProtocol
 		pe.ParentGroup.Entries.Remove(pe);
 		pgBin.AddEntry(pe, true, true);
 		pe.Touch(false);
-		m_host.Changed();
+		m_host.Changed(pd);
 		return Reply();
 	}
 
@@ -542,16 +585,16 @@ internal sealed class BrowserProtocol
 	/// <summary>A WebAuthn error goes back inside "response", as a number.</summary>
 	private static JsonObject PasskeyError(int nCode) => Reply(("response", new JsonObject { ["errorCode"] = nCode }));
 
-	/// <summary>Passkeys for the relying party, outside the recycle bin.</summary>
-	private List<Passkey> PasskeysFor(string strRpId)
+	/// <summary>Passkeys for the relying party in every unlocked database
+	/// (each use is asked about), outside the recycle bins.</summary>
+	private List<Passkey> PasskeysFor(string strRpId) => m_host.Databases.SelectMany(pd =>
 	{
-		PwDatabase pd = m_host.Database!;
 		PwGroup? pgBin = pd.RecycleBinEnabled ? pd.RootGroup.FindGroup(pd.RecycleBinUuid, true) : null;
 		return pd.RootGroup.GetEntries(true)
 			.Where(pe => pgBin == null || (pe.ParentGroup != pgBin && pe.ParentGroup?.IsContainedIn(pgBin) != true))
 			.Select(Passkey.FromEntry).OfType<Passkey>()
-			.Where(k => string.Equals(k.RelyingParty, strRpId, StringComparison.OrdinalIgnoreCase)).ToList();
-	}
+			.Where(k => string.Equals(k.RelyingParty, strRpId, StringComparison.OrdinalIgnoreCase));
+	}).ToList();
 
 	private static string NormId(string s) => WebAuthn.FromB64Url(s) is byte[] pb ? WebAuthn.B64Url(pb) : s;
 
@@ -603,7 +646,6 @@ internal sealed class BrowserProtocol
 		session.PasskeyPending = true;
 		try
 		{
-			PwDatabase pd = m_host.Database!;
 			if(o["excludeCredentials"] is JsonArray aEx)
 			{
 				var setEx = aEx.OfType<JsonObject>().Select(c => NormId(Str(c, "id"))).ToHashSet();
@@ -611,7 +653,7 @@ internal sealed class BrowserProtocol
 				{
 					// The site learns this only once the user has seen it
 					await m_host.ShowPasskeyExistsAsync(strRpId, strHost);
-					return m_host.Database == pd ? PasskeyError(WebAuthn.ErrExcluded) : Err(ErrNotOpen);
+					return m_host.Database != null ? PasskeyError(WebAuthn.ErrExcluded) : Err(ErrNotOpen);
 				}
 			}
 
@@ -619,7 +661,11 @@ internal sealed class BrowserProtocol
 			List<Passkey> lSame = PasskeysFor(strRpId).Where(k => NormId(k.UserHandle) == strUserHandle).ToList();
 			var (bOk, peUpdate) = await m_host.ConfirmPasskeyAsync(strRpId, strHost, strUser, lSame);
 			if(!bOk) return PasskeyError(WebAuthn.ErrCancelled);
-			if(m_host.Database != pd || !IsAssociated(session)) return Err(ErrNotOpen);
+			if(!IsAssociated(session)) return Err(ErrNotOpen);
+			// Replacing one: its database. A new one: the user picks, with several open
+			PwDatabase? pd = peUpdate != null ? OwnerOf(peUpdate) : m_host.Databases.Count > 1 ? await m_host.ChooseDatabaseAsync(strHost) : m_host.Database;
+			if(pd == null) return PasskeyError(WebAuthn.ErrCancelled);
+			if(!IsOpen(pd) || !IsAssociated(session)) return Err(ErrNotOpen);
 			// The site stopped waiting: a passkey now would be one it never gets
 			if(DateTime.UtcNow - dtAsked > Timeout(o)) return PasskeyError(WebAuthn.ErrCancelled);
 			// The entry to replace may have gone while asking
@@ -651,7 +697,7 @@ internal sealed class BrowserProtocol
 				}
 				Passkey.Store(pe, strRpId, strUser, strCredId, strUserHandle, key.Pem);
 				if(peUpdate != null) pe.MaintainBackups(pd);
-				m_host.Changed();
+				m_host.Changed(pd);
 
 				byte[] pbAuth = WebAuthn.AuthenticatorData(strRpId,
 					WebAuthn.FlagUp | WebAuthn.FlagUv | WebAuthn.FlagBe | WebAuthn.FlagBs | WebAuthn.FlagAt, pbCredId, key.Cose);
@@ -710,10 +756,9 @@ internal sealed class BrowserProtocol
 		session.PasskeyPending = true;
 		try
 		{
-			PwDatabase pd = m_host.Database!;
 			Passkey? k = await m_host.ChoosePasskeyAsync(strRpId, strHost, l);
 			if(k == null) return PasskeyError(WebAuthn.ErrCancelled);
-			if(m_host.Database != pd || !IsAssociated(session)) return Err(ErrNotOpen);
+			if(m_host.Database == null || !IsAssociated(session)) return Err(ErrNotOpen);
 			if(DateTime.UtcNow - dtAsked > Timeout(o)) return PasskeyError(WebAuthn.ErrCancelled);
 			// Still there, and still this site's, after the question
 			k = Usable().FirstOrDefault(x => x.Entry == k.Entry && x.CredentialId == k.CredentialId);
@@ -763,14 +808,19 @@ internal sealed class BrowserProtocol
 		byte[]? pb = TryHex(strUuid);
 		if(pb == null || pb.Length != PwUuid.UuidSize) return null;
 		bValid = true;
-		return m_host.Database?.RootGroup.FindEntry(new PwUuid(pb), true);
+		var u = new PwUuid(pb);
+		return m_host.Databases.Select(pd => pd.RootGroup.FindEntry(u, true)).FirstOrDefault(pe => pe != null);
 	}
 
-	private PwGroup? FindGroup(string strUuid)
+	private PwGroup? FindGroup(string strUuid, out PwDatabase? pdOwner)
 	{
+		pdOwner = null;
 		byte[]? pb = TryHex(strUuid);
 		if(pb == null || pb.Length != PwUuid.UuidSize) return null;
-		return m_host.Database?.RootGroup.FindGroup(new PwUuid(pb), true);
+		var u = new PwUuid(pb);
+		foreach(PwDatabase pd in m_host.Databases)
+			if(pd.RootGroup.FindGroup(u, true) is PwGroup pg) { pdOwner = pd; return pg; }
+		return null;
 	}
 
 	private static PwGroup FindOrAddGroup(PwDatabase pd, string strName) => FindPath(pd, strName, true)!;
