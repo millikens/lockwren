@@ -138,9 +138,10 @@ internal static partial class Program
 
 		// Lock all locks both; the next unlock of personal shows the team's locked
 		bool bLocked = await w.LockAsync();
-		Check(bLocked && Host(w) is UnlockView && !vmTeam.Database.IsOpen && !vm.Database.IsOpen,
-			$"Lock all: locked {bLocked}, showing {Host(w)?.GetType().Name}, team open {vmTeam.Database.IsOpen}, personal open {vm.Database.IsOpen}, " +
-			$"team modified {vmTeam.IsModified}, status \"{vm.StatusMessage}\"");
+		Check(bLocked && Host(w) is UnlockView && !vm.Database.IsOpen,
+			$"Lock all: locked {bLocked}, showing {Host(w)?.GetType().Name}, personal open {vm.Database.IsOpen}");
+		// A save just ending (letting go of its lock file) closes it as it finishes
+		await Until(() => !vmTeam.Database.IsOpen, "Lock all left the team's open");
 		Unlock((UnlockView)Host(w)!, Master);
 		await Until(() => Host(w) is DatabaseView, "personal didn't unlock");
 		vm = (DatabaseViewModel)Field(w, "m_vm")!;
