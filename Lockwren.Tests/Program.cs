@@ -144,6 +144,7 @@ internal static partial class Program
 		await Test("AutoOpen: entries written in KeePassXC open, with no loops or chains", AutoOpenAsKeePassXC);
 		await Test("AutoOpen: a saved password that stopped working is updated after unlocking", AutoOpenStalePassword);
 		await Test("AutoOpen: a network path isn't touched until the user agrees", AutoOpenNetwork);
+		await Test("Databases: entries move and copy between databases, with Undo", MoveBetweenDatabases);
 		await Test("Databases: a teammate's change is merged into the team's, and auto-lock keeps unsaved changes in either", SecondDatabaseConflictsAndLock);
 		if(bClipboard)
 		{

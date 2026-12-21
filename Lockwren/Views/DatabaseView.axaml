@@ -261,7 +261,7 @@
           </Grid>
           <ListBox x:Name="EntryList" Grid.Row="2" Background="Transparent" AutomationProperties.Name="{Binding ListTitle}"
                    ItemsSource="{Binding Entries}" SelectedItem="{Binding SelectedEntry}"
-                   DoubleTapped="OnEntryDoubleTapped">
+                   DoubleTapped="OnEntryDoubleTapped" ContextRequested="OnEntryContextRequested">
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="vm:EntryItem">
                 <Grid ColumnDefinitions="44,2*,1.3*,160" Height="40">

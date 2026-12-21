@@ -329,4 +329,92 @@ internal static partial class Program
 		Check(vm.Entries.All(e => e.Owner == vm && !e.ShowDatabaseLabel) && Nav(NavKind.Reused).Count == nReusedBefore, "back to one");
 		await CloseWindow(w);
 	}
+	/// <summary>Step 6: an entry dragged from Personal into a team group moves
+	/// there, file and all, with its history and icon, and Undo brings it back;
+	/// Ctrl copies; the entry menu's Move to and Copy to list every database.</summary>
+	private static async Task MoveBetweenDatabases()
+	{
+		string strPersonal = Create("personal-m"), strTeam = CreateTeam("team-m");
+		EditDatabase(strTeam, TeamMaster, pd => pd.RootGroup.AddGroup(new PwGroup(true, true, "Clients", PwIcon.Folder), true));
+		var uIcon = new PwUuid(true);
+		EditDatabase(strPersonal, Master, pd =>
+		{
+			pd.CustomIcons.Add(new PwCustomIcon(uIcon, Convert.FromBase64String(
+				"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")));
+			PwEntry pe = NewEntry("Client portal");
+			pe.CustomIconUuid = uIcon;
+			pd.RootGroup.AddEntry(pe, true);
+			pe.CreateBackup(pd);
+			pe.Strings.Set(PwDefs.PasswordField, new ProtectedString(true, "second version"));
+		});
+		(MainWindow w, DatabaseViewModel vm, _) = await OpenWindow(strPersonal);
+		var view = (DatabaseView)Host(w)!;
+
+		// One database: no entry menu, as before
+		Check(!OpenEntryMenu(view, vm, "Client portal", out _), "an entry menu with one database");
+
+		DatabaseViewModel vmTeam = await OpenTeam(w, vm, strTeam);
+		vm.SelectedNav = vm.Nav.First(n => n.Kind == NavKind.All);
+		EntryItem item = vm.Entries.First(e => e.Title == "Client portal");
+		PwUuid uOld = item.Entry.Uuid;
+		NavItem navClients = vm.Nav.First(n => n.Label == "Clients" && n.Owner == vmTeam);
+
+		// Dragged onto the team's Clients group
+		Call(view, "DropEntry", item, navClients, false);
+		PwEntry? peMoved = vmTeam.Database.RootGroup.GetEntries(true).FirstOrDefault(e => e.Strings.ReadSafe(PwDefs.TitleField) == "Client portal");
+		Check(peMoved != null && peMoved.ParentGroup?.Name == "Clients" && !peMoved.Uuid.Equals(uOld), "moved, as a new entry there");
+		Check(peMoved!.History.UCount == 1 && peMoved.Strings.ReadSafe(PwDefs.PasswordField) == "second version" &&
+			vmTeam.Database.GetCustomIconIndex(uIcon) >= 0 && peMoved.CustomIconUuid.Equals(uIcon), "history and icon went with it");
+		Check(vm.Database.RootGroup.FindEntry(uOld, true) == null && vm.Database.DeletedObjects.Any(d => d.Uuid.Equals(uOld)),
+			"gone from Personal, recorded as deleted");
+		Check(vm.StatusMessage == "Moved “Client portal” to Clients in Team – Acme." && vm.ShowUndo, "said: " + vm.StatusMessage);
+		Check(vm.SelectedEntry?.Entry == peMoved, "still selected, in its new place");
+		await Until(() => !vm.IsModified && !vmTeam.IsModified, "not both saved");
+		Check(TeamTitles(strTeam).Contains("Client portal") && !Titles(strPersonal).Contains("Client portal"), "both files saved");
+
+		// Undo: back in Personal as it was
+		Check(vm.Undo(), "no undo");
+		Check(vm.Database.RootGroup.FindEntry(uOld, true) != null && !vm.Database.DeletedObjects.Any(d => d.Uuid.Equals(uOld)) &&
+			!vmTeam.Database.RootGroup.GetEntries(true).Any(e => e.Strings.ReadSafe(PwDefs.TitleField) == "Client portal"), "undone");
+		await Until(() => !vm.IsModified && !vmTeam.IsModified, "undo not saved");
+		Check(Titles(strPersonal).Contains("Client portal") && !TeamTitles(strTeam).Contains("Client portal"), "undo saved to both files");
+
+		// Ctrl-drag onto the team's database row: a copy at its top level
+		item = vm.Entries.First(e => e.Title == "Client portal");
+		Call(view, "DropEntry", item, vm.Nav.First(n => n.Kind == NavKind.Database && n.Owner == vmTeam), true);
+		Check(vmTeam.Database.RootGroup.Entries.Any(e => e.Strings.ReadSafe(PwDefs.TitleField) == "Client portal") &&
+			vm.Database.RootGroup.FindEntry(uOld, true) != null && vm.StatusMessage == "Copied “Client portal” to Team – Acme.", "copied: " + vm.StatusMessage);
+		Check(vm.Undo() && !vmTeam.Database.RootGroup.GetEntries(true).Any(e => e.Strings.ReadSafe(PwDefs.TitleField) == "Client portal"), "copy undone");
+
+		// The entry menu
+		Check(OpenEntryMenu(view, vm, "Client portal", out ContextMenu? menu), "no entry menu with two databases");
+		MenuItem miMove = menu!.Items.OfType<MenuItem>().First(), miCopy = menu.Items.OfType<MenuItem>().Last();
+		Check((string?)miMove.Header == "Move to" && (string?)miCopy.Header == "Copy to", "Move to, Copy to");
+		var dbs = miMove.Items.OfType<MenuItem>().ToList();
+		Check(dbs.Select(m => (string?)m.Header).SequenceEqual(new[] { "personal-m", "Team – Acme" }), "every database");
+		var teamGroups = dbs[1].Items.OfType<MenuItem>().Select(m => ((string?)m.Header ?? "").Trim()).ToList();
+		Check(teamGroups.SequenceEqual(new[] { "Acme (top level)", "Clients" }), "its groups: " + string.Join(", ", teamGroups));
+		Check(!dbs[0].Items.OfType<MenuItem>().First().IsEnabled, "where it is now can't be chosen to move to");
+		MenuItem miCopyClients = miCopy.Items.OfType<MenuItem>().Last().Items.OfType<MenuItem>().Last();
+		menu.Close();
+		miCopyClients.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+		Check(vmTeam.Database.RootGroup.GetEntries(true).Any(e => e.Strings.ReadSafe(PwDefs.TitleField) == "Client portal" && e.ParentGroup?.Name == "Clients"),
+			"Copy to › Team – Acme › Clients");
+		await CloseWindow(w);
+	}
+
+	/// <summary>Opens the entry menu on an entry's row, as a right-click does.</summary>
+	private static bool OpenEntryMenu(DatabaseView view, DatabaseViewModel vm, string strTitle, out ContextMenu? menu)
+	{
+		menu = null;
+		ContextMenu? opened = null;
+		var list = Find<ListBox>(view, "EntryList");
+		int i = vm.Entries.ToList().FindIndex(e => e.Title == strTitle);
+		if(i < 0 || list.ContainerFromIndex(i) is not ListBoxItem lbi) throw new TestException("no row for " + strTitle);
+		using IDisposable sub = MenuBase.OpenedEvent.AddClassHandler<ContextMenu>((m, _) => opened = m);
+		var e = new Avalonia.Input.ContextRequestedEventArgs { RoutedEvent = Control.ContextRequestedEvent, Source = lbi };
+		Call(view, "OnEntryContextRequested", list, e);
+		menu = opened;
+		return e.Handled && menu != null;
+	}
 }

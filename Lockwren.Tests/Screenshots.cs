@@ -105,6 +105,7 @@ internal static partial class Program
 		yield return ("a database that didn't open", ShotAutoOpenFailed);
 		yield return ("opening a database on another computer", ShotAutoOpenNetwork);
 		yield return ("browser saving to one of several databases", ShotBrowserSaveTo);
+		yield return ("entry menu, several databases", ShotEntryMenuMulti);
 	}
 
 	/// <summary>The four pictures in the README, without marks:
@@ -734,5 +735,17 @@ internal static partial class Program
 		Window d = await Dialog(w);
 		await Settle();
 		await Render(d, "browser-save-to");
+	}
+	/// <summary>The entry menu with several databases open, Move to opened.</summary>
+	private static async Task ShotEntryMenuMulti()
+	{
+		(MainWindow w, DatabaseViewModel vm) = await OpenSampleWithTeam();
+		var v = (DatabaseView)Host(w)!;
+		Check(OpenEntryMenu(v, vm, "Book Corner", out ContextMenu? menu), "no entry menu");
+		var list = Find<ListBox>(v, "EntryList");
+		var item = (Control)list.ContainerFromIndex(vm.Entries.ToList().FindIndex(e => e.Title == "Book Corner"))!;
+		await Settle();
+		await Render(w, "entry-menu-multi", new[] { new Mark(item, 1) }, new[] { PopupOf(menu!) },
+			popupAt: Where(item, w) + new Point(200, item.Bounds.Height - 6));
 	}
 }

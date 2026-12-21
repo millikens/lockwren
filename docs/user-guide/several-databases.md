@@ -109,3 +109,16 @@ extension.
 - A login the browser updates stays in its own database.
 - **Auto-type** looks for a matching entry in every open database. If more
   than one matches, the list says which database each one is in.
+
+## Moving and copying entries between databases
+
+- **Drag** an entry onto a group of another database to move it there. Drop
+  it on the database's name to put it at its top level.
+- Hold **Ctrl** while you drop (**Option** on a Mac) to copy it instead.
+- Or right-click the entry, choose **Move to** or **Copy to**, then the
+  database and the group.
+
+The entry keeps its history, attachments and icon. A moved entry becomes a
+new entry in the other database, and the first database records it as
+deleted, so other copies of that file drop it too when they're merged.
+Click **Undo** in the message to put it back.

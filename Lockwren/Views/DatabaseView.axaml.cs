@@ -175,11 +175,13 @@ public partial class DatabaseView : UserControl
 
 		EntryItem? item = m_dragItem;
 		NavItem? nav = m_navDrop;
+		// Ctrl (Option on a Mac) copies instead, as in a file manager
+		bool bCopy = e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Alt);
 		e.Pointer.Capture(null); // Raises capture lost, which ends the drag
 		EndDrag();
 		e.Handled = true;
 
-		if(item != null && nav != null) DropEntry(item, nav);
+		if(item != null && nav != null) DropEntry(item, nav, bCopy);
 	}
 
 	private NavItem? FindDropTarget(Point ptInNav)
@@ -378,20 +380,83 @@ public partial class DatabaseView : UserControl
 		else ShowUndoable(T("Moved group “{0}”.", strName));
 	}
 
-	private void DropEntry(EntryItem item, NavItem nav)
+	private void DropEntry(EntryItem item, NavItem nav, bool bCopy = false)
 	{
 		if(m_vm == null) return;
-		if(nav.Kind == NavKind.RecycleBin)
+		if(nav.Kind == NavKind.RecycleBin && !bCopy)
 		{
 			m_vm.DeleteEntry(item);
 			ShowUndoable(T("Moved “{0}” to the recycle bin.", item.Title));
 		}
-		else if(nav.Group != null)
-		{
-			m_vm.MoveEntry(item, nav.Group);
-			ShowUndoable(T("Moved “{0}” to {1}.", item.Title, nav.Label));
-		}
+		// A database's own row: its top group
+		else if((nav.Group ?? nav.Slot?.Vm?.Database.RootGroup) is PwGroup pg && nav.Kind != NavKind.RecycleBin)
+			MoveOrCopy(item, pg, bCopy);
 		FocusEntries();
+	}
+
+	/// <summary>Moves or copies an entry into a group, in its own database
+	/// or another, and says where, with Undo.</summary>
+	private void MoveOrCopy(EntryItem item, PwGroup pg, bool bCopy)
+	{
+		if(m_vm == null) return;
+		DatabaseViewModel to = m_vm.OwnerOf(pg);
+		bool bAcross = to != (item.Owner ?? m_vm.OwnerOf(item.Entry));
+		string strWhere = pg.ParentGroup == null ? to.DatabaseName :
+			bAcross ? T("{0} in {1}", pg.Name, to.DatabaseName) : pg.Name;
+		string strTitle = item.Title;
+		if(bCopy)
+		{
+			m_vm.CopyEntry(item, pg);
+			ShowUndoable(T("Copied “{0}” to {1}.", strTitle, strWhere));
+		}
+		else
+		{
+			if(pg == item.Entry.ParentGroup) return;
+			m_vm.MoveEntry(item, pg);
+			ShowUndoable(T("Moved “{0}” to {1}.", strTitle, strWhere));
+		}
+	}
+
+	/// <summary>With several databases open: Move to and Copy to, each
+	/// listing every open database and its groups.</summary>
+	private void OnEntryContextRequested(object? sender, ContextRequestedEventArgs e)
+	{
+		if(m_vm is not { IsMulti: true } || DetailsPanel.IsEditing) return;
+		ListBoxItem? lbi = (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(true);
+		if(lbi?.DataContext is not EntryItem item) return;
+		m_vm.SelectedEntry = item;
+		e.Handled = true;
+
+		MenuItem Targets(string strHeader, bool bCopy)
+		{
+			var mi = new MenuItem { Header = strHeader };
+			foreach(DatabaseViewModel vm in m_vm.OpenDatabases)
+			{
+				var miDb = new MenuItem { Header = vm.DatabaseName };
+				PwGroup? pgBin = vm.RecycleBin;
+				void Add(PwGroup pg, int nDepth)
+				{
+					bool bHere = pg == item.Entry.ParentGroup && !bCopy;
+					var miG = new MenuItem
+					{
+						Header = new string(' ', nDepth * 3) + (pg.ParentGroup == null ? T("{0} (top level)", pg.Name) : pg.Name),
+						IsEnabled = !bHere
+					};
+					Avalonia.Automation.AutomationProperties.SetName(miG, pg.ParentGroup == null ? T("{0} (top level)", pg.Name) : pg.Name);
+					miG.Click += (_, _) => { MoveOrCopy(item, pg, bCopy); FocusEntries(); };
+					miDb.Items.Add(miG);
+					foreach(PwGroup pgChild in pg.Groups)
+						if(pgChild != pgBin) Add(pgChild, nDepth + 1);
+				}
+				Add(vm.Database.RootGroup, 0);
+				mi.Items.Add(miDb);
+			}
+			return mi;
+		}
+		var menu = new ContextMenu();
+		menu.Items.Add(Targets(T("Move to"), false));
+		menu.Items.Add(Targets(T("Copy to"), true));
+		menu.Open(lbi);
 	}
 
 	// --------------------------------------------------------------------
