@@ -38,6 +38,11 @@
       <Setter Property="Background" Value="{DynamicResource KpInfoBg}" />
       <Setter Property="BorderBrush" Value="{DynamicResource KpLink}" />
     </Style>
+    <Style Selector="Border.dbChip">
+      <Setter Property="Background" Value="{DynamicResource KpChipBg}" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Padding" Value="6,1" />
+    </Style>
     <Style Selector="Border.toast">
       <Setter Property="Opacity" Value="0" />
       <Setter Property="RenderTransform" Value="translateY(10px)" />
@@ -136,7 +141,7 @@
               <Path Classes="icon" Width="10" Height="10" Data="{x:Static svc:Icons.ChevronDown}" />
             </StackPanel>
             <Button.Flyout>
-              <MenuFlyout Placement="BottomEdgeAlignedLeft">
+              <MenuFlyout Placement="BottomEdgeAlignedLeft" Opening="OnDatabaseMenuOpening">
                 <MenuItem Header="{l:T 'Change master key…'}" Click="OnChangeMasterKey">
                   <MenuItem.Icon>
                     <Path Classes="icon" Data="{x:Static svc:Icons.Key}" />
@@ -175,12 +180,12 @@
           <Button Classes="command" Click="OnLock" ToolTip.Tip="{l:Keys 'Ctrl+L'}">
             <StackPanel Orientation="Horizontal" Spacing="8">
               <Path Classes="icon" Data="{x:Static svc:Icons.Lock}" />
-              <TextBlock Text="{l:T 'Lock'}" VerticalAlignment="Center" />
+              <TextBlock Text="{Binding LockLabel}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
         </StackPanel>
-        <TextBox x:Name="SearchBox" Grid.Column="2" Width="340" PlaceholderText="{l:T 'Search all entries (Ctrl+F)'}"
-                 AutomationProperties.Name="{l:T 'Search all entries (Ctrl+F)'}"
+        <TextBox x:Name="SearchBox" Grid.Column="2" Width="340" PlaceholderText="{Binding SearchHint}"
+                 AutomationProperties.Name="{Binding SearchHint}"
                  Text="{Binding SearchText}" IsEnabled="{Binding IsBrowsing}">
           <TextBox.InnerLeftContent>
             <Path x:Name="SearchIcon" Classes="icon" Margin="10,0,0,0" Width="14" Height="14" />
@@ -199,15 +204,28 @@
           <DataTemplate x:DataType="vm:NavItem">
             <!-- Fills the item's padding so the drop highlight covers the whole row -->
             <Border Classes="navRow" Classes.drop="{Binding IsDropTarget}" Margin="-12,-7" Padding="12,7">
-              <Grid ColumnDefinitions="Auto,*,Auto" Margin="{Binding Indent}">
+              <Grid ColumnDefinitions="Auto,*,Auto,Auto" Margin="{Binding Indent}">
                 <Path Classes="icon" Data="{Binding Icon}" IsVisible="{Binding !IsHeader}" Margin="0,0,12,0" />
                 <!-- Two lines for a long name, as some languages need -->
-                <TextBlock Grid.Column="1" Text="{Binding Label}" IsVisible="{Binding !IsHeader}"
+                <TextBlock Grid.Column="1" Text="{Binding Label}" IsVisible="{Binding IsPlainRow}"
                            VerticalAlignment="Center" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
                 <TextBlock Grid.Column="1" Text="{Binding Label}" IsVisible="{Binding IsHeader}"
                            FontSize="12" FontWeight="SemiBold" Margin="0,8,0,0" />
+                <!-- A database's section, when several are open: its name, and
+                     how it opens or that it's locked -->
+                <StackPanel Grid.Column="1" IsVisible="{Binding IsDatabase}" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Label}" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Text="{Binding Detail}" IsVisible="{Binding HasDetail}" Classes="caption"
+                             TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
                 <TextBlock Grid.Column="2" Text="{Binding Count}" IsVisible="{Binding ShowCount}"
                            Classes="caption" Classes.warn="{Binding IsAttention}" VerticalAlignment="Center" />
+                <!-- Folds the section: for the mouse; the keyboard uses Left and Right on the row -->
+                <Border Grid.Column="3" IsVisible="{Binding CanExpand}" PointerPressed="OnToggleSection"
+                        Background="Transparent" Cursor="Hand" Margin="6,-4,-6,-4" Padding="6,4" VerticalAlignment="Center"
+                        ToolTip.Tip="{Binding ExpandLabel}">
+                  <Path Classes="icon" Width="10" Height="10" Data="{Binding ExpandIcon}" />
+                </Border>
               </Grid>
             </Border>
           </DataTemplate>
@@ -223,7 +241,7 @@
       </Grid>
 
       <!-- Entry list -->
-      <Border Grid.Column="1" Background="{DynamicResource KpPaneBg}" BorderBrush="{DynamicResource KpBorder}" BorderThickness="1,0,1,0"
+      <Border x:Name="ListPane" Grid.Column="1" Background="{DynamicResource KpPaneBg}" BorderBrush="{DynamicResource KpBorder}" BorderThickness="1,0,1,0"
               IsEnabled="{Binding IsBrowsing}">
         <Grid RowDefinitions="Auto,Auto,*">
           <Grid ColumnDefinitions="*,Auto" Margin="16,14,16,8">
@@ -252,7 +270,14 @@
                                HorizontalAlignment="Center" VerticalAlignment="Center" />
                   </Border>
                   <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
-                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <Grid ColumnDefinitions="Auto,Auto">
+                      <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                      <!-- Which database, when several are open -->
+                      <Border Grid.Column="1" Classes="dbChip" IsVisible="{Binding ShowDatabaseLabel}" Margin="8,0,0,0"
+                              VerticalAlignment="Center">
+                        <TextBlock Text="{Binding DatabaseLabel}" FontSize="11" TextTrimming="CharacterEllipsis" MaxWidth="140" />
+                      </Border>
+                    </Grid>
                     <TextBlock Text="{Binding DisplayUserName}" Classes="caption" TextTrimming="CharacterEllipsis" />
                   </StackPanel>
                   <TextBlock Grid.Column="2" Text="{Binding DisplayHost}" Classes="caption"
@@ -269,11 +294,16 @@
       </Border>
 
       <!-- Details: one panel that views and edits the entry in place -->
-      <Grid Grid.Column="2">
+      <Grid x:Name="DetailsPane" Grid.Column="2">
         <TextBlock Text="{l:T 'Select an entry to see its details.'}" Classes="caption" IsVisible="{Binding ShowEmptyDetails}"
                    HorizontalAlignment="Center" VerticalAlignment="Center" />
         <local:EntryPanel x:Name="DetailsPanel" />
       </Grid>
+
+      <!-- Opening another database: the unlock form, over the list and details,
+           so the databases already open stay in view -->
+      <ContentControl x:Name="FormHost" Grid.Column="1" Grid.ColumnSpan="2" IsVisible="False"
+                      Background="{DynamicResource KpPaneBg}" BorderBrush="{DynamicResource KpBorder}" BorderThickness="1,0,0,0" />
     </Grid>
 
     <!-- Drag preview while moving an entry or group -->

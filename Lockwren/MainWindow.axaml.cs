@@ -195,6 +195,7 @@ public partial class MainWindow : Window
 			"settings" => ShowSettingsAsync(),
 			_ => Task.CompletedTask
 		};
+		SetUpDatabases(vm, m_view);
 		Host.Content = m_view;
 		NoteInput();
 		ReportHotkeyProblem(vm);
@@ -256,7 +257,7 @@ public partial class MainWindow : Window
 	/// then saves with it straight away.</summary>
 	private async Task ChangeMasterKeyAsync()
 	{
-		DatabaseViewModel? vm = m_vm;
+		DatabaseViewModel? vm = m_vm?.CurrentDatabase;
 		if(vm == null || vm.IsEditing || m_cover != null || m_nBusy > 0) return;
 
 		// Settle the file first: a merge after the change would need the old key
@@ -272,8 +273,11 @@ public partial class MainWindow : Window
 				T("{0} The database still opens with the old key.", strError));
 			return;
 		}
-		m_settings.LastKeyFilePath = c.KeyFilePath; // The unlock screen offers it next time
-		m_settings.Save();
+		if(vm.IsHome)
+		{
+			m_settings.LastKeyFilePath = c.KeyFilePath; // The unlock screen offers it next time
+			m_settings.Save();
+		}
 		vm.StatusMessage = T("Master key changed and saved.");
 	}
 
@@ -354,6 +358,8 @@ public partial class MainWindow : Window
 		m_vm = null;
 		m_view = null;
 		m_cover = null;
+		m_addForm = null;
+		m_addSlot = null;
 		m_conflicts.Clear();
 		foreach(DatabaseViewModel v in lOpen) if(v != vm) v.Close();
 		vm?.Close();
@@ -381,6 +387,7 @@ public partial class MainWindow : Window
 
 		DatabaseView view = m_view;
 		view.HideSecrets();
+		HideAddForm(); // A master password half typed into it goes too
 		if(vm.IsEditing && !view.HasUnsavedEdit) view.CancelEdit();
 
 		var cover = new UnlockView(m_settings, vm.FilePath);
@@ -390,6 +397,7 @@ public partial class MainWindow : Window
 		{
 			m_cover = null;
 			Host.Content = view;
+			FollowSelection(); // A locked database selected before shows its form again
 			Title = vm.WindowTitle;
 			NoteInput();
 			AskAboutConflict();
@@ -479,14 +487,15 @@ public partial class MainWindow : Window
 
 	/// <summary>True if the database can be closed: everything is saved, or
 	/// the user chose to let the changes go.</summary>
-	private async Task<bool> ConfirmUnsavedAsync(string strAction)
+	/// <param name="only">Just this database, when closing one of several.</param>
+	private async Task<bool> ConfirmUnsavedAsync(string strAction, DatabaseViewModel? only = null)
 	{
 		bool bLock = strAction == "lock"; // Else "close"
 		var failed = new HashSet<DatabaseViewModel>();
 		var letGo = new HashSet<DatabaseViewModel>(); // "Don't save"
 		while(m_vm != null)
 		{
-			if(m_vm.IsEditing)
+			if(m_vm.IsEditing && only == null)
 			{
 				if(m_view?.HasUnsavedEdit == true)
 				{
@@ -500,7 +509,7 @@ public partial class MainWindow : Window
 				m_view?.CancelEdit();
 			}
 			// Each database with changes in turn
-			DatabaseViewModel? vm = OpenVms.FirstOrDefault(v => v.IsModified && !letGo.Contains(v));
+			DatabaseViewModel? vm = OpenVms.FirstOrDefault(v => v.IsModified && !letGo.Contains(v) && (only == null || v == only));
 			if(vm == null) return true;
 			bool bAutoSaveFailed = failed.Contains(vm);
 

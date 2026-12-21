@@ -45,4 +45,206 @@ internal static partial class Program
 		Check(await w.LockAsync() && Host(w) is UnlockView && !vmW.Database.IsOpen, "Lock closes it");
 		await CloseWindow(w);
 	}
+	private const string TeamMaster = "made-up team master";
+
+	/// <summary>A database with its own master password, as a team's would be.</summary>
+	private static string CreateTeam(string strName, string strTitle = "Team login")
+	{
+		string strPath = Path.Combine(g_strDir, strName + ".kdbx");
+		var pd = new PwDatabase();
+		pd.New(KeePassLib.Serialization.IOConnectionInfo.FromPath(strPath), Key(TeamMaster));
+		pd.KdfParameters = new KeePassLib.Cryptography.KeyDerivation.AesKdf().GetDefaultParameters();
+		pd.KdfParameters.SetUInt64(KeePassLib.Cryptography.KeyDerivation.AesKdf.ParamRounds, 10);
+		pd.Name = "Team – Acme";
+		pd.RootGroup.Name = "Acme";
+		pd.RootGroup.AddEntry(NewEntry(strTitle), true);
+		pd.Save(null);
+		pd.Close();
+		return strPath;
+	}
+
+	private static async Task Until(Func<bool> f, string strWhat, int nMs = 8000)
+	{
+		for(int i = 0; i < nMs / 50 && !f(); ++i) await Task.Delay(50);
+		Check(f(), strWhat);
+	}
+
+	/// <summary>The unlock form shown in place of the list, if any.</summary>
+	private static UnlockView? AddForm(MainWindow w) => ((DatabaseView)Host(w)!).Form as UnlockView;
+
+	private static HashSet<string> TeamTitles(string strPath)
+	{
+		var pd = new PwDatabase();
+		pd.Open(KeePassLib.Serialization.IOConnectionInfo.FromPath(strPath), Key(TeamMaster), null);
+		try { return pd.RootGroup.GetEntries(true).Select(pe => pe.Strings.ReadSafe(PwDefs.TitleField)).ToHashSet(); }
+		finally { pd.Close(); }
+	}
+
+	private static Task Run(object o, string strMethod, params object?[] v) => (Task)Call(o, strMethod, v)!;
+
+	private static string TextOf(Control c, string strName) => Find<TextBlock>(c, strName).Text ?? string.Empty;
+
+	/// <summary>Step 2: a team database opened beside a personal one, from the
+	/// Database menu, through the unlock form in place of the list; each has
+	/// its own password and file; Lock all locks both; the next unlock shows
+	/// the team's locked; it's unlocked from the sidebar, and closed.</summary>
+	private static async Task OpenSecondDatabase()
+	{
+		string strPersonal = Create("personal"), strTeam = CreateTeam("team");
+		(MainWindow w, DatabaseViewModel vm, _) = await OpenWindow(strPersonal);
+		var s = (AppSettings)Field(w, "m_settings")!;
+		s.AddRecent(Path.GetFullPath(strPersonal)); // As unlocking it from the lock screen does
+
+		// Database > a recent file: a locked section at once, selected, and the form in place of the list
+		await Run(w, "OpenAnotherAsync", strTeam);
+		Check(vm.Slots.Count == 2 && vm.Slots[1].State == SlotState.Locked && vm.SelectedLockedSlot == vm.Slots[1], "locked section, selected");
+		UnlockView v = AddForm(w) ?? throw new TestException("no form");
+		Check(v.IsInPlace && TextOf(v, "Heading") == "Open another database" && (string?)Find<Button>(v, "PrimaryButton").Content == "Unlock and add" &&
+			(string?)Find<Button>(v, "SwitchModeButton").Content == "Cancel" && !Find<Border>(v, "BrandPanel").IsVisible, "the form opening another database");
+		Check(vm.Nav.Count(n => n.Kind == NavKind.Database) == 2 && vm.LockLabel == "Lock all" && vm.SearchHint == "Search all databases (Ctrl+F)",
+			"two sections, Lock all, search all");
+
+		// The personal password doesn't open the team's file; the team's does
+		Unlock(v, Master);
+		await Until(() => TextOf(v, "ErrorText").Length > 0, "wrong password not said");
+		Check(!vm.Slots[1].IsOpen && TextOf(v, "ErrorText") == "The master password is wrong.", "opened with the wrong password");
+		Unlock(v, TeamMaster);
+		await Until(() => vm.Slots[1].IsOpen, "team didn't open");
+		DatabaseViewModel vmTeam = vm.Slots[1].Vm!;
+		Check(AddForm(w) == null && vm.SelectedNav?.Slot == vm.Slots[1], "form gone, team selected");
+		Check(vm.StatusMessage == "Team – Acme is open. Search and Needs attention now cover every open database." && vm.ShowUndo, "message with Undo");
+		Check(s.OpenBeside[Path.GetFullPath(strPersonal)].Single() == Path.GetFullPath(strTeam), "remembered beside personal");
+		Check(s.LastDatabasePath == Path.GetFullPath(strPersonal) && s.RecentDatabases.Contains(Path.GetFullPath(strTeam)), "the next start still opens personal first");
+
+		// Opening it again only selects it
+		await Run(w, "OpenAnotherAsync", strTeam);
+		Check(vm.Slots.Count == 2 && vm.StatusMessage == "Team – Acme is open already.", "opened twice");
+
+		// Each keeps its own file: a change to the team's is saved there only
+		vmTeam.Database.RootGroup.AddEntry(NewEntry("Shared Wi-Fi"), true);
+		vm.Changed(vmTeam);
+		Check(vmTeam.IsModified && !vm.IsModified && vm.WindowTitle.StartsWith('*') && vm.SaveLabel == "Saving…", "change marked on the team's");
+		await Until(() => !vmTeam.IsModified, "auto-save didn't write the team's file");
+		Check(TeamTitles(strTeam).Contains("Shared Wi-Fi") && !Titles(strPersonal).Contains("Shared Wi-Fi"), "saved to the right file");
+		Check(vm.SaveLabel == "Saved" && !vm.WindowTitle.StartsWith('*'), "all saved");
+
+		// Lock all locks both; the next unlock of personal shows the team's locked
+		Check(await w.LockAsync() && Host(w) is UnlockView && !vmTeam.Database.IsOpen && !vm.Database.IsOpen, "Lock all");
+		Unlock((UnlockView)Host(w)!, Master);
+		await Until(() => Host(w) is DatabaseView, "personal didn't unlock");
+		vm = (DatabaseViewModel)Field(w, "m_vm")!;
+		Check(vm.Slots.Count == 2 && vm.Slots[1].State == SlotState.Locked && vm.Nav.Any(n => n.Slot == vm.Slots[1] && n.Detail == "Locked"),
+			"team shown locked after unlocking personal");
+		Check(vm.Entries.All(e => e.Owner == vm), "nothing read from the locked one");
+
+		// Clicking it shows the form for it; it opens there
+		vm.SelectedNav = vm.Nav.First(n => n.Slot == vm.Slots[1]);
+		v = AddForm(w) ?? throw new TestException("no form for the locked database");
+		Check(TextOf(v, "Heading") == "Unlock team" && !Find<Avalonia.Controls.Shapes.Path>(v, "ChevronIcon").IsVisible, "the locked database's form: " + TextOf(v, "Heading") + " " + Find<Avalonia.Controls.Shapes.Path>(v, "ChevronIcon").IsVisible);
+		vm.SelectedNav = vm.Nav[0];
+		Check(AddForm(w) == null, "moving away doesn't leave the form");
+		vm.SelectedNav = vm.Nav.First(n => n.Slot == vm.Slots[1]);
+		Unlock(AddForm(w)!, TeamMaster);
+		await Until(() => vm.Slots[1].IsOpen, "team didn't open from the sidebar");
+		Check(vm.Entries.Count == 2 && vm.Entries.Select(e => e.DatabaseLabel).ToHashSet().SetEquals(new[] { "Team – Acme" }), "team's entries, labelled");
+
+		// Closing it: saved first, then gone, and not put back next time
+		vmTeam = vm.Slots[1].Vm!;
+		vmTeam.AutoSave = false;
+		vmTeam.Database.RootGroup.AddEntry(NewEntry("Late change"), true);
+		vm.Changed(vmTeam);
+		Task tClose = Run(w, "CloseOtherAsync", vm.Slots[1]);
+		Window d = await Dialog(w);
+		Check(d.Title == "Save changes?", "unsaved changes not asked about: " + d.Title);
+		d.Close("Save");
+		await tClose;
+		Check(vm.Slots.Count == 1 && !vm.IsMulti && !vmTeam.Database.IsOpen && vm.StatusMessage == "Team – Acme is closed.", "closed");
+		Check(TeamTitles(strTeam).Contains("Late change") && !s.OpenBeside.ContainsKey(Path.GetFullPath(strPersonal)), "saved, and forgotten");
+		Check(vm.Nav.All(n => n.Kind != NavKind.Database) && vm.LockLabel == "Lock", "back to one database");
+
+		// Cancel takes away the place made for it
+		await Run(w, "OpenAnotherAsync", strTeam);
+		Call(AddForm(w)!, "OnSwitchMode", null, new Avalonia.Interactivity.RoutedEventArgs());
+		Check(vm.Slots.Count == 1 && AddForm(w) == null && vm.SelectedNav == vm.Nav[0], "cancel");
+
+		// Undo in the message closes it again
+		await Run(w, "OpenAnotherAsync", strTeam);
+		Unlock(AddForm(w)!, TeamMaster);
+		await Until(() => vm.Slots.Count == 2 && vm.Slots[1].IsOpen, "team didn't open");
+		Check(vm.Undo(), "no undo");
+		await Until(() => vm.Slots.Count == 1, "undo didn't close it");
+		await CloseWindow(w);
+	}
+
+	/// <summary>New database from the Database menu: made and opened beside the first.</summary>
+	private static async Task NewSecondDatabase()
+	{
+		(MainWindow w, DatabaseViewModel vm, _) = await OpenWindow(Create("personal-new"));
+		string strNew = Path.Combine(g_strDir, "made-beside.kdbx");
+		Call(w, "ShowAddForm", null, true, false);
+		UnlockView v = AddForm(w) ?? throw new TestException("no form");
+		Check(TextOf(v, "Heading") == "Create another database" && (string?)Find<Button>(v, "PrimaryButton").Content == "Create and add", "create form");
+		Call(v, "SelectDatabase", strNew);
+		Find<TextBox>(v, "ConfirmBox").Text = TeamMaster;
+		Unlock(v, TeamMaster);
+		await Until(() => vm.Slots.Count == 2 && vm.Slots[1].IsOpen, "new database not added");
+		Check(File.Exists(strNew) && vm.Slots[1].Name == "made-beside" && vm.SelectedNav?.Slot == vm.Slots[1], "created and selected");
+		var pdCheck = new PwDatabase();
+		pdCheck.Open(KeePassLib.Serialization.IOConnectionInfo.FromPath(strNew), Key(TeamMaster), null);
+		pdCheck.Close();
+		await CloseWindow(w);
+	}
+	/// <summary>Opens the team's database beside the window's first one, as the user would.</summary>
+	private static async Task<DatabaseViewModel> OpenTeam(MainWindow w, DatabaseViewModel vm, string strTeam)
+	{
+		await Run(w, "OpenAnotherAsync", strTeam);
+		Unlock(AddForm(w) ?? throw new TestException("no form"), TeamMaster);
+		await Until(() => vm.Slots.Any(s => s.IsPath(strTeam) && s.IsOpen), "team didn't open");
+		return vm.Slots.First(s => s.IsPath(strTeam)).Vm!;
+	}
+
+	/// <summary>Step 2, the harder cases: the team's file changed by a teammate
+	/// is merged into the team's database, named; auto-lock with the team's
+	/// changes unsaved keeps both open behind the lock screen.</summary>
+	private static async Task SecondDatabaseConflictsAndLock()
+	{
+		string strPersonal = Create("personal-c"), strTeam = CreateTeam("team-c");
+		(MainWindow w, DatabaseViewModel vm, _) = await OpenWindow(strPersonal);
+		DatabaseViewModel vmTeam = await OpenTeam(w, vm, strTeam);
+
+		// A teammate saves the shared file; then a change here finds it
+		var pd = new PwDatabase();
+		pd.Open(KeePassLib.Serialization.IOConnectionInfo.FromPath(strTeam), Key(TeamMaster), null);
+		pd.RootGroup.AddEntry(NewEntry("From a teammate"), true);
+		pd.Save(null);
+		pd.Close();
+		vmTeam.Database.RootGroup.AddEntry(NewEntry("From here"), true);
+		vm.Changed(vmTeam);
+		Window d = await Dialog(w);
+		Check(d.Title == "This file was changed somewhere else" &&
+			d.GetVisualDescendants().OfType<TextBlock>().Any(t => (t.Text ?? "").Contains("team-c.kdbx")), "the question names the team's file");
+		d.Close("Merge");
+		await Until(() => !vmTeam.IsModified, "not merged and saved");
+		Check(TeamTitles(strTeam).IsSupersetOf(new[] { "From a teammate", "From here" }), "merged");
+		Check(!Titles(strPersonal).Contains("From here") && !vm.IsModified, "personal untouched");
+
+		// Auto-lock with the team's change not saved: both stay open behind the lock screen
+		vmTeam.AutoSave = false;
+		vmTeam.Database.RootGroup.AddEntry(NewEntry("Unsaved"), true);
+		vm.Changed(vmTeam);
+		await LockUnattended(w);
+		Check(Host(w) is UnlockView && vm.Database.IsOpen && vmTeam.Database.IsOpen && vmTeam.IsModified, "covered, both kept");
+		Unlock((UnlockView)Host(w)!, TeamMaster);
+		Check(Host(w) is UnlockView, "the team's password resumes the window");
+		Unlock((UnlockView)Host(w)!, Master);
+		await Until(() => Host(w) is DatabaseView, "not resumed");
+		Check(vm.Slots[1].Vm == vmTeam && vmTeam.IsModified, "the team's change is still there");
+		await vmTeam.SaveAsync();
+
+		// Saved: auto-lock now closes both
+		await LockUnattended(w);
+		await Until(() => !vmTeam.Database.IsOpen && !vm.Database.IsOpen, "auto-lock left a database open");
+		Check(TeamTitles(strTeam).Contains("Unsaved"), "saved");
+		await CloseWindow(w);
+	}
 }

@@ -35,6 +35,72 @@ public partial class UnlockView : UserControl
 	/// <summary>Raised in place of Unlocked by a screen that covers an open database.</summary>
 	public event Action? Resumed;
 
+	/// <summary>The form opening another database was cancelled.</summary>
+	public event Action? Cancelled;
+
+	/// <summary>Why a file can't be opened here (it's open already), or null.</summary>
+	public Func<string, string?>? CheckPath { get; set; }
+
+	// ---- Opening another database in the window ------------------------
+
+	private sealed class InPlace
+	{
+		public required string HomeName;
+		public bool FixedPath, OfferRemember;
+		public string? Heading, Sub, Button;
+	}
+	private InPlace? m_inPlace;
+	private KeePassLib.Security.ProtectedString? m_psTyped;
+
+	/// <summary>Makes this the form that opens another database beside
+	/// strHomeName, in place of the entry list: no brand panel, Cancel in
+	/// place of "New to Lockwren?". bFixedPath: only that database (a locked
+	/// one in the sidebar). strHeading, strSub, strButton replace the usual words.</summary>
+	public void ShowInPlace(string strHomeName, string? strPath, bool bCreate = false, bool bFixedPath = false,
+		bool bOfferRemember = false, string? strHeading = null, string? strSub = null, string? strButton = null)
+	{
+		m_inPlace = new InPlace
+		{
+			HomeName = strHomeName, FixedPath = bFixedPath, OfferRemember = bOfferRemember && !bCreate,
+			Heading = strHeading, Sub = strSub, Button = strButton
+		};
+		m_bCreate = bCreate;
+		m_strPath = strPath != null ? Path.GetFullPath(strPath) : null;
+		m_strKeyFile = null; // The first database's key file isn't this one's
+		BrandPanel.IsVisible = false;
+		RootGrid.ColumnDefinitions[0].Width = new GridLength(0);
+		UpdateUi();
+	}
+
+	public bool IsInPlace => m_inPlace != null;
+	public string? SelectedPath => m_strPath;
+
+	/// <summary>"Open it with … from now on" was ticked.</summary>
+	public bool Remember => m_inPlace?.OfferRemember == true && RememberCheck.IsChecked == true;
+
+	/// <summary>The master password just typed, kept only while Unlocked is
+	/// raised and only if Remember is ticked, to save it in the first database.</summary>
+	public KeePassLib.Security.ProtectedString? TypedPassword => m_psTyped;
+
+	/// <summary>The key file used, if any.</summary>
+	public string? KeyFilePath => m_strKeyFile;
+
+	/// <summary>Which databases open with the selected one, shown under the
+	/// picker ("Also opens: Team – Acme"); kept in the settings, as the
+	/// database itself can't be read yet.</summary>
+	private void UpdateAlsoOpens()
+	{
+		List<string>? l = null;
+		if(m_inPlace == null && !m_bCreate && m_strPath != null) m_settings.AlsoOpens.TryGetValue(m_strPath, out l);
+		AlsoOpensText.IsVisible = l is { Count: > 0 };
+		AlsoOpensText.Text = l is { Count: > 0 } ? T("Also opens: {0}", string.Join(", ", l)) : string.Empty;
+	}
+
+	private string PrimaryText(bool bBusy) =>
+		bBusy ? (m_bCreate ? T("Creating…") : T("Unlocking…")) :
+		m_inPlace?.Button ?? (m_inPlace != null ? (m_bCreate ? T("Create and add") : T("Unlock and add")) :
+		m_bCreate ? T("Create database") : T("Unlock"));
+
 	/// <summary>Makes this the lock screen of a database that is still open
 	/// because it has changes that aren't saved yet. fKeyIsRight checks the
 	/// master key against the open database's.</summary>
@@ -96,6 +162,11 @@ public partial class UnlockView : UserControl
 		// opening is lost
 		Loaded += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(() => PasswordBox.Focus(),
 			Avalonia.Threading.DispatcherPriority.Input);
+		// Escape cancels opening another database
+		KeyDown += (_, e) =>
+		{
+			if(e.Key == Avalonia.Input.Key.Escape && m_inPlace != null && !m_bBusy) { e.Handled = true; Cancelled?.Invoke(); }
+		};
 		UpdateUi();
 	}
 
@@ -110,15 +181,28 @@ public partial class UnlockView : UserControl
 		SwitchModeRow.IsVisible = SwitchModeLine.IsVisible = !bCover;
 		DatabaseLabel.Text = m_bCreate ? T("Save as") : T("Database");
 		ConfirmPanel.IsVisible = m_bCreate;
-		PrimaryButton.Content = m_bCreate ? T("Create database") : T("Unlock");
+		PrimaryButton.Content = PrimaryText(false);
 		SwitchModePrompt.Text = m_bCreate ? T("Already have a database?") : T("New to Lockwren?");
 		SwitchModeButton.Content = m_bCreate ? T("Open it instead") : T("Create a database");
+		SwitchModePrompt.IsVisible = m_inPlace == null;
+		RememberPanel.IsVisible = m_inPlace?.OfferRemember == true;
+		if(m_inPlace is InPlace ip)
+		{
+			Heading.Text = ip.Heading ?? (m_bCreate ? T("Create another database") : T("Open another database"));
+			Subheading.Text = ip.Sub ?? (m_bCreate
+				? T("It opens beside {0}. Choose where to save it and pick its master password.", ip.HomeName)
+				: T("It opens beside {0}, and search covers it too. Enter its master password.", ip.HomeName));
+			SwitchModeButton.Content = T("Cancel");
+			RememberText.Text = T("Open it with {0} from now on", ip.HomeName);
+			RememberNote.Text = T("Its master password is saved in {0}, so whoever can open {0} can open this database too.", ip.HomeName);
+		}
+		UpdateAlsoOpens();
 
 		FileNameText.Text = m_strPath != null ? Path.GetFileName(m_strPath)
 			: (m_bCreate ? T("Choose a location…") : T("Choose a database…"));
 		FilePathText.Text = m_strPath != null ? Path.GetDirectoryName(m_strPath)
 			: (m_bCreate ? T("A new .kdbx file") : T("Open a .kdbx file"));
-		ChevronIcon.IsVisible = !m_bCreate && !bCover;
+		ChevronIcon.IsVisible = !m_bCreate && !bCover && m_inPlace?.FixedPath != true;
 
 		KeyFileRow.IsVisible = m_strKeyFile != null;
 		AddKeyFileButton.IsVisible = m_strKeyFile == null;
@@ -167,11 +251,11 @@ public partial class UnlockView : UserControl
 	/// Create mode: straight to the save dialog.</summary>
 	private void OnDatabaseButton(object? sender, RoutedEventArgs e)
 	{
-		if(m_bBusy || m_fResume != null) return;
+		if(m_bBusy || m_fResume != null || m_inPlace?.FixedPath == true) return;
 		if(m_bCreate) { ChooseFileAsync(); return; }
 
 		var menu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
-		foreach(string strRecent in m_settings.RecentDatabases.Where(File.Exists))
+		foreach(string strRecent in m_settings.RecentDatabases.Where(File.Exists).Where(s => CheckPath?.Invoke(s) == null))
 		{
 			var mi = new MenuItem
 			{
@@ -263,6 +347,7 @@ public partial class UnlockView : UserControl
 	private void OnSwitchMode(object? sender, RoutedEventArgs e)
 	{
 		if(m_bBusy) return;
+		if(m_inPlace != null) { Cancelled?.Invoke(); return; }
 		m_bCreate = !m_bCreate;
 		m_strPath = m_bCreate ? null : m_settings.RecentDatabases.FirstOrDefault(File.Exists);
 		PasswordBox.Text = string.Empty;
@@ -287,7 +372,10 @@ public partial class UnlockView : UserControl
 		try { key = BuildKey(strPassword); }
 		catch(Exception ex) { ShowError(T("Couldn't read the key file: {0}", ex.Message)); return; }
 
-		await UnlockWithAsync(m_strPath, key, true);
+		// Saved in the first database only if asked to; otherwise not kept
+		m_psTyped = Remember ? new KeePassLib.Security.ProtectedString(true, strPassword) : null;
+		try { await UnlockWithAsync(m_strPath, key, true); }
+		finally { m_psTyped = null; }
 	}
 
 	/// <summary>Windows Hello or Touch ID gives back the key kept for this
@@ -338,6 +426,8 @@ public partial class UnlockView : UserControl
 			return;
 		}
 
+		if(CheckPath?.Invoke(strPath) is string strCantOpen) { ShowError(strCantOpen); return; }
+
 		if(!m_bCreate && TopLevel.GetTopLevel(this) is Window wOwner)
 		{
 			// A file asking for hours of key derivation, or more memory than there is
@@ -371,8 +461,9 @@ public partial class UnlockView : UserControl
 			return;
 		}
 
-		m_settings.AddRecent(strPath);
-		if(bTyped) m_settings.LastKeyFilePath = m_strKeyFile;
+		// Another database doesn't take the first one's place at the next start
+		m_settings.AddRecent(strPath, m_inPlace == null);
+		if(bTyped && m_inPlace == null) m_settings.LastKeyFilePath = m_strKeyFile;
 		m_settings.Save();
 		if(bTyped) await KeepForQuickUnlockAsync(strPath, key);
 
@@ -467,7 +558,7 @@ public partial class UnlockView : UserControl
 	private void SetBusy(bool b)
 	{
 		m_bBusy = b;
-		PrimaryButton.Content = b ? (m_bCreate ? T("Creating…") : T("Unlocking…")) : (m_bCreate ? T("Create database") : T("Unlock"));
+		PrimaryButton.Content = PrimaryText(b);
 		PasswordBox.IsReadOnly = b;
 		ConfirmBox.IsReadOnly = b;
 	}

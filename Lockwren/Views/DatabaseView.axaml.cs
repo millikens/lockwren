@@ -56,6 +56,7 @@ public partial class DatabaseView : UserControl
 		// Typing a name jumps to it; the list's headings are passed over
 		TypeToFind.Attach(NavList, o => o is NavItem { IsSelectable: true } n ? n.Label : null);
 		TypeToFind.Attach(EntryList);
+		NavList.AddHandler(KeyDownEvent, OnNavKeyDown, RoutingStrategies.Tunnel);
 
 		// The details panel shows the selected entry and edits it in place
 		ShowSelected();
@@ -433,7 +434,7 @@ public partial class DatabaseView : UserControl
 
 	/// <summary>Focuses the selected row, or the first: the list itself can't
 	/// take focus. With no rows, the search box.</summary>
-	private void FocusEntries()
+	internal void FocusEntries()
 	{
 		if(EntryList.ItemCount > 0)
 		{
@@ -518,6 +519,118 @@ public partial class DatabaseView : UserControl
 	private void OnTransfer(object? sender, RoutedEventArgs e)
 	{
 		if(sender is MenuItem { Tag: string strWhat }) TransferRequested?.Invoke(strWhat);
+	}
+
+	// ---- Several databases ---------------------------------------------
+
+	/// <summary>Open another database beside this one: a file's path, or
+	/// null to browse for one.</summary>
+	public event Action<string?>? OpenAnotherRequested;
+	public event Action? NewDatabaseRequested;
+	/// <summary>Close a database opened beside the first one.</summary>
+	public event Action<DatabaseSlot>? CloseRequested;
+
+	/// <summary>Recent databases, for the Database menu.</summary>
+	public Func<IEnumerable<string>>? RecentFiles { get; set; }
+
+	/// <summary>Shows a form (opening another database) in place of the list
+	/// and details, or takes it away with null.</summary>
+	public void ShowForm(Control? c)
+	{
+		FormHost.Content = c;
+		FormHost.IsVisible = c != null;
+		// Out of sight and out of the Tab order while the form is over them
+		ListPane.IsVisible = DetailsPane.IsVisible = c == null;
+	}
+
+	public Control? Form => FormHost.Content as Control;
+
+	private readonly List<object> m_lMenuAdded = new();
+
+	/// <summary>The Database menu starts with opening another database and
+	/// recent files; its other items are for the database in view, named
+	/// when several are open; it ends with closing that one.</summary>
+	private void OnDatabaseMenuOpening(object? sender, EventArgs e)
+	{
+		if(m_vm == null) return;
+		if(sender is not MenuFlyout menu) return;
+		foreach(object o in m_lMenuAdded) menu.Items.Remove(o);
+		m_lMenuAdded.Clear();
+
+		int i = 0;
+		void Insert(object o, bool bAtEnd = false)
+		{
+			if(bAtEnd) menu.Items.Add(o);
+			else menu.Items.Insert(i++, o);
+			m_lMenuAdded.Add(o);
+		}
+		MenuItem Item(string strHeader, Avalonia.Media.Geometry? icon, Action a)
+		{
+			var mi = new MenuItem { Header = strHeader };
+			if(icon != null) mi.Icon = new Avalonia.Controls.Shapes.Path { Data = icon, Classes = { "icon" } };
+			mi.Click += (_, _) => a();
+			return mi;
+		}
+
+		Insert(Item(T("Open another database…"), Icons.Database, () => OpenAnotherRequested?.Invoke(null)));
+		Insert(Item(T("New database…"), Icons.Plus, () => NewDatabaseRequested?.Invoke()));
+		foreach(string strRecent in (RecentFiles?.Invoke() ?? Enumerable.Empty<string>())
+			.Where(s => !m_vm.Slots.Any(slot => slot.IsPath(s))).Take(4))
+		{
+			var mi = new MenuItem
+			{
+				Header = new StackPanel
+				{
+					Children =
+					{
+						new TextBlock { Text = Path.GetFileName(strRecent), TextTrimming = TextTrimming.CharacterEllipsis },
+						new TextBlock { Text = Path.GetDirectoryName(strRecent), Classes = { "caption" }, TextTrimming = TextTrimming.PathSegmentEllipsis, MaxWidth = 300 }
+					}
+				}
+			};
+			// Screen readers get the file's name, not the panel's
+			AutomationProperties.SetName(mi, Path.GetFileName(strRecent));
+			string strPath = strRecent;
+			mi.Click += (_, _) => OpenAnotherRequested?.Invoke(strPath);
+			Insert(mi);
+		}
+		Insert(new Separator());
+
+		// With several open, the items below are for the one in view: say which
+		if(m_vm.IsMulti)
+			Insert(new MenuItem { Header = m_vm.CurrentDatabase.DatabaseName, IsEnabled = false, FontWeight = FontWeight.SemiBold });
+
+		DatabaseSlot? slot = m_vm.SlotOf(m_vm.CurrentDatabase);
+		if(slot != null && slot != m_vm.Slots[0])
+		{
+			Insert(new Separator(), true);
+			Insert(Item(T("Close {0}", slot.Name), null, () => CloseRequested?.Invoke(slot)), true);
+		}
+	}
+
+	/// <summary>The chevron on a database's row folds its groups away or shows them.</summary>
+	private void OnToggleSection(object? sender, PointerPressedEventArgs e)
+	{
+		e.Handled = true;
+		if(m_vm != null && (sender as Control)?.DataContext is NavItem { Slot: DatabaseSlot slot }) ToggleSection(slot);
+	}
+
+	private void ToggleSection(DatabaseSlot slot)
+	{
+		if(m_vm == null) return;
+		m_vm.ToggleExpanded(slot);
+		Announcer.Say(NavList, slot.IsExpanded ? T("Groups in {0} shown", slot.Name) : T("Groups in {0} hidden", slot.Name), false);
+	}
+
+	/// <summary>Left and Right on a database's row fold and unfold it, as in a tree.</summary>
+	private void OnNavKeyDown(object? sender, KeyEventArgs e)
+	{
+		if(m_vm?.SelectedNav is not { Kind: NavKind.Database, Slot: { IsOpen: true } slot }) return;
+		if((e.Key == Key.Left && slot.IsExpanded) || (e.Key == Key.Right && !slot.IsExpanded))
+		{
+			ToggleSection(slot);
+			e.Handled = true;
+		}
 	}
 
 	private async void OnCopyUrl(object? sender, RoutedEventArgs e)
@@ -875,7 +988,23 @@ public partial class DatabaseView : UserControl
 			menu.Items.Add(mi);
 		}
 
-		if(nav?.Kind == NavKind.Group && nav.Group != null)
+		if(nav is { Kind: NavKind.Database, Slot: DatabaseSlot slot })
+		{
+			m_vm.SelectedNav = nav;
+			if(!slot.IsOpen) Add(T("Unlock…"), () => { m_vm.SelectedNav = nav; return Task.CompletedTask; });
+			else
+			{
+				PwGroup pgTop = slot.Vm!.Database.RootGroup;
+				Add(T("New group…"), () => NewGroupAsync(pgTop));
+				Add(slot.IsExpanded ? T("Hide groups") : T("Show groups"), () => { ToggleSection(slot); return Task.CompletedTask; });
+			}
+			if(slot != m_vm.Slots[0])
+			{
+				menu.Items.Add(new Separator());
+				Add(T("Close {0}", slot.Name), () => { CloseRequested?.Invoke(slot); return Task.CompletedTask; });
+			}
+		}
+		else if(nav?.Kind == NavKind.Group && nav.Group != null)
 		{
 			PwGroup pg = nav.Group;
 			m_vm.SelectedNav = nav;

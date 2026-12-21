@@ -42,7 +42,7 @@ public sealed class NavItem : ObservableObject
 	public bool CanExpand => IsDatabase && Slot?.IsOpen == true;
 	public Geometry ExpandIcon => IsExpanded ? Icons.ChevronDown : Icons.ChevronRight;
 	/// <summary>What the fold button says, for screen readers and as its tip.</summary>
-	public string ExpandLabel => IsExpanded ? T("Hide {0}'s groups", Label) : T("Show {0}'s groups", Label);
+	public string ExpandLabel => IsExpanded ? T("Hide groups in {0}", Label) : T("Show groups in {0}", Label);
 
 	private bool m_bDropTarget;
 	public bool IsDropTarget

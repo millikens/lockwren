@@ -134,6 +134,9 @@ internal static partial class Program
 		await Test("Input methods can't read a hidden password", InputMethods);
 		await Test("Toolkit: sizes, bus addresses and network paths are checked", Toolkit);
 		await Test("With one database open, the sidebar, saving and undo are as before", OneDatabaseAsBefore);
+		await Test("Databases: a second opens beside the first, each with its own password and file, and Lock all locks both", OpenSecondDatabase);
+		await Test("Databases: a new one is made and opened beside the first", NewSecondDatabase);
+		await Test("Databases: a teammate's change is merged into the team's, and auto-lock keeps unsaved changes in either", SecondDatabaseConflictsAndLock);
 		if(bClipboard)
 		{
 			await Test("Ctrl+C in a text box is kept out of history and cleared", ClipboardFromTextBox);
