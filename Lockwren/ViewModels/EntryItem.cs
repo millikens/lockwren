@@ -38,6 +38,13 @@ public sealed class EntryItem
 	public string? ExpiryText { get; }
 	public bool IsReused { get; set; }
 
+	/// <summary>The database the entry is in.</summary>
+	public DatabaseViewModel? Owner { get; internal set; }
+
+	/// <summary>The database's name, shown in the list when more than one is open.</summary>
+	public string? DatabaseLabel { get; internal set; }
+	public bool ShowDatabaseLabel => DatabaseLabel != null;
+
 	/// <summary>Equal for equal passwords. Only set while the list is being
 	/// built, to find reused passwords.</summary>
 	internal string? PasswordTag { get; set; }

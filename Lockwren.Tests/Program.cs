@@ -34,6 +34,7 @@ internal static partial class Program
 
 		if(OperatingSystem.IsWindows()) SystemLibraries.Protect();
 		bool bPrivate = args.Contains("--child");
+		g_strOnly = args.FirstOrDefault(a => a.StartsWith("--only=", StringComparison.Ordinal))?[7..];
 		g_strDir = Directory.CreateTempSubdirectory("kptests_").FullName;
 		AppSettings.FilePath = Path.Combine(g_strDir, "settings.json");
 		QuickUnlock.FilePath = Path.Combine(g_strDir, "quick-unlock.json");
@@ -132,6 +133,7 @@ internal static partial class Program
 		await Test("Typing in a list goes to the row that starts with it", TypingInLists);
 		await Test("Input methods can't read a hidden password", InputMethods);
 		await Test("Toolkit: sizes, bus addresses and network paths are checked", Toolkit);
+		await Test("With one database open, the sidebar, saving and undo are as before", OneDatabaseAsBefore);
 		if(bClipboard)
 		{
 			await Test("Ctrl+C in a text box is kept out of history and cleared", ClipboardFromTextBox);
@@ -2111,8 +2113,12 @@ internal static partial class Program
 		Avalonia.Media.Color.Parse("#1C5E75"), Avalonia.Media.Color.Parse("#676767"), Avalonia.Media.Color.Parse("#903909"),
 		Avalonia.Media.Color.Parse("#FFF5E3"), Avalonia.Media.Color.Parse("#FFFAEF"), Avalonia.Media.Color.Parse("#3D3D3D"));
 
+	// --only=text runs just the tests whose names contain it
+	private static string? g_strOnly;
+
 	private static async Task Test(string strName, Func<Task> f)
 	{
+		if(g_strOnly != null && !strName.Contains(g_strOnly, StringComparison.OrdinalIgnoreCase)) return;
 		try { await f(); ++g_nPassed; Console.WriteLine("ok    " + strName); }
 		catch(SkipException ex) { ++g_nSkipped; Console.WriteLine($"SKIP  {strName}: {ex.Message}"); }
 		catch(Exception ex) { ++g_nFailed; Console.WriteLine($"FAIL  {strName}: {(ex is TestException ? ex.Message : ex)}"); }
