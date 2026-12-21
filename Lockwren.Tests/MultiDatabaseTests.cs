@@ -422,8 +422,13 @@ internal static partial class Program
 	/// language with long words.</summary>
 	private static async Task CommandBarFitsSecondDatabase()
 	{
-		string strPersonal = Create("personal-fit"), strTeam = CreateTeam("team-fit");
-		Lang.Load("de");
+		foreach(string strLang in new[] { "de", "el" }) await CommandBarFits(strLang);
+	}
+
+	private static async Task CommandBarFits(string strLang)
+	{
+		string strPersonal = Create("personal-fit-" + strLang), strTeam = CreateTeam("team-fit-" + strLang);
+		Lang.Load(strLang);
 		try
 		{
 			(MainWindow w, DatabaseViewModel vm, _) = await OpenWindow(strPersonal);
@@ -438,10 +443,12 @@ internal static partial class Program
 			Point? pButtons = buttons.TranslatePoint(new Point(buttons.Bounds.Width, 0), bar);
 			Point? pSearch = search.TranslatePoint(new Point(0, 0), bar);
 			Point? pEnd = search.TranslatePoint(new Point(search.Bounds.Width, 0), bar);
-			Check(vm.LockLabel == "Alle sperren", "not in German: " + vm.LockLabel);
+			Check(vm.LockLabel == Lang.T("Lock all") && vm.LockLabel != "Lock all", "not translated: " + vm.LockLabel);
+			var lockButton = buttons.GetVisualDescendants().OfType<Button>().First(b => b.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == vm.LockLabel));
+			Check(Avalonia.Automation.AutomationProperties.GetName(lockButton) == vm.LockLabel, "Lock all has no name for screen readers");
 			Check(pButtons != null && pSearch != null && pEnd != null && pButtons.Value.X <= pSearch.Value.X + 0.5 &&
 				pEnd.Value.X <= bar.Bounds.Width + 0.5,
-				$"doesn't fit: buttons end at {pButtons?.X:0}, search from {pSearch?.X:0} to {pEnd?.X:0}, bar {bar.Bounds.Width:0}");
+				$"{strLang}: doesn't fit: buttons end at {pButtons?.X:0}, search from {pSearch?.X:0} to {pEnd?.X:0}, bar {bar.Bounds.Width:0}");
 			await CloseWindow(w);
 		}
 		finally { Lang.Load("en"); }
