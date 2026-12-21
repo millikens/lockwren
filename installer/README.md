@@ -127,11 +127,12 @@ which finds no Lockwren to answer.
 1. Make a free individual developer account on the Microsoft Store
    developer site (**Get started for free**). Microsoft checks
    an ID and a selfie.
-2. Reserve the name **Lockwren**. Under **Product identity**, copy
-   `Package/Identity/Name`, `Package/Identity/Publisher` and
-   `Package/Properties/PublisherDisplayName` into the defaults at the top of
-   `windows/make-msix.ps1`. Until then it uses placeholders, which the Store
-   refuses.
+2. Reserve the app's name. Done: "Lockwren" was taken, so it's **Lockwren
+   Password Manager** (Store ID 9NB09HKF92HL,
+   https://apps.microsoft.com/detail/9NB09HKF92HL once published). Its
+   **Product identity** values are the defaults at the top of
+   `windows/make-msix.ps1`, and the manifest's `DisplayName` is that name.
+   Start and the taskbar still say "Lockwren".
 3. Fill in the listing: description, screenshots, the privacy policy
    (https://lockwren.org/privacy.html), and in the licence terms the GPL-2.0
    with a link to the source.
