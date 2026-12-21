@@ -104,6 +104,7 @@ internal static partial class Program
 		yield return ("database menu, several databases", ShotDatabaseMenuMulti);
 		yield return ("a database that didn't open", ShotAutoOpenFailed);
 		yield return ("opening a database on another computer", ShotAutoOpenNetwork);
+		yield return ("browser saving to one of several databases", ShotBrowserSaveTo);
 	}
 
 	/// <summary>The four pictures in the README, without marks:
@@ -724,5 +725,14 @@ internal static partial class Program
 		Window d = await Dialog(w);
 		await Settle();
 		await Render(d, "auto-open-network");
+	}
+	/// <summary>A browser saving a new login, with two databases open.</summary>
+	private static async Task ShotBrowserSaveTo()
+	{
+		(MainWindow w, DatabaseViewModel vm) = await OpenSampleWithTeam();
+		_ = ((IBrowserHost)w).ChooseDatabaseAsync("shop.example.com");
+		Window d = await Dialog(w);
+		await Settle();
+		await Render(d, "browser-save-to");
 	}
 }

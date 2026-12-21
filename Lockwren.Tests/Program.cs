@@ -128,6 +128,8 @@ internal static partial class Program
 		await Test("Uninstalling takes Lockwren out of the browsers and puts KeePassXC back", BrowserUninstall);
 		await Test("Passkeys register and sign in as websites check them", BrowserPasskeys);
 		await Test("A browser goes through the proxy to the real window and its questions", BrowserRealWindow);
+		await Test("Browsers: logins come from every connected database, marked, and saves go where chosen", BrowserSeveralDatabases);
+		await Test("Browsers: the window asks where a login goes, and auto-type covers every database", BrowserAndAutoTypeInWindow);
 		await Test("Accessibility tools aren't told a hidden password", Accessibility);
 		await Test("Screen readers are told errors and notices as they appear", Announcements);
 		await Test("Typing in a list goes to the row that starts with it", TypingInLists);

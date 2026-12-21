@@ -1,4 +1,5 @@
 using KeePassLib;
+using Lockwren.ViewModels;
 using Lockwren.Services;
 using Lockwren.Views;
 using static Lockwren.Services.Lang;
@@ -61,8 +62,8 @@ public partial class MainWindow : IBrowserHost
 	}
 
 	private Task ShowBrowserSettingsAsync() =>
-		BrowserDialogs.ShowSettingsAsync(this, m_settings, m_cover == null ? m_vm?.Database : null, SetBrowserIntegration,
-			() => ((IBrowserHost)this).Changed(), m_strBrowserProblem, () => m_browserProtocol?.ForgetUnknown());
+		BrowserDialogs.ShowSettingsAsync(this, m_settings, m_cover == null ? m_vm?.CurrentDatabase.Database : null, SetBrowserIntegration,
+			() => { if(m_vm?.CurrentDatabase.Database is PwDatabase pd) ((IBrowserHost)this).Changed(pd); }, m_strBrowserProblem, () => m_browserProtocol?.ForgetUnknown());
 
 	/// <summary>Tells connected browsers when the database locks or
 	/// unlocks, so the extension updates its icon and logins.</summary>
@@ -110,7 +111,41 @@ public partial class MainWindow : IBrowserHost
 
 	// ---- IBrowserHost ----------------------------------------------------
 
-	PwDatabase? IBrowserHost.Database => m_cover == null && m_nBusy == 0 ? m_vm?.Database : null;
+	PwDatabase? IBrowserHost.Database => m_cover == null && m_nBusy == 0 ? m_vm?.CurrentDatabase.Database : null;
+
+	IReadOnlyList<PwDatabase> IBrowserHost.Databases =>
+		m_cover == null && m_nBusy == 0 ? OpenVms.Select(v => v.Database).ToList() : Array.Empty<PwDatabase>();
+
+	string IBrowserHost.NameOf(PwDatabase pd) => VmOf(pd)?.DatabaseName ?? string.Empty;
+
+	private DatabaseViewModel? VmOf(PwDatabase pd) => OpenVms.FirstOrDefault(v => v.Database == pd);
+
+	/// <summary>The name of the database an entry is in, while several are open.</summary>
+	private string? DatabaseLabel(PwEntry pe) => m_vm is { IsMulti: true } ? m_vm.OwnerOf(pe).DatabaseName : null;
+
+	/// <summary>Where a login or passkey the browser saves goes, with several
+	/// databases open: asked each time, the last choice for the site (else the
+	/// last one anywhere) first.</summary>
+	Task<PwDatabase?> IBrowserHost.ChooseDatabaseAsync(string strHost) => AskForBrowserAsync(async () =>
+	{
+		List<DatabaseViewModel> l = OpenVms.ToList();
+		string? strLast = m_settings.BrowserSaveTo.TryGetValue(strHost, out string? s) ? s :
+			m_settings.BrowserSaveTo.TryGetValue("*", out s) ? s : null;
+		DatabaseViewModel? vmFirst = l.FirstOrDefault(v => strLast != null && DatabaseSlot.SamePath(v.FilePath, strLast));
+		if(vmFirst != null) { l.Remove(vmFirst); l.Insert(0, vmFirst); }
+		// Names as buttons; two the same get their file's name too
+		string Label(DatabaseViewModel v) => l.Count(x => x.DatabaseName == v.DatabaseName) > 1 ? $"{v.DatabaseName} ({v.FileName})" : v.DatabaseName;
+		string strCancel = T("Don't save");
+		string? strChoice = await Dialogs.AskAsync(this, T("Save in which database?"),
+			T("The browser wants to save a login for {0}. Choose the database it goes in.", Quote(strHost)),
+			l.Select(Label).Append(strCancel).ToArray());
+		DatabaseViewModel? vm = l.FirstOrDefault(v => Label(v) == strChoice);
+		if(vm == null || !IsOpen(vm)) return null;
+		m_settings.BrowserSaveTo[strHost] = vm.FilePath;
+		m_settings.BrowserSaveTo["*"] = vm.FilePath;
+		m_settings.Save();
+		return vm.Database;
+	}, (PwDatabase?)null);
 
 	void IBrowserHost.RequestUnlock()
 	{
@@ -122,7 +157,7 @@ public partial class MainWindow : IBrowserHost
 
 	Task<string?> IBrowserHost.AskConnectionNameAsync() => AskForBrowserAsync(() => Dialogs.PromptAsync(this, T("Connect a browser?"),
 		T("A program on this computer, presenting itself as the KeePassXC-Browser extension, wants to connect to {0}. If you just chose Connect in the extension, give it a name you'll recognise, such as the browser and computer. Otherwise, cancel.",
-			m_vm?.FileName),
+			m_vm?.CurrentDatabase.FileName),
 		string.Empty, T("Connect")), null);
 
 	Task<bool> IBrowserHost.ConfirmReplaceConnectionAsync(string strName) => AskForBrowserAsync(async () =>
@@ -134,7 +169,7 @@ public partial class MainWindow : IBrowserHost
 	}, false);
 
 	Task<(IReadOnlyList<PwEntry> Allowed, bool Remember)> IBrowserHost.AskAccessAsync(string strHost, string? strFormHost, IReadOnlyList<PwEntry> l) =>
-		AskForBrowserAsync(() => BrowserDialogs.AskAccessAsync(this, strHost, strFormHost, l), ((IReadOnlyList<PwEntry>)Array.Empty<PwEntry>(), false));
+		AskForBrowserAsync(() => BrowserDialogs.AskAccessAsync(this, strHost, strFormHost, l, DatabaseLabel), ((IReadOnlyList<PwEntry>)Array.Empty<PwEntry>(), false));
 
 	/// <summary>Text from a website or a database, fit to quote: one line, not too long.</summary>
 	internal static string Quote(string s, int nMax = 80)
@@ -201,7 +236,7 @@ public partial class MainWindow : IBrowserHost
 		}, (false, null));
 
 	Task<Passkey?> IBrowserHost.ChoosePasskeyAsync(string strRpId, string strHost, IReadOnlyList<Passkey> l) =>
-		AskForBrowserAsync(() => BrowserDialogs.PickPasskeyAsync(this, Site(strRpId, strHost), l), null);
+		AskForBrowserAsync(() => BrowserDialogs.PickPasskeyAsync(this, Site(strRpId, strHost), l, DatabaseLabel), null);
 
 	Task IBrowserHost.ShowPasskeyExistsAsync(string strRpId, string strHost) =>
 		AskForBrowserAsync(async () =>
@@ -212,10 +247,10 @@ public partial class MainWindow : IBrowserHost
 			return true;
 		}, false);
 
-	void IBrowserHost.Changed()
+	void IBrowserHost.Changed(PwDatabase pd)
 	{
-		if(m_vm == null) return;
-		m_vm.IsModified = true;
+		if(m_vm == null || VmOf(pd) is not DatabaseViewModel vm) return;
+		m_vm.Changed(vm);
 		if(!m_vm.IsEditing) m_vm.Reload();
 	}
 
@@ -228,7 +263,7 @@ public partial class MainWindow : IBrowserHost
 		// mustn't go to whatever other program happens to be in front
 		IntPtr hTarget = WinAutoType.Target;
 		if(hTarget == IntPtr.Zero || !WinAutoType.IsBrowser(hTarget)) return;
-		var l = BrowserUrl.Find(m_vm.Database, strSearch, false)
+		var l = OpenVms.SelectMany(v => BrowserUrl.Find(v.Database, strSearch, false))
 			.Where(AutoTypeSequence.IsEnabled)
 			.Select(pe => new AutoTypeCandidate(pe, AutoTypeSequence.For(pe))).ToList();
 		_ = AutoTypeMatchingAsync(m_vm, m_view, hTarget, l);

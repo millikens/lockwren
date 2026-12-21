@@ -79,7 +79,8 @@ public partial class MainWindow
 	private async Task AutoTypeMatchingAsync(DatabaseViewModel vm, DatabaseView view, IntPtr hTarget, List<AutoTypeCandidate>? lFound = null)
 	{
 		string strTitle = WinAutoType.GetWindowTitle(hTarget);
-		List<AutoTypeCandidate> l = lFound ?? AutoTypeMatch.Find(vm.Database, strTitle);
+		// Every open database (issue #29)
+		List<AutoTypeCandidate> l = lFound ?? OpenVms.SelectMany(v => AutoTypeMatch.Find(v.Database, strTitle)).ToList();
 		if(l.Count == 0)
 		{
 			BringToFront();
@@ -91,7 +92,7 @@ public partial class MainWindow
 		if(c == null)
 		{
 			BringToFront();
-			c = await AutoTypePickDialog.ShowAsync(this, strTitle, WinAutoType.ProgramName(hTarget), l, m_autoTypeTrust);
+			c = await AutoTypePickDialog.ShowAsync(this, strTitle, WinAutoType.ProgramName(hTarget), l, m_autoTypeTrust, DatabaseLabel);
 			if(c == null || m_vm != vm || m_view != view || m_cover != null) return; // Cancelled, or locked meanwhile
 			if(!WinAutoType.Exists(hTarget)) { vm.StatusMessage = T("The window to type into has closed."); return; }
 			if(WinAutoType.GetWindowTitle(hTarget) != strTitle)
