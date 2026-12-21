@@ -85,10 +85,12 @@ public static class SharedMerge
 		return a.EqualsEntry(b, Content, MemProtCmpMode.None);
 	}
 
-	/// <summary>KeePassLib merges history by time, and two versions from the
-	/// same second (the file keeps no finer) take one place: one of them is
-	/// dropped. Each version that went missing so is put back in the
-	/// history, at a second of its own, so that it can't collide again.</summary>
+	/// <summary>KeePassLib merges history by time: two versions from the same
+	/// second (the file keeps no finer) take one place, and one is dropped,
+	/// while one version at two times is kept twice, and the copies push
+	/// real versions out of the history once it's full. So the history of
+	/// each entry that was merged is made again: every version either side
+	/// had, each once, at its own time, each at a second of its own.</summary>
 	private static void KeepEveryVersion(PwDatabase pd, Dictionary<PwUuid, List<PwEntry>> dAll)
 	{
 		if(dAll.Count == 0) return;
@@ -96,24 +98,32 @@ public static class SharedMerge
 		foreach(KeyValuePair<PwUuid, List<PwEntry>> kv in dAll)
 		{
 			if(!dNow.TryGetValue(kv.Key, out PwEntry? pe)) continue; // Deleted
-			var lHave = new List<PwEntry> { pe };
-			foreach(PwEntry h in pe.History) lHave.Add(h);
+			var lKeep = new List<PwEntry>();
+			foreach(PwEntry h in pe.History)
+				if(!lKeep.Any(k => k.EqualsEntry(h, Content, MemProtCmpMode.None))) lKeep.Add(h);
 			foreach(PwEntry v in kv.Value)
 			{
-				if(lHave.Any(p => p.EqualsEntry(v, Content, MemProtCmpMode.None))) continue;
-				var seconds = new HashSet<DateTime>(lHave.Select(p => WholeSecond(p.LastModificationTime)));
-				DateTime dt = WholeSecond(v.LastModificationTime);
-				DateTime dtNewest = WholeSecond(pe.LastModificationTime).AddSeconds(-1);
-				if(dt > dtNewest) dt = dtNewest; // History is older than what's current
-				while(seconds.Contains(dt)) dt = dt.AddSeconds(-1);
-
+				// Each side's current version is either what's current now or belongs in the history
+				if(pe.EqualsEntry(v, Content, MemProtCmpMode.None) || lKeep.Any(k => k.EqualsEntry(v, Content, MemProtCmpMode.None))) continue;
 				PwEntry peBack = v.CloneDeep();
 				peBack.History.Clear();
-				peBack.LastModificationTime = dt;
-				uint i = 0;
-				while(i < pe.History.UCount && pe.History.GetAt(i).LastModificationTime < dt) ++i;
-				pe.History.Insert(i, peBack);
-				lHave.Add(peBack);
+				lKeep.Add(peBack);
+			}
+
+			// Oldest first, as KeePass keeps it; none sharing a second
+			lKeep.Sort((a, b) => a.LastModificationTime.CompareTo(b.LastModificationTime));
+			var seconds = new HashSet<DateTime>();
+			pe.History.Clear();
+			foreach(PwEntry h in lKeep)
+			{
+				DateTime dt = WholeSecond(h.LastModificationTime);
+				if(seconds.Contains(dt))
+				{
+					while(seconds.Contains(dt)) dt = dt.AddSeconds(1);
+					h.LastModificationTime = dt;
+				}
+				seconds.Add(dt);
+				pe.History.Add(h);
 			}
 		}
 	}

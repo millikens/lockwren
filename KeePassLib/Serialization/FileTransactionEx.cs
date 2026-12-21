@@ -45,6 +45,24 @@ namespace KeePassLib.Serialization
 		private IOConnectionInfo m_iocTemp;
 		private IOConnectionInfo m_iocTxfMidFallback = null; // Null <=> TxF not used
 
+#if NET
+		// KeePassLibCore: where the file being replaced is moved, if anywhere
+		private string m_strKeepReplacedAs = null;
+
+		/// <summary>
+		/// KeePassLibCore: if set, the commit moves the file it replaces to
+		/// this path (see ReplaceKeeping), so that the caller can
+		/// check it was the version it expected: a save made by someone else
+		/// in the last moment would otherwise be replaced unseen. Where that
+		/// can't be done, the file is replaced as usual and nothing is kept.
+		/// </summary>
+		public string KeepReplacedAs
+		{
+			get { return m_strKeepReplacedAs; }
+			set { m_strKeepReplacedAs = value; }
+		}
+#endif
+
 		private bool m_bMadeUnhidden = false;
 		private readonly List<IOConnectionInfo> m_lToDelete = new List<IOConnectionInfo>();
 
@@ -294,7 +312,14 @@ namespace KeePassLib.Serialization
 			}
 #endif
 
-			if(!TxfMove())
+			bool bReplaced = false;
+#if NET
+			if((m_strKeepReplacedAs != null) && bBaseExists && m_iocBase.IsLocalFile() && m_iocTemp.IsLocalFile())
+				bReplaced = ReplaceKeeping();
+#endif
+
+			if(bReplaced) { }
+			else if(!TxfMove())
 			{
 #if NET
 				// One step, so there is no moment without a database file
@@ -415,6 +440,43 @@ namespace KeePassLib.Serialization
 			}
 			catch(Exception) { Debug.Assert(false); m_iocTxfMidFallback = null; }
 		}
+
+#if NET
+		/// <summary>KeePassLibCore: replaces the base file, keeping it as
+		/// KeepReplacedAs. In two steps, the old file aside and then the new
+		/// one in its place without replacing anything: if another program
+		/// saves a file there in between, it isn't replaced, and this throws.
+		/// (File.Replace can replace it unseen.) False if the old file can't
+		/// be moved aside; it is then replaced the usual way.</summary>
+		private bool ReplaceKeeping()
+		{
+			string strNew = m_iocTemp.Path;
+			// Both on one drive, for a rename: a TxF temporary file is elsewhere
+			if(m_iocTxfMidFallback != null)
+			{
+				File.Move(strNew, m_iocTxfMidFallback.Path, true);
+				m_iocTemp = m_iocTxfMidFallback;
+				m_iocTxfMidFallback = null;
+				strNew = m_iocTemp.Path;
+			}
+
+			try { File.Move(m_iocBase.Path, m_strKeepReplacedAs, false); }
+			catch(Exception) { return false; }
+
+			try { File.Move(strNew, m_iocBase.Path, false); }
+			catch(Exception)
+			{
+				// Saved by someone else in between: theirs stays, and the caller
+				// finds the old file where it was kept
+				if(File.Exists(m_iocBase.Path)) throw;
+				// Else put the old one back
+				try { File.Move(m_strKeepReplacedAs, m_iocBase.Path, false); }
+				catch(Exception) { Debug.Assert(false); }
+				throw;
+			}
+			return true;
+		}
+#endif
 
 		private bool TxfMove()
 		{

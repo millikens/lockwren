@@ -256,6 +256,7 @@
 	"Unlock {0} in Lockwren": "Unlock {0} in Lockwren",
 	"Enter your master password: {0} asks for it every two weeks, so you don't forget it.": "Enter your master password: {0} asks for it every two weeks, so you don't forget it.",
 	"What {0} kept for this database can't be used any more. Enter the master password to set it up again.": "What {0} kept for this database can't be used any more. Enter the master password to set it up again.",
+	"{0} is being saved somewhere else. Lockwren will try again in a moment.": "{0} is being saved somewhere else. Lockwren will try again in a moment.",
 	"Text": "Text",
 	"{0} not copied: another program is using the clipboard. Try again.": "{0} not copied: another program is using the clipboard. Try again.",
 	"{0} copied · clipboard clears in {1} s": "{0} copied · clipboard clears in {1} s",
@@ -311,6 +312,7 @@
 		"other": "Included {0} changes made elsewhere."
 	},
 	"Couldn't save {0}: {1}": "Couldn't save {0}: {1}",
+	"A version of {0} saved elsewhere at the same moment couldn't be merged. It's kept as {1}.": "A version of {0} saved elsewhere at the same moment couldn't be merged. It's kept as {1}.",
 	"Undone.": "Undone.",
 	"All entries": "All entries",
 	"Nothing matches “{0}”.": "Nothing matches “{0}”.",
