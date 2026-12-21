@@ -112,7 +112,6 @@
 	"Master key changed and saved.": "Ufunguo mkuu umebadilishwa na kuhifadhiwa.",
 	"Save your changes first": "Hifadhi mabadiliko yako kwanza",
 	"Lockwren saves your changes before changing the master key, and that didn't work: {0}": "Lockwren huhifadhi mabadiliko yako kabla ya kubadilisha ufunguo mkuu, na hilo halikufaulu: {0}",
-	"The file was changed somewhere else just now. Try again.": "Faili imebadilishwa mahali pengine sasa hivi. Jaribu tena.",
 	"Changes that couldn't be saved are in “{0}” next to the database, locked with the same master password. Open it to bring them back. The entry that was being edited isn't in it.": "Mabadiliko ambayo hayakuweza kuhifadhiwa yamo katika “{0}” karibu na hifadhidata, yakiwa yamefungwa kwa nenosiri kuu lilelile. Ifungue ili uyarudishe. Ingizo lililokuwa likihaririwa halimo humo.",
 	"Changes that couldn't be saved are in “{0}” next to the database, locked with the same master password. Open it to bring them back.": "Mabadiliko ambayo hayakuweza kuhifadhiwa yamo katika “{0}” karibu na hifadhidata, yakiwa yamefungwa kwa nenosiri kuu lilelile. Ifungue ili uyarudishe.",
 	"Discard": "Tupa",
@@ -131,12 +130,9 @@
 	"Lockwren is still working, for example opening or merging a file. Quit anyway? Changes that aren't saved yet are lost.": "Lockwren bado inafanya kazi, kwa mfano kufungua au kuunganisha faili. Ungependa kuondoka hata hivyo? Mabadiliko ambayo bado hayajahifadhiwa yatapotea.",
 	"Keep working": "Endelea kufanya kazi",
 	"Overwrite": "Andika juu",
-	"This file was changed somewhere else": "Faili hii imebadilishwa mahali pengine",
-	"Another program or device has saved {0} since you opened it. Merging keeps the changes from both. Overwriting replaces the file with what you have here, and what was changed elsewhere is lost.": "Programu au kifaa kingine kimehifadhi {0} tangu ulipoifungua. Kuunganisha hubakiza mabadiliko ya pande zote mbili. Kuandika juu huweka ulicho nacho hapa badala ya faili hiyo, na yaliyobadilishwa kwingine yatapotea.",
 	"Merged and saved.": "Imeunganishwa na kuhifadhiwa.",
 	"Saved.": "Imehifadhiwa.",
 	"Couldn't merge": "Imeshindwa kuunganisha",
-	"The other version uses a different master password or key file. Nothing has been changed.": "Toleo jingine linatumia nenosiri kuu au faili ya ufunguo tofauti. Hakuna kilichobadilishwa.",
 	"The sequence uses “{0}”, which Lockwren can't type yet. Write {1} to type it as a character.": "Mfuatano unatumia “{0}”, ambayo Lockwren bado haiwezi kuiandika. Andika {1} ili kuiandika kama herufi.",
 	"The sequence has a “{0}” without a matching “{1}”. Write {2} to type it.": "Mfuatano una “{0}” isiyo na “{1}” inayolingana nayo. Andika {2} ili kuiandika.",
 	"The sequence has a “{0}” that isn't closed.": "Mfuatano una “{0}” ambayo haijafungwa.",
@@ -769,5 +765,56 @@
 	"It opens beside {0}. Choose where to save it and pick its master password.": "Itafunguka kando ya {0}. Chagua mahali pa kuihifadhi na uchague nenosiri lake kuu.",
 	"It opens beside {0}, and search covers it too. Enter its master password.": "Itafunguka kando ya {0}, na utafutaji utaihusu pia. Weka nenosiri lake kuu.",
 	"Open it with {0} from now on": "Ifungue pamoja na {0} kuanzia sasa",
-	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Nenosiri lake kuu limehifadhiwa katika {0}, kwa hivyo yeyote anayeweza kufungua {0} anaweza kufungua hifadhidata hii pia."
+	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Nenosiri lake kuu limehifadhiwa katika {0}, kwa hivyo yeyote anayeweza kufungua {0} anaweza kufungua hifadhidata hii pia.",
+	"The file was changed somewhere else, and that version couldn't be merged. Try again.": "Faili imebadilishwa mahali pengine, na toleo hilo halikuweza kuunganishwa. Jaribu tena.",
+	"Try again": "Jaribu tena",
+	"Overwriting replaces the file with what you have here, and what was changed elsewhere is lost.": "Kuandika juu huweka ulicho nacho hapa badala ya faili hiyo, na yaliyobadilishwa kwingine yatapotea.",
+	"Couldn't merge the changes made elsewhere": "Imeshindwa kuunganisha mabadiliko yaliyofanywa kwingine",
+	"{0} was saved somewhere else with a different master password or key file, so it can't be merged with your changes. If someone changed the master password, ask them for the new one. Your changes stay here until you decide.": "Faili {0} ilihifadhiwa mahali pengine kwa nenosiri kuu au faili ya ufunguo tofauti, kwa hiyo haiwezi kuunganishwa na mabadiliko yako. Ikiwa mtu amebadilisha nenosiri kuu, mwombe akupe jipya. Mabadiliko yako yatabaki hapa hadi utakapoamua.",
+	"{0} was saved somewhere else, but that version can't be read, so it can't be merged with your changes: {1}": "Faili {0} ilihifadhiwa mahali pengine, lakini toleo hilo halisomeki, kwa hiyo haliwezi kuunganishwa na mabadiliko yako: {1}",
+	"{0} was saved somewhere else with different key settings. {1}\n\nMerge it with your changes anyway?": "Faili {0} ilihifadhiwa mahali pengine kwa mipangilio tofauti ya ufunguo. {1}\n\nUngependa kuiunganisha na mabadiliko yako hata hivyo?",
+	"This file keeps changing": "Faili hii inaendelea kubadilika",
+	"{0} keeps being saved somewhere else, so your changes couldn't be saved yet. Try again in a moment.": "Faili {0} inaendelea kuhifadhiwa mahali pengine, kwa hiyo mabadiliko yako bado hayajaweza kuhifadhiwa. Jaribu tena baada ya muda mfupi.",
+	"Copies made by a sync service": "Nakala zilizoundwa na huduma ya kusawazisha",
+	"A sync service such as OneDrive, Dropbox or Syncthing made {0} copies of {1} when it was saved on two computers at once:\n\n{2}\n\nMerge them into {1}? The copies are removed once they're merged.": {
+		"one": "Huduma ya kusawazisha kama OneDrive, Dropbox au Syncthing iliunda nakala ya {1} ilipohifadhiwa kwenye kompyuta mbili kwa wakati mmoja:\n\n{2}\n\nUngependa kuiunganisha na {1}? Nakala hiyo itaondolewa baada ya kuunganishwa.",
+		"other": "Huduma ya kusawazisha kama OneDrive, Dropbox au Syncthing iliunda nakala {0} za {1} ilipohifadhiwa kwenye kompyuta mbili kwa wakati mmoja:\n\n{2}\n\nUngependa kuziunganisha na {1}? Nakala hizo zitaondolewa baada ya kuunganishwa."
+	},
+	"Some copies weren't merged": "Baadhi ya nakala hazikuunganishwa",
+	"These were left as they are:\n\n{0}": "Hizi zimeachwa kama zilivyo:\n\n{0}",
+	"{0}: {1}": "{0}: {1}",
+	"{0} is being saved somewhere else. Lockwren will try again in a moment.": "Faili {0} inahifadhiwa mahali pengine. Lockwren itajaribu tena baada ya muda mfupi.",
+	"Included {0} changes made elsewhere in {1}.": {
+		"one": "Badiliko {0} lililofanywa kwingine limejumuishwa katika {1}.",
+		"other": "Mabadiliko {0} yaliyofanywa kwingine yamejumuishwa katika {1}."
+	},
+	"Included {0} changes made elsewhere.": {
+		"one": "Badiliko {0} lililofanywa kwingine limejumuishwa.",
+		"other": "Mabadiliko {0} yaliyofanywa kwingine yamejumuishwa."
+	},
+	"A version of {0} saved elsewhere at the same moment couldn't be merged. It's kept as {1}.": "Toleo la {0} lililohifadhiwa kwingine wakati huo huo halikuweza kuunganishwa. Limehifadhiwa kama {1}.",
+	"It has a different master password or key file.": "Ina nenosiri kuu au faili ya ufunguo tofauti.",
+	"Its key settings would take very long to open.": "Kwa mipangilio yake ya ufunguo, ingechukua muda mrefu sana kufunguka.",
+	"It's a different database.": "Ni hifadhidata tofauti.",
+	"It can't be read: {0}": "Haisomeki: {0}",
+	"It was merged, but couldn't be removed: {0}": "Imeunganishwa, lakini haikuweza kuondolewa: {0}",
+	"Merged {0} copies made by a sync service into {1}, and removed them.": {
+		"one": "Nakala {0} iliyoundwa na huduma ya kusawazisha imeunganishwa na {1} na kuondolewa.",
+		"other": "Nakala {0} zilizoundwa na huduma ya kusawazisha zimeunganishwa na {1} na kuondolewa."
+	},
+	"Merged {0} copies made by a sync service, and removed them.": {
+		"one": "Nakala {0} iliyoundwa na huduma ya kusawazisha imeunganishwa na kuondolewa.",
+		"other": "Nakala {0} zilizoundwa na huduma ya kusawazisha zimeunganishwa na kuondolewa."
+	},
+	"{0} was changed elsewhere. Saving here includes those changes.": "Faili {0} imebadilishwa kwingine. Ukihifadhi hapa, mabadiliko hayo yatajumuishwa.",
+	"{0} was saved elsewhere with a different master password or key file. Lock it and open it again to see those changes.": "Faili {0} ilihifadhiwa kwingine kwa nenosiri kuu au faili ya ufunguo tofauti. Ifunge kisha uifungue tena ili uone mabadiliko hayo.",
+	"{0} was saved elsewhere with key settings that would take very long to open, so those changes aren't shown here.": "Faili {0} ilihifadhiwa kwingine kwa mipangilio ya ufunguo ambayo ingechukua muda mrefu sana kufunguka, kwa hiyo mabadiliko hayo hayaonyeshwi hapa.",
+	"{0} was saved elsewhere, but that version can't be read: {1}": "Faili {0} ilihifadhiwa kwingine, lakini toleo hilo halisomeki: {1}",
+	"Save mine": "Hifadhi toleo langu",
+	"Discard mine": "Tupa toleo langu",
+	"Use theirs": "Tumia toleo lao",
+	"Deleted somewhere else": "Imefutwa mahali pengine",
+	"“{0}” was deleted somewhere else while you were editing it. Save your version to keep it?": "Ingizo “{0}” limefutwa mahali pengine ulipokuwa ukilihariri. Ungependa kuhifadhi toleo lako ili ulibakize?",
+	"Changed somewhere else": "Imebadilishwa mahali pengine",
+	"“{0}” was changed somewhere else while you were editing it. Save your version? The other one is kept in the entry's history.": "Ingizo “{0}” limebadilishwa mahali pengine ulipokuwa ukilihariri. Ungependa kuhifadhi toleo lako? Lile jingine litabaki kwenye historia ya ingizo."
 }

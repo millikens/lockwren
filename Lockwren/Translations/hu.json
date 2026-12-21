@@ -111,7 +111,6 @@
 	"Master key changed and saved.": "A mesterkulcs módosítva és mentve.",
 	"Save your changes first": "Előbb mentse a módosításokat",
 	"Lockwren saves your changes before changing the master key, and that didn't work: {0}": "A Lockwren a mesterkulcs megváltoztatása előtt menti a módosításokat, de ez nem sikerült: {0}",
-	"The file was changed somewhere else just now. Try again.": "A fájlt az imént máshol módosították. Próbálja újra.",
 	"Changes that couldn't be saved are in “{0}” next to the database, locked with the same master password. Open it to bring them back. The entry that was being edited isn't in it.": "A nem menthető módosítások az adatbázis melletti „{0}” fájlban vannak, ugyanazzal a mesterjelszóval zárolva. Nyissa meg, hogy visszaállítsa őket. A szerkesztés alatt álló bejegyzés nincs benne.",
 	"Changes that couldn't be saved are in “{0}” next to the database, locked with the same master password. Open it to bring them back.": "A nem menthető módosítások az adatbázis melletti „{0}” fájlban vannak, ugyanazzal a mesterjelszóval zárolva. Nyissa meg, hogy visszaállítsa őket.",
 	"Discard": "Elvetés",
@@ -130,12 +129,9 @@
 	"Lockwren is still working, for example opening or merging a file. Quit anyway? Changes that aren't saved yet are lost.": "A Lockwren még dolgozik, például egy fájlt nyit meg vagy egyesít. Mindenképp kilép? A még nem mentett módosítások elvesznek.",
 	"Keep working": "Munka folytatása",
 	"Overwrite": "Felülírás",
-	"This file was changed somewhere else": "A fájlt máshol módosították",
-	"Another program or device has saved {0} since you opened it. Merging keeps the changes from both. Overwriting replaces the file with what you have here, and what was changed elsewhere is lost.": "Egy másik program vagy eszköz mentette a(z) {0} fájlt, mióta megnyitotta. Az egyesítés mindkét oldal módosításait megtartja. A felülírás az itt lévő tartalommal cseréli le a fájlt, és a máshol végzett módosítások elvesznek.",
 	"Merged and saved.": "Egyesítve és mentve.",
 	"Saved.": "Mentve.",
 	"Couldn't merge": "Az egyesítés nem sikerült",
-	"The other version uses a different master password or key file. Nothing has been changed.": "A másik változat eltérő mesterjelszót vagy kulcsfájlt használ. Semmi sem változott.",
 	"The sequence uses “{0}”, which Lockwren can't type yet. Write {1} to type it as a character.": "A sorrend ezt használja: „{0}”, amit a Lockwren még nem tud beírni. Ha karakterként szeretné beírni, írja ezt: {1}.",
 	"The sequence has a “{0}” without a matching “{1}”. Write {2} to type it.": "A sorrendben van egy „{0}” a hozzá tartozó „{1}” nélkül. Ha be szeretné írni, írja ezt: {2}.",
 	"The sequence has a “{0}” that isn't closed.": "A sorrendben van egy lezáratlan „{0}”.",
@@ -769,5 +765,56 @@
 	"It opens beside {0}. Choose where to save it and pick its master password.": "A(z) {0} mellett nyílik meg. Válassza ki, hová menti, és adja meg a mesterjelszavát.",
 	"It opens beside {0}, and search covers it too. Enter its master password.": "A(z) {0} mellett nyílik meg, és a keresés is kiterjed rá. Adja meg a mesterjelszavát.",
 	"Open it with {0} from now on": "Mostantól nyíljon meg ezzel együtt: {0}",
-	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "A mesterjelszava a(z) {0} adatbázisban van mentve, így aki meg tudja nyitni a(z) {0} adatbázist, ezt az adatbázist is meg tudja nyitni."
+	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "A mesterjelszava a(z) {0} adatbázisban van mentve, így aki meg tudja nyitni a(z) {0} adatbázist, ezt az adatbázist is meg tudja nyitni.",
+	"The file was changed somewhere else, and that version couldn't be merged. Try again.": "A fájlt máshol módosították, és azt a változatot nem sikerült egyesíteni. Próbálja újra.",
+	"Try again": "Újrapróbálás",
+	"Overwriting replaces the file with what you have here, and what was changed elsewhere is lost.": "A felülírás az itt lévő tartalommal cseréli le a fájlt, és a máshol végzett módosítások elvesznek.",
+	"Couldn't merge the changes made elsewhere": "A máshol végzett módosításokat nem sikerült egyesíteni",
+	"{0} was saved somewhere else with a different master password or key file, so it can't be merged with your changes. If someone changed the master password, ask them for the new one. Your changes stay here until you decide.": "A(z) {0} fájlt máshol más mesterjelszóval vagy kulcsfájllal mentették, ezért nem egyesíthető az Ön módosításaival. Ha valaki megváltoztatta a mesterjelszót, kérje el tőle az újat. A módosításai itt maradnak, amíg nem dönt.",
+	"{0} was saved somewhere else, but that version can't be read, so it can't be merged with your changes: {1}": "A(z) {0} fájlt máshol mentették, de az a változat nem olvasható, ezért nem egyesíthető az Ön módosításaival: {1}",
+	"{0} was saved somewhere else with different key settings. {1}\n\nMerge it with your changes anyway?": "A(z) {0} fájlt máshol eltérő kulcsbeállításokkal mentették. {1}\n\nMindenképp egyesíti a módosításaival?",
+	"This file keeps changing": "Ez a fájl folyamatosan változik",
+	"{0} keeps being saved somewhere else, so your changes couldn't be saved yet. Try again in a moment.": "A(z) {0} fájlt folyamatosan mentik máshol, ezért a módosításait még nem sikerült menteni. Próbálja újra egy kis idő múlva.",
+	"Copies made by a sync service": "Szinkronizáló szolgáltatás által készített másolatok",
+	"A sync service such as OneDrive, Dropbox or Syncthing made {0} copies of {1} when it was saved on two computers at once:\n\n{2}\n\nMerge them into {1}? The copies are removed once they're merged.": {
+		"one": "Egy szinkronizáló szolgáltatás, például a OneDrive, a Dropbox vagy a Syncthing másolatot készített a(z) {1} fájlról, amikor egyszerre két számítógépen mentették:\n\n{2}\n\nEgyesíti a(z) {1} fájlba? A másolat az egyesítés után törlődik.",
+		"other": "Egy szinkronizáló szolgáltatás, például a OneDrive, a Dropbox vagy a Syncthing {0} másolatot készített a(z) {1} fájlról, amikor egyszerre két számítógépen mentették:\n\n{2}\n\nEgyesíti őket a(z) {1} fájlba? A másolatok az egyesítés után törlődnek."
+	},
+	"Some copies weren't merged": "Néhány másolatot nem sikerült egyesíteni",
+	"These were left as they are:\n\n{0}": "Ezek változatlanok maradtak:\n\n{0}",
+	"{0}: {1}": "{0}: {1}",
+	"{0} is being saved somewhere else. Lockwren will try again in a moment.": "A(z) {0} fájlt éppen máshol mentik. A Lockwren egy kis idő múlva újra megpróbálja.",
+	"Included {0} changes made elsewhere in {1}.": {
+		"one": "A(z) {1} fájlba bekerült {0} máshol végzett módosítás.",
+		"other": "A(z) {1} fájlba bekerült {0} máshol végzett módosítás."
+	},
+	"Included {0} changes made elsewhere.": {
+		"one": "Bekerült {0} máshol végzett módosítás.",
+		"other": "Bekerült {0} máshol végzett módosítás."
+	},
+	"A version of {0} saved elsewhere at the same moment couldn't be merged. It's kept as {1}.": "A(z) {0} fájl egy ugyanabban a pillanatban máshol mentett változatát nem sikerült egyesíteni. Ez a változat {1} néven megmaradt.",
+	"It has a different master password or key file.": "Eltérő a mesterjelszava vagy a kulcsfájlja.",
+	"Its key settings would take very long to open.": "A kulcsbeállításai miatt nagyon sokáig tartana megnyitni.",
+	"It's a different database.": "Ez egy másik adatbázis.",
+	"It can't be read: {0}": "Nem olvasható: {0}",
+	"It was merged, but couldn't be removed: {0}": "Egyesítve, de nem sikerült törölni: {0}",
+	"Merged {0} copies made by a sync service into {1}, and removed them.": {
+		"one": "Egy szinkronizáló szolgáltatás másolata egyesítve a(z) {1} fájlba, majd törölve.",
+		"other": "Egy szinkronizáló szolgáltatás {0} másolata egyesítve a(z) {1} fájlba, majd törölve."
+	},
+	"Merged {0} copies made by a sync service, and removed them.": {
+		"one": "Egy szinkronizáló szolgáltatás másolata egyesítve, majd törölve.",
+		"other": "Egy szinkronizáló szolgáltatás {0} másolata egyesítve, majd törölve."
+	},
+	"{0} was changed elsewhere. Saving here includes those changes.": "A(z) {0} fájlt máshol módosították. Az itteni mentés ezeket a módosításokat is tartalmazza.",
+	"{0} was saved elsewhere with a different master password or key file. Lock it and open it again to see those changes.": "A(z) {0} fájlt máshol más mesterjelszóval vagy kulcsfájllal mentették. A módosítások megtekintéséhez zárolja, majd nyissa meg újra.",
+	"{0} was saved elsewhere with key settings that would take very long to open, so those changes aren't shown here.": "A(z) {0} fájlt máshol olyan kulcsbeállításokkal mentették, amelyekkel nagyon sokáig tartana megnyitni, ezért ezek a módosítások itt nem láthatók.",
+	"{0} was saved elsewhere, but that version can't be read: {1}": "A(z) {0} fájlt máshol mentették, de az a változat nem olvasható: {1}",
+	"Save mine": "Az enyém mentése",
+	"Discard mine": "Az enyém elvetése",
+	"Use theirs": "Az övék használata",
+	"Deleted somewhere else": "Máshol törölték",
+	"“{0}” was deleted somewhere else while you were editing it. Save your version to keep it?": "A(z) „{0}” bejegyzést máshol törölték, miközben Ön szerkesztette. Menti az Ön változatát, hogy megmaradjon?",
+	"Changed somewhere else": "Máshol módosították",
+	"“{0}” was changed somewhere else while you were editing it. Save your version? The other one is kept in the entry's history.": "A(z) „{0}” bejegyzést máshol módosították, miközben Ön szerkesztette. Menti az Ön változatát? A másik a bejegyzés előzményeiben megmarad."
 }

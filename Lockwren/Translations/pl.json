@@ -117,7 +117,6 @@
 	"Master key changed and saved.": "Zmieniono i zapisano klucz główny.",
 	"Save your changes first": "Najpierw zapisz zmiany",
 	"Lockwren saves your changes before changing the master key, and that didn't work: {0}": "Lockwren zapisuje zmiany przed zmianą klucza głównego, ale to się nie udało: {0}",
-	"The file was changed somewhere else just now. Try again.": "Plik został przed chwilą zmieniony gdzie indziej. Spróbuj ponownie.",
 	"Changes that couldn't be saved are in “{0}” next to the database, locked with the same master password. Open it to bring them back. The entry that was being edited isn't in it.": "Zmiany, których nie udało się zapisać, znajdują się w pliku „{0}” obok bazy danych, zabezpieczonym tym samym hasłem głównym. Otwórz go, aby je odzyskać. Nie ma w nim wpisu, który był wtedy edytowany.",
 	"Changes that couldn't be saved are in “{0}” next to the database, locked with the same master password. Open it to bring them back.": "Zmiany, których nie udało się zapisać, znajdują się w pliku „{0}” obok bazy danych, zabezpieczonym tym samym hasłem głównym. Otwórz go, aby je odzyskać.",
 	"Discard": "Odrzuć",
@@ -136,12 +135,9 @@
 	"Lockwren is still working, for example opening or merging a file. Quit anyway? Changes that aren't saved yet are lost.": "Lockwren nadal pracuje, np. otwiera lub scala plik. Zakończyć mimo to? Niezapisane zmiany zostaną utracone.",
 	"Keep working": "Nie kończ",
 	"Overwrite": "Zastąp",
-	"This file was changed somewhere else": "Ten plik został zmieniony gdzie indziej",
-	"Another program or device has saved {0} since you opened it. Merging keeps the changes from both. Overwriting replaces the file with what you have here, and what was changed elsewhere is lost.": "Od czasu otwarcia pliku {0} zapisał go inny program lub urządzenie. Scalenie zachowa zmiany z obu wersji. Zastąpienie zapisze w pliku to, co masz tutaj, a zmiany wprowadzone gdzie indziej zostaną utracone.",
 	"Merged and saved.": "Scalono i zapisano.",
 	"Saved.": "Zapisano.",
 	"Couldn't merge": "Nie udało się scalić",
-	"The other version uses a different master password or key file. Nothing has been changed.": "Druga wersja używa innego hasła głównego lub pliku klucza. Niczego nie zmieniono.",
 	"The sequence uses “{0}”, which Lockwren can't type yet. Write {1} to type it as a character.": "Sekwencja zawiera „{0}”, a tego Lockwren nie umie jeszcze wpisać. Użyj {1}, aby wpisać to jako znak.",
 	"The sequence has a “{0}” without a matching “{1}”. Write {2} to type it.": "Sekwencja zawiera „{0}” bez pasującego „{1}”. Użyj {2}, aby to wpisać.",
 	"The sequence has a “{0}” that isn't closed.": "Sekwencja zawiera niezamknięty element „{0}”.",
@@ -796,5 +792,61 @@
 	"It opens beside {0}. Choose where to save it and pick its master password.": "Otworzy się obok bazy danych {0}. Wybierz, gdzie ją zapisać, i ustaw jej hasło główne.",
 	"It opens beside {0}, and search covers it too. Enter its master password.": "Otworzy się obok bazy danych {0}, a wyszukiwanie obejmie także ją. Wprowadź jej hasło główne.",
 	"Open it with {0} from now on": "Od teraz otwieraj ją z bazą {0}",
-	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Jej hasło główne jest zapisane w bazie danych {0}, więc każdy, kto może otworzyć bazę {0}, może też otworzyć tę bazę danych."
+	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Jej hasło główne jest zapisane w bazie danych {0}, więc każdy, kto może otworzyć bazę {0}, może też otworzyć tę bazę danych.",
+	"The file was changed somewhere else, and that version couldn't be merged. Try again.": "Plik został zmieniony gdzie indziej i nie udało się scalić tej wersji. Spróbuj ponownie.",
+	"Try again": "Spróbuj ponownie",
+	"Overwriting replaces the file with what you have here, and what was changed elsewhere is lost.": "Zastąpienie zapisze w pliku to, co masz tutaj, a zmiany wprowadzone gdzie indziej zostaną utracone.",
+	"Couldn't merge the changes made elsewhere": "Nie udało się scalić zmian wprowadzonych gdzie indziej",
+	"{0} was saved somewhere else with a different master password or key file, so it can't be merged with your changes. If someone changed the master password, ask them for the new one. Your changes stay here until you decide.": "Plik {0} został zapisany gdzie indziej z innym hasłem głównym lub plikiem klucza, więc nie można go scalić z twoimi zmianami. Jeśli ktoś zmienił hasło główne, poproś go o nowe. Twoje zmiany pozostaną tutaj, dopóki nie zdecydujesz.",
+	"{0} was saved somewhere else, but that version can't be read, so it can't be merged with your changes: {1}": "Plik {0} został zapisany gdzie indziej, ale nie można odczytać tej wersji, więc nie można jej scalić z twoimi zmianami: {1}",
+	"{0} was saved somewhere else with different key settings. {1}\n\nMerge it with your changes anyway?": "Plik {0} został zapisany gdzie indziej z innymi ustawieniami klucza. {1}\n\nMimo to scalić go z twoimi zmianami?",
+	"This file keeps changing": "Ten plik ciągle się zmienia",
+	"{0} keeps being saved somewhere else, so your changes couldn't be saved yet. Try again in a moment.": "Plik {0} jest ciągle zapisywany gdzie indziej, więc nie udało się jeszcze zapisać twoich zmian. Spróbuj ponownie za chwilę.",
+	"Copies made by a sync service": "Kopie utworzone przez usługę synchronizacji",
+	"A sync service such as OneDrive, Dropbox or Syncthing made {0} copies of {1} when it was saved on two computers at once:\n\n{2}\n\nMerge them into {1}? The copies are removed once they're merged.": {
+		"one": "Usługa synchronizacji, taka jak OneDrive, Dropbox czy Syncthing, utworzyła kopię pliku {1}, gdy został on zapisany na dwóch komputerach jednocześnie:\n\n{2}\n\nScalić ją z plikiem {1}? Po scaleniu kopia zostanie usunięta.",
+		"few": "Usługa synchronizacji, taka jak OneDrive, Dropbox czy Syncthing, utworzyła {0} kopie pliku {1}, gdy został on zapisany na dwóch komputerach jednocześnie:\n\n{2}\n\nScalić je z plikiem {1}? Po scaleniu kopie zostaną usunięte.",
+		"many": "Usługa synchronizacji, taka jak OneDrive, Dropbox czy Syncthing, utworzyła {0} kopii pliku {1}, gdy został on zapisany na dwóch komputerach jednocześnie:\n\n{2}\n\nScalić je z plikiem {1}? Po scaleniu kopie zostaną usunięte."
+	},
+	"Some copies weren't merged": "Niektóre kopie nie zostały scalone",
+	"These were left as they are:\n\n{0}": "Te pozostały bez zmian:\n\n{0}",
+	"{0}: {1}": "{0}: {1}",
+	"{0} is being saved somewhere else. Lockwren will try again in a moment.": "Plik {0} jest właśnie zapisywany gdzie indziej. Lockwren spróbuje ponownie za chwilę.",
+	"Included {0} changes made elsewhere in {1}.": {
+		"one": "Uwzględniono {0} zmianę wprowadzoną gdzie indziej w pliku {1}.",
+		"few": "Uwzględniono {0} zmiany wprowadzone gdzie indziej w pliku {1}.",
+		"many": "Uwzględniono {0} zmian wprowadzonych gdzie indziej w pliku {1}."
+	},
+	"Included {0} changes made elsewhere.": {
+		"one": "Uwzględniono {0} zmianę wprowadzoną gdzie indziej.",
+		"few": "Uwzględniono {0} zmiany wprowadzone gdzie indziej.",
+		"many": "Uwzględniono {0} zmian wprowadzonych gdzie indziej."
+	},
+	"A version of {0} saved elsewhere at the same moment couldn't be merged. It's kept as {1}.": "Nie udało się scalić wersji pliku {0} zapisanej gdzie indziej w tej samej chwili. Została zachowana jako {1}.",
+	"It has a different master password or key file.": "Ma inne hasło główne lub plik klucza.",
+	"Its key settings would take very long to open.": "Przy jej ustawieniach klucza otwieranie trwałoby bardzo długo.",
+	"It's a different database.": "To inna baza danych.",
+	"It can't be read: {0}": "Nie można jej odczytać: {0}",
+	"It was merged, but couldn't be removed: {0}": "Została scalona, ale nie udało się jej usunąć: {0}",
+	"Merged {0} copies made by a sync service into {1}, and removed them.": {
+		"one": "Scalono z plikiem {1} {0} kopię utworzoną przez usługę synchronizacji i usunięto ją.",
+		"few": "Scalono z plikiem {1} {0} kopie utworzone przez usługę synchronizacji i usunięto je.",
+		"many": "Scalono z plikiem {1} {0} kopii utworzonych przez usługę synchronizacji i usunięto je."
+	},
+	"Merged {0} copies made by a sync service, and removed them.": {
+		"one": "Scalono {0} kopię utworzoną przez usługę synchronizacji i usunięto ją.",
+		"few": "Scalono {0} kopie utworzone przez usługę synchronizacji i usunięto je.",
+		"many": "Scalono {0} kopii utworzonych przez usługę synchronizacji i usunięto je."
+	},
+	"{0} was changed elsewhere. Saving here includes those changes.": "Plik {0} został zmieniony gdzie indziej. Zapisanie tutaj uwzględni te zmiany.",
+	"{0} was saved elsewhere with a different master password or key file. Lock it and open it again to see those changes.": "Plik {0} został zapisany gdzie indziej z innym hasłem głównym lub plikiem klucza. Zablokuj go i otwórz ponownie, aby zobaczyć te zmiany.",
+	"{0} was saved elsewhere with key settings that would take very long to open, so those changes aren't shown here.": "Plik {0} został zapisany gdzie indziej z ustawieniami klucza, przy których otwieranie trwałoby bardzo długo, więc te zmiany nie są tu widoczne.",
+	"{0} was saved elsewhere, but that version can't be read: {1}": "Plik {0} został zapisany gdzie indziej, ale nie można odczytać tej wersji: {1}",
+	"Save mine": "Zapisz moją wersję",
+	"Discard mine": "Odrzuć moją wersję",
+	"Use theirs": "Użyj ich wersji",
+	"Deleted somewhere else": "Usunięto gdzie indziej",
+	"“{0}” was deleted somewhere else while you were editing it. Save your version to keep it?": "Wpis „{0}” został usunięty gdzie indziej w trakcie edycji. Zapisać twoją wersję, aby go zachować?",
+	"Changed somewhere else": "Zmieniono gdzie indziej",
+	"“{0}” was changed somewhere else while you were editing it. Save your version? The other one is kept in the entry's history.": "Wpis „{0}” został zmieniony gdzie indziej w trakcie edycji. Zapisać twoją wersję? Druga zostanie zachowana w historii wpisu."
 }

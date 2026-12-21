@@ -111,7 +111,6 @@
 	"Master key changed and saved.": "Ana anahtar değiştirildi ve kaydedildi.",
 	"Save your changes first": "Önce değişikliklerinizi kaydedin",
 	"Lockwren saves your changes before changing the master key, and that didn't work: {0}": "Lockwren ana anahtarı değiştirmeden önce değişikliklerinizi kaydeder, ancak bu başarısız oldu: {0}",
-	"The file was changed somewhere else just now. Try again.": "Dosya az önce başka bir yerde değiştirildi. Yeniden deneyin.",
 	"Changes that couldn't be saved are in “{0}” next to the database, locked with the same master password. Open it to bring them back. The entry that was being edited isn't in it.": "Kaydedilemeyen değişiklikler, veri tabanının yanındaki “{0}” dosyasında, aynı ana parolayla kilitli olarak duruyor. Geri getirmek için o dosyayı açın. Düzenlenmekte olan kayıt bu dosyada yok.",
 	"Changes that couldn't be saved are in “{0}” next to the database, locked with the same master password. Open it to bring them back.": "Kaydedilemeyen değişiklikler, veri tabanının yanındaki “{0}” dosyasında, aynı ana parolayla kilitli olarak duruyor. Geri getirmek için o dosyayı açın.",
 	"Discard": "Yok say",
@@ -130,12 +129,9 @@
 	"Lockwren is still working, for example opening or merging a file. Quit anyway? Changes that aren't saved yet are lost.": "Lockwren hâlâ çalışıyor; örneğin bir dosyayı açıyor ya da birleştiriyor. Gene de çıkılsın mı? Henüz kaydedilmemiş değişiklikler kaybolur.",
 	"Keep working": "Çalışmayı sürdür",
 	"Overwrite": "Üzerine yaz",
-	"This file was changed somewhere else": "Bu dosya başka bir yerde değiştirildi",
-	"Another program or device has saved {0} since you opened it. Merging keeps the changes from both. Overwriting replaces the file with what you have here, and what was changed elsewhere is lost.": "Siz açtıktan sonra başka bir program ya da aygıt {0} dosyasını kaydetti. Birleştirme iki taraftaki değişiklikleri de korur. Üzerine yazma dosyayı buradaki hâliyle değiştirir ve başka yerde yapılan değişiklikler kaybolur.",
 	"Merged and saved.": "Birleştirildi ve kaydedildi.",
 	"Saved.": "Kaydedildi.",
 	"Couldn't merge": "Birleştirilemedi",
-	"The other version uses a different master password or key file. Nothing has been changed.": "Diğer sürüm farklı bir ana parola ya da anahtar dosyası kullanıyor. Hiçbir şey değiştirilmedi.",
 	"The sequence uses “{0}”, which Lockwren can't type yet. Write {1} to type it as a character.": "Sıra, Lockwren'in henüz yazamadığı “{0}” ögesini kullanıyor. Karakter olarak yazmak için {1} yazın.",
 	"The sequence has a “{0}” without a matching “{1}”. Write {2} to type it.": "Sırada, karşılığında “{1}” olmayan bir “{0}” var. Bunu yazmak için {2} yazın.",
 	"The sequence has a “{0}” that isn't closed.": "Sırada kapatılmamış bir “{0}” var.",
@@ -769,5 +765,56 @@
 	"It opens beside {0}. Choose where to save it and pick its master password.": "{0} yanında açılır. Nereye kaydedileceğini seçin ve ana parolasını belirleyin.",
 	"It opens beside {0}, and search covers it too. Enter its master password.": "{0} yanında açılır ve arama onu da kapsar. Ana parolasını yazın.",
 	"Open it with {0} from now on": "Bundan sonra {0} ile birlikte aç",
-	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Ana parolası {0} içine kaydedilir; bu yüzden {0} veri tabanını açabilen herkes bu veri tabanını da açabilir."
+	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Ana parolası {0} içine kaydedilir; bu yüzden {0} veri tabanını açabilen herkes bu veri tabanını da açabilir.",
+	"The file was changed somewhere else, and that version couldn't be merged. Try again.": "Dosya başka bir yerde değiştirildi ve o sürüm birleştirilemedi. Yeniden deneyin.",
+	"Try again": "Yeniden dene",
+	"Overwriting replaces the file with what you have here, and what was changed elsewhere is lost.": "Üzerine yazma dosyayı buradaki hâliyle değiştirir ve başka yerde yapılan değişiklikler kaybolur.",
+	"Couldn't merge the changes made elsewhere": "Başka yerde yapılan değişiklikler birleştirilemedi",
+	"{0} was saved somewhere else with a different master password or key file, so it can't be merged with your changes. If someone changed the master password, ask them for the new one. Your changes stay here until you decide.": "{0} başka bir yerde farklı bir ana parola ya da anahtar dosyasıyla kaydedildi, bu yüzden değişikliklerinizle birleştirilemiyor. Ana parolayı biri değiştirdiyse yenisini o kişiden isteyin. Siz karar verene kadar değişiklikleriniz burada kalır.",
+	"{0} was saved somewhere else, but that version can't be read, so it can't be merged with your changes: {1}": "{0} başka bir yerde kaydedildi, ama o sürüm okunamıyor, bu yüzden değişikliklerinizle birleştirilemiyor: {1}",
+	"{0} was saved somewhere else with different key settings. {1}\n\nMerge it with your changes anyway?": "{0} başka bir yerde farklı anahtar ayarlarıyla kaydedildi. {1}\n\nYine de değişikliklerinizle birleştirilsin mi?",
+	"This file keeps changing": "Bu dosya sürekli değişiyor",
+	"{0} keeps being saved somewhere else, so your changes couldn't be saved yet. Try again in a moment.": "{0} sürekli başka bir yerde kaydediliyor, bu yüzden değişiklikleriniz henüz kaydedilemedi. Birazdan yeniden deneyin.",
+	"Copies made by a sync service": "Eşitleme hizmetinin oluşturduğu kopyalar",
+	"A sync service such as OneDrive, Dropbox or Syncthing made {0} copies of {1} when it was saved on two computers at once:\n\n{2}\n\nMerge them into {1}? The copies are removed once they're merged.": {
+		"one": "OneDrive, Dropbox ya da Syncthing gibi bir eşitleme hizmeti, {1} iki bilgisayarda aynı anda kaydedildiğinde bir kopyasını oluşturdu:\n\n{2}\n\nKopya {1} ile birleştirilsin mi? Kopya, birleştirildikten sonra kaldırılır.",
+		"other": "OneDrive, Dropbox ya da Syncthing gibi bir eşitleme hizmeti, {1} iki bilgisayarda aynı anda kaydedildiğinde {0} kopyasını oluşturdu:\n\n{2}\n\nKopyalar {1} ile birleştirilsin mi? Kopyalar, birleştirildikten sonra kaldırılır."
+	},
+	"Some copies weren't merged": "Bazı kopyalar birleştirilmedi",
+	"These were left as they are:\n\n{0}": "Şunlar olduğu gibi bırakıldı:\n\n{0}",
+	"{0}: {1}": "{0}: {1}",
+	"{0} is being saved somewhere else. Lockwren will try again in a moment.": "{0} şu anda başka bir yerde kaydediliyor. Lockwren birazdan yeniden deneyecek.",
+	"Included {0} changes made elsewhere in {1}.": {
+		"one": "Başka yerde yapılan {0} değişiklik {1} dosyasına eklendi.",
+		"other": "Başka yerde yapılan {0} değişiklik {1} dosyasına eklendi."
+	},
+	"Included {0} changes made elsewhere.": {
+		"one": "Başka yerde yapılan {0} değişiklik eklendi.",
+		"other": "Başka yerde yapılan {0} değişiklik eklendi."
+	},
+	"A version of {0} saved elsewhere at the same moment couldn't be merged. It's kept as {1}.": "{0} dosyasının aynı anda başka yerde kaydedilen bir sürümü birleştirilemedi. {1} olarak saklanıyor.",
+	"It has a different master password or key file.": "Ana parolası ya da anahtar dosyası farklı.",
+	"Its key settings would take very long to open.": "Anahtar ayarları yüzünden açılması çok uzun sürer.",
+	"It's a different database.": "Farklı bir veri tabanı.",
+	"It can't be read: {0}": "Okunamıyor: {0}",
+	"It was merged, but couldn't be removed: {0}": "Birleştirildi, ama kaldırılamadı: {0}",
+	"Merged {0} copies made by a sync service into {1}, and removed them.": {
+		"one": "Eşitleme hizmetinin oluşturduğu {0} kopya {1} ile birleştirildi ve kaldırıldı.",
+		"other": "Eşitleme hizmetinin oluşturduğu {0} kopya {1} ile birleştirildi ve kaldırıldı."
+	},
+	"Merged {0} copies made by a sync service, and removed them.": {
+		"one": "Eşitleme hizmetinin oluşturduğu {0} kopya birleştirildi ve kaldırıldı.",
+		"other": "Eşitleme hizmetinin oluşturduğu {0} kopya birleştirildi ve kaldırıldı."
+	},
+	"{0} was changed elsewhere. Saving here includes those changes.": "{0} başka yerde değiştirildi. Burada kaydettiğinizde bu değişiklikler de dahil edilir.",
+	"{0} was saved elsewhere with a different master password or key file. Lock it and open it again to see those changes.": "{0} başka yerde farklı bir ana parola ya da anahtar dosyasıyla kaydedildi. Bu değişiklikleri görmek için kilitleyip yeniden açın.",
+	"{0} was saved elsewhere with key settings that would take very long to open, so those changes aren't shown here.": "{0} başka yerde, açılması çok uzun sürecek anahtar ayarlarıyla kaydedildi, bu yüzden o değişiklikler burada gösterilmiyor.",
+	"{0} was saved elsewhere, but that version can't be read: {1}": "{0} başka yerde kaydedildi, ama o sürüm okunamıyor: {1}",
+	"Save mine": "Benimkini kaydet",
+	"Discard mine": "Benimkini yok say",
+	"Use theirs": "Onlarınkini kullan",
+	"Deleted somewhere else": "Başka bir yerde silindi",
+	"“{0}” was deleted somewhere else while you were editing it. Save your version to keep it?": "“{0}” siz düzenlerken başka bir yerde silindi. Saklamak için kendi sürümünüz kaydedilsin mi?",
+	"Changed somewhere else": "Başka bir yerde değiştirildi",
+	"“{0}” was changed somewhere else while you were editing it. Save your version? The other one is kept in the entry's history.": "“{0}” siz düzenlerken başka bir yerde değiştirildi. Kendi sürümünüz kaydedilsin mi? Diğer sürüm kaydın geçmişinde saklanır."
 }

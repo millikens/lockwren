@@ -117,7 +117,6 @@
 	"Master key changed and saved.": "Primárny kľúč bol zmenený a uložený.",
 	"Save your changes first": "Najprv uložte zmeny",
 	"Lockwren saves your changes before changing the master key, and that didn't work: {0}": "Pred zmenou primárneho kľúča Lockwren uloží vaše zmeny, ale to sa nepodarilo: {0}",
-	"The file was changed somewhere else just now. Try again.": "Súbor bol práve zmenený inde. Skúste to znova.",
 	"Changes that couldn't be saved are in “{0}” next to the database, locked with the same master password. Open it to bring them back. The entry that was being edited isn't in it.": "Zmeny, ktoré sa nepodarilo uložiť, sú v súbore „{0}“ vedľa databázy, zamknuté rovnakým primárnym heslom. Otvorte ho a obnovte ich. Záznam, ktorý sa práve upravoval, v ňom nie je.",
 	"Changes that couldn't be saved are in “{0}” next to the database, locked with the same master password. Open it to bring them back.": "Zmeny, ktoré sa nepodarilo uložiť, sú v súbore „{0}“ vedľa databázy, zamknuté rovnakým primárnym heslom. Otvorte ho a obnovte ich.",
 	"Discard": "Zahodiť",
@@ -136,12 +135,9 @@
 	"Lockwren is still working, for example opening or merging a file. Quit anyway? Changes that aren't saved yet are lost.": "Lockwren ešte pracuje, napríklad otvára alebo zlučuje súbor. Napriek tomu ukončiť? Zmeny, ktoré ešte nie sú uložené, sa stratia.",
 	"Keep working": "Pokračovať v práci",
 	"Overwrite": "Prepísať",
-	"This file was changed somewhere else": "Tento súbor bol zmenený inde",
-	"Another program or device has saved {0} since you opened it. Merging keeps the changes from both. Overwriting replaces the file with what you have here, and what was changed elsewhere is lost.": "Iný program alebo zariadenie uložilo súbor {0}, odkedy ste ho otvorili. Zlúčením sa zachovajú zmeny z oboch. Prepísaním sa súbor nahradí tým, čo máte tu, a zmeny urobené inde sa stratia.",
 	"Merged and saved.": "Zlúčené a uložené.",
 	"Saved.": "Uložené.",
 	"Couldn't merge": "Nepodarilo sa zlúčiť",
-	"The other version uses a different master password or key file. Nothing has been changed.": "Druhá verzia používa iné primárne heslo alebo súbor s kľúčom. Nič sa nezmenilo.",
 	"The sequence uses “{0}”, which Lockwren can't type yet. Write {1} to type it as a character.": "Sekvencia používa „{0}“, čo Lockwren zatiaľ nevie napísať. Ak to chcete napísať ako znak, zadajte {1}.",
 	"The sequence has a “{0}” without a matching “{1}”. Write {2} to type it.": "Sekvencia obsahuje „{0}“ bez zodpovedajúceho „{1}“. Ak ho chcete napísať, zadajte {2}.",
 	"The sequence has a “{0}” that isn't closed.": "Sekvencia obsahuje neuzavreté „{0}“.",
@@ -796,5 +792,61 @@
 	"It opens beside {0}. Choose where to save it and pick its master password.": "Otvorí sa vedľa databázy {0}. Vyberte, kam ju uložiť, a zvoľte jej primárne heslo.",
 	"It opens beside {0}, and search covers it too. Enter its master password.": "Otvorí sa vedľa databázy {0} a hľadanie zahrnie aj ju. Zadajte jej primárne heslo.",
 	"Open it with {0} from now on": "Odteraz ju otvárať s databázou {0}",
-	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Jej primárne heslo je uložené v databáze {0}, takže kto môže otvoriť databázu {0}, môže otvoriť aj túto databázu."
+	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Jej primárne heslo je uložené v databáze {0}, takže kto môže otvoriť databázu {0}, môže otvoriť aj túto databázu.",
+	"The file was changed somewhere else, and that version couldn't be merged. Try again.": "Súbor bol zmenený inde a túto verziu sa nepodarilo zlúčiť. Skúste to znova.",
+	"Try again": "Skúsiť znova",
+	"Overwriting replaces the file with what you have here, and what was changed elsewhere is lost.": "Prepísaním sa súbor nahradí tým, čo máte tu, a zmeny urobené inde sa stratia.",
+	"Couldn't merge the changes made elsewhere": "Zmeny urobené inde sa nepodarilo zlúčiť",
+	"{0} was saved somewhere else with a different master password or key file, so it can't be merged with your changes. If someone changed the master password, ask them for the new one. Your changes stay here until you decide.": "Súbor {0} bol uložený inde s iným primárnym heslom alebo súborom s kľúčom, takže sa nedá zlúčiť s vašimi zmenami. Ak niekto zmenil primárne heslo, požiadajte ho o nové. Vaše zmeny tu zostanú, kým sa nerozhodnete.",
+	"{0} was saved somewhere else, but that version can't be read, so it can't be merged with your changes: {1}": "Súbor {0} bol uložený inde, ale túto verziu sa nedá prečítať, takže sa nedá zlúčiť s vašimi zmenami: {1}",
+	"{0} was saved somewhere else with different key settings. {1}\n\nMerge it with your changes anyway?": "Súbor {0} bol uložený inde s inými nastaveniami kľúča. {1}\n\nNapriek tomu ho zlúčiť s vašimi zmenami?",
+	"This file keeps changing": "Tento súbor sa stále mení",
+	"{0} keeps being saved somewhere else, so your changes couldn't be saved yet. Try again in a moment.": "Súbor {0} sa stále ukladá inde, takže vaše zmeny sa zatiaľ nepodarilo uložiť. Skúste to znova o chvíľu.",
+	"Copies made by a sync service": "Kópie vytvorené synchronizačnou službou",
+	"A sync service such as OneDrive, Dropbox or Syncthing made {0} copies of {1} when it was saved on two computers at once:\n\n{2}\n\nMerge them into {1}? The copies are removed once they're merged.": {
+		"one": "Synchronizačná služba, napríklad OneDrive, Dropbox alebo Syncthing, vytvorila kópiu súboru {1}, keď sa uložil na dvoch počítačoch naraz:\n\n{2}\n\nZlúčiť ju do súboru {1}? Po zlúčení sa kópia odstráni.",
+		"few": "Synchronizačná služba, napríklad OneDrive, Dropbox alebo Syncthing, vytvorila {0} kópie súboru {1}, keď sa uložil na dvoch počítačoch naraz:\n\n{2}\n\nZlúčiť ich do súboru {1}? Po zlúčení sa kópie odstránia.",
+		"other": "Synchronizačná služba, napríklad OneDrive, Dropbox alebo Syncthing, vytvorila {0} kópií súboru {1}, keď sa uložil na dvoch počítačoch naraz:\n\n{2}\n\nZlúčiť ich do súboru {1}? Po zlúčení sa kópie odstránia."
+	},
+	"Some copies weren't merged": "Niektoré kópie neboli zlúčené",
+	"These were left as they are:\n\n{0}": "Tieto kópie zostali bez zmeny:\n\n{0}",
+	"{0}: {1}": "{0}: {1}",
+	"{0} is being saved somewhere else. Lockwren will try again in a moment.": "Súbor {0} sa práve ukladá inde. Lockwren to o chvíľu skúsi znova.",
+	"Included {0} changes made elsewhere in {1}.": {
+		"one": "Do súboru {1} bola zahrnutá {0} zmena urobená inde.",
+		"few": "Do súboru {1} boli zahrnuté {0} zmeny urobené inde.",
+		"other": "Do súboru {1} bolo zahrnutých {0} zmien urobených inde."
+	},
+	"Included {0} changes made elsewhere.": {
+		"one": "Bola zahrnutá {0} zmena urobená inde.",
+		"few": "Boli zahrnuté {0} zmeny urobené inde.",
+		"other": "Bolo zahrnutých {0} zmien urobených inde."
+	},
+	"A version of {0} saved elsewhere at the same moment couldn't be merged. It's kept as {1}.": "Verziu súboru {0} uloženú inde v rovnakom okamihu sa nepodarilo zlúčiť. Je uložená ako {1}.",
+	"It has a different master password or key file.": "Má iné primárne heslo alebo súbor s kľúčom.",
+	"Its key settings would take very long to open.": "Pre jej nastavenia kľúča by sa otvárala veľmi dlho.",
+	"It's a different database.": "Je to iná databáza.",
+	"It can't be read: {0}": "Nedá sa prečítať: {0}",
+	"It was merged, but couldn't be removed: {0}": "Bola zlúčená, ale nepodarilo sa ju odstrániť: {0}",
+	"Merged {0} copies made by a sync service into {1}, and removed them.": {
+		"one": "Do súboru {1} bola zlúčená {0} kópia vytvorená synchronizačnou službou a potom odstránená.",
+		"few": "Do súboru {1} boli zlúčené {0} kópie vytvorené synchronizačnou službou a potom odstránené.",
+		"other": "Do súboru {1} bolo zlúčených {0} kópií vytvorených synchronizačnou službou a potom odstránených."
+	},
+	"Merged {0} copies made by a sync service, and removed them.": {
+		"one": "Bola zlúčená a odstránená {0} kópia vytvorená synchronizačnou službou.",
+		"few": "Boli zlúčené a odstránené {0} kópie vytvorené synchronizačnou službou.",
+		"other": "Bolo zlúčených a odstránených {0} kópií vytvorených synchronizačnou službou."
+	},
+	"{0} was changed elsewhere. Saving here includes those changes.": "Súbor {0} bol zmenený inde. Uložením tu sa tieto zmeny zahrnú.",
+	"{0} was saved elsewhere with a different master password or key file. Lock it and open it again to see those changes.": "Súbor {0} bol uložený inde s iným primárnym heslom alebo súborom s kľúčom. Ak chcete tieto zmeny vidieť, zamknite ho a znova otvorte.",
+	"{0} was saved elsewhere with key settings that would take very long to open, so those changes aren't shown here.": "Súbor {0} bol uložený inde s nastaveniami kľúča, pre ktoré by sa otváral veľmi dlho, takže tieto zmeny sa tu nezobrazujú.",
+	"{0} was saved elsewhere, but that version can't be read: {1}": "Súbor {0} bol uložený inde, ale túto verziu sa nedá prečítať: {1}",
+	"Save mine": "Uložiť moju verziu",
+	"Discard mine": "Zahodiť moju verziu",
+	"Use theirs": "Použiť ich verziu",
+	"Deleted somewhere else": "Odstránené inde",
+	"“{0}” was deleted somewhere else while you were editing it. Save your version to keep it?": "Záznam „{0}“ bol inde odstránený, kým ste ho upravovali. Uložiť vašu verziu, aby sa zachoval?",
+	"Changed somewhere else": "Zmenené inde",
+	"“{0}” was changed somewhere else while you were editing it. Save your version? The other one is kept in the entry's history.": "Záznam „{0}“ bol inde zmenený, kým ste ho upravovali. Uložiť vašu verziu? Tá druhá zostane v histórii záznamu."
 }

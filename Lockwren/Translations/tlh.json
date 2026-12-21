@@ -106,7 +106,6 @@
 	"Master key changed and saved.": "ngaQHa'moHwI''a' choHlu'pu' 'ej pollu'pu'.",
 	"Save your changes first": "wa'DIch, choHmeylIj tIpol",
 	"Lockwren saves your changes before changing the master key, and that didn't work: {0}": "ngaQHa'moHwI''a' choHpa' Lockwren, choHmeylIj pol; 'ach Qapbe': {0}",
-	"The file was changed somewhere else just now. Try again.": "DaH latlh DaqDaq ta choHlu'pu'. yInIDqa'.",
 	"Changes that couldn't be saved are in “{0}” next to the database, locked with the same master password. Open it to bring them back. The entry that was being edited isn't in it.": "qawHaq retlhDaq, “{0}”Daq, choHmey pollaHbe'bogh Lockwren tu'lu'; 'oH ngaQmoH chaw' ngoq'a' rap. DacheghmoHmeH, yIpoSmoH. ghu'lIS DachoHtaHbogh ngaSbe'.",
 	"Changes that couldn't be saved are in “{0}” next to the database, locked with the same master password. Open it to bring them back.": "qawHaq retlhDaq, “{0}”Daq, choHmey pollaHbe'bogh Lockwren tu'lu'; 'oH ngaQmoH chaw' ngoq'a' rap. DacheghmoHmeH, yIpoSmoH.",
 	"Discard": "yIwoD",
@@ -125,12 +124,9 @@
 	"Lockwren is still working, for example opening or merging a file. Quit anyway? Changes that aren't saved yet are lost.": "vumtaH Lockwren (ghantoH: ta poSmoHtaH pagh ta merghmoHtaH). bImejqu''a'? choHmey wej lupollu'bogh ngab.",
 	"Keep working": "yIvumtaH",
 	"Overwrite": "yIghItlhqa'",
-	"This file was changed somewhere else": "latlh DaqDaq tavam choHlu'pu'",
-	"Another program or device has saved {0} since you opened it. Merging keeps the changes from both. Overwriting replaces the file with what you have here, and what was changed elsewhere is lost.": "{0} DapoSmoHpu'DI', 'oH pol latlh nIqHom jan joq. DamerghmoHchugh, Hoch choHmey lupollu'. DaghItlhqa'chugh, ta qa' naDev De' Daghajbogh, 'ej ngab latlh Daq choHmey.",
 	"Merged and saved.": "merghmoHlu'pu' 'ej pollu'pu'.",
 	"Saved.": "pollu'pu'.",
 	"Couldn't merge": "merghmoHlaHbe'",
-	"The other version uses a different master password or key file. Nothing has been changed.": "latlh chaw' ngoq'a' latlh ngaQHa'moHwI' ta joq lo' latlh velqa'. pagh choHlu'pu'.",
 	"The sequence uses “{0}”, which Lockwren can't type yet. Write {1} to type it as a character.": "“{0}” lo' mIw, 'ach wej 'oH ghItlhlaH Lockwren. ngutlh DaghItlhmeH, {1} yIghItlh.",
 	"The sequence has a “{0}” without a matching “{1}”. Write {2} to type it.": "“{0}” ghaj mIw, 'ach “{1}” ghajbe'. 'oH DaghItlhmeH, {2} yIghItlh.",
 	"The sequence has a “{0}” that isn't closed.": "“{0}” SoQmoHlu'be'bogh ghaj mIw.",
@@ -742,5 +738,51 @@
 	"It opens beside {0}. Choose where to save it and pick its master password.": "{0} retlhDaq poS. Dapolbogh Daq yIwIv, 'ej chaw' ngoq'a'Daj yIwIv.",
 	"It opens beside {0}, and search covers it too. Enter its master password.": "{0} retlhDaq poS, 'ej 'oHDaq nejlu' je. chaw' ngoq'a'Daj yIghItlh.",
 	"Open it with {0} from now on": "DaHvo' {0} tlhej reH yIpoSmoH",
-	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "{0}Daq chaw' ngoq'a'Daj pollu'; vaj {0} poSmoHlaHbogh vay', qawHaqvam poSmoHlaH je."
+	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "{0}Daq chaw' ngoq'a'Daj pollu'; vaj {0} poSmoHlaHbogh vay', qawHaqvam poSmoHlaH je.",
+	"The file was changed somewhere else, and that version couldn't be merged. Try again.": "latlh DaqDaq ta choHlu'pu', 'ej velqa'vetlh merghmoHlaHbe'lu'. yInIDqa'.",
+	"Try again": "yInIDqa'",
+	"Overwriting replaces the file with what you have here, and what was changed elsewhere is lost.": "DaghItlhqa'chugh, ta qa' naDev De' Daghajbogh, 'ej ngab latlh Daq choHmey.",
+	"Couldn't merge the changes made elsewhere": "latlh Daq choHmey merghmoHlaHbe'lu'",
+	"{0} was saved somewhere else with a different master password or key file, so it can't be merged with your changes. If someone changed the master password, ask them for the new one. Your changes stay here until you decide.": "latlh DaqDaq {0} pollu'pu', 'ach latlh chaw' ngoq'a' latlh ngaQHa'moHwI' ta joq lo'lu'; vaj choHmeylIj 'oH DamerghmoHlaHbe'. chaw' ngoq'a' choHpu'chugh vay', chaw' ngoq'a' chu' yItlhob. bIwuqpa', naDev ratlh choHmeylIj.",
+	"{0} was saved somewhere else, but that version can't be read, so it can't be merged with your changes: {1}": "latlh DaqDaq {0} pollu'pu', 'ach velqa'vetlh laDlaHbe'lu'; vaj choHmeylIj 'oH DamerghmoHlaHbe': {1}",
+	"{0} was saved somewhere else with different key settings. {1}\n\nMerge it with your changes anyway?": "latlh DaqDaq {0} pollu'pu'; pIm ngaQHa'moHwI' DuHmeyDaj. {1}\n\nchoHmeylIj 'oH DamerghmoHqu''a'?",
+	"This file keeps changing": "choHtaH tavam",
+	"{0} keeps being saved somewhere else, so your changes couldn't be saved yet. Try again in a moment.": "latlh DaqDaq {0} pollu'taH; vaj wej choHmeylIj lupollaHlu'. tugh yInIDqa'.",
+	"Copies made by a sync service": "velqa'mey luchenmoHbogh rapmoHwI' nIqHom",
+	"A sync service such as OneDrive, Dropbox or Syncthing made {0} copies of {1} when it was saved on two computers at once:\n\n{2}\n\nMerge them into {1}? The copies are removed once they're merged.": {
+		"other": "cha' De'wI'Daq rapbogh poHDaq {1} pollu'DI', {1}vo' {0} velqa' chenmoHpu' rapmoHwI' nIqHom (ghantoH: OneDrive, Dropbox, Syncthing ghap):\n\n{2}\n\n{1}Daq velqa'mey DamerghmoH'a'? lumerghmoHlu'DI', velqa'mey luQaw'lu'."
+	},
+	"Some copies weren't merged": "'op velqa'mey merghmoHlu'be'",
+	"These were left as they are:\n\n{0}": "Dochvammey choHlu'be':\n\n{0}",
+	"{0}: {1}": "{0}: {1}",
+	"{0} is being saved somewhere else. Lockwren will try again in a moment.": "latlh DaqDaq {0} pollu'taH. tugh nIDqa' Lockwren.",
+	"Included {0} changes made elsewhere in {1}.": {
+		"other": "{1}Daq {0} choH luchellu'pu'. latlh Daq choHmeyvetlh luta'lu'pu'."
+	},
+	"Included {0} changes made elsewhere.": {
+		"other": "{0} choH luchellu'pu'. latlh Daq choHmeyvetlh luta'lu'pu'."
+	},
+	"A version of {0} saved elsewhere at the same moment couldn't be merged. It's kept as {1}.": "rapbogh poHDaq latlh DaqDaq {0} velqa' pollu'pu', 'ach merghmoHlaHbe'lu'. {1}Daq pollu'.",
+	"It has a different master password or key file.": "latlh chaw' ngoq'a' latlh ngaQHa'moHwI' ta joq lo'.",
+	"Its key settings would take very long to open.": "ngaQHa'moHwI' DuHmeyDajmo', poSmoHmeH poH nI'qu' poQlu'.",
+	"It's a different database.": "latlh qawHaq 'oH.",
+	"It can't be read: {0}": "laDlaHbe'lu': {0}",
+	"It was merged, but couldn't be removed: {0}": "merghmoHlu'pu', 'ach Qaw'laHbe'lu': {0}",
+	"Merged {0} copies made by a sync service into {1}, and removed them.": {
+		"other": "{1}Daq {0} velqa' lumerghmoHlu'pu' 'ej luQaw'lu'pu'. velqa'meyvetlh chenmoHpu' rapmoHwI' nIqHom."
+	},
+	"Merged {0} copies made by a sync service, and removed them.": {
+		"other": "{0} velqa' lumerghmoHlu'pu' 'ej luQaw'lu'pu'. velqa'meyvetlh chenmoHpu' rapmoHwI' nIqHom."
+	},
+	"{0} was changed elsewhere. Saving here includes those changes.": "latlh Daq {0} choHlu'pu'. naDev Dapolchugh, choHmeyvetlh luchellu'.",
+	"{0} was saved elsewhere with a different master password or key file. Lock it and open it again to see those changes.": "latlh Daq {0} pollu'pu'; latlh chaw' ngoq'a' latlh ngaQHa'moHwI' ta joq lo'lu'. choHmeyvetlh DaleghmeH, yIngaQmoH 'ej yIpoSmoHqa'.",
+	"{0} was saved elsewhere with key settings that would take very long to open, so those changes aren't shown here.": "latlh Daq {0} pollu'pu'; ngaQHa'moHwI' DuHmeyDajmo', poSmoHmeH poH nI'qu' poQlu'. vaj naDev choHmeyvetlh lu'anglu'be'.",
+	"{0} was saved elsewhere, but that version can't be read: {1}": "latlh Daq {0} pollu'pu', 'ach velqa'vetlh laDlaHbe'lu': {1}",
+	"Save mine": "velqa'wIj yIpol",
+	"Discard mine": "velqa'wIj yIwoD",
+	"Use theirs": "velqa'chaj yIlo'",
+	"Deleted somewhere else": "latlh DaqDaq Qaw'lu'pu'",
+	"“{0}” was deleted somewhere else while you were editing it. Save your version to keep it?": "DachoHtaHvIS, latlh DaqDaq “{0}” Qaw'lu'pu'. velqa'lIj Dapol'a'? Dapolchugh, ratlh.",
+	"Changed somewhere else": "latlh DaqDaq choHlu'pu'",
+	"“{0}” was changed somewhere else while you were editing it. Save your version? The other one is kept in the entry's history.": "DachoHtaHvIS, latlh DaqDaq “{0}” choHlu'pu'. velqa'lIj Dapol'a'? ghu'lIS qunDaq latlh velqa' ratlh."
 }

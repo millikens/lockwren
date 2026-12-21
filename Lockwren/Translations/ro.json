@@ -117,7 +117,6 @@
 	"Master key changed and saved.": "Cheia principală a fost schimbată și salvată.",
 	"Save your changes first": "Salvați mai întâi modificările",
 	"Lockwren saves your changes before changing the master key, and that didn't work: {0}": "Lockwren salvează modificările înainte de a schimba cheia principală, iar acest lucru nu a reușit: {0}",
-	"The file was changed somewhere else just now. Try again.": "Fișierul tocmai a fost modificat în altă parte. Încercați din nou.",
 	"Changes that couldn't be saved are in “{0}” next to the database, locked with the same master password. Open it to bring them back. The entry that was being edited isn't in it.": "Modificările care nu au putut fi salvate se află în „{0}”, lângă baza de date, blocate cu aceeași parolă principală. Deschideți-l pentru a le recupera. Intrarea care era în curs de editare nu este inclusă.",
 	"Changes that couldn't be saved are in “{0}” next to the database, locked with the same master password. Open it to bring them back.": "Modificările care nu au putut fi salvate se află în „{0}”, lângă baza de date, blocate cu aceeași parolă principală. Deschideți-l pentru a le recupera.",
 	"Discard": "Renunță",
@@ -136,12 +135,9 @@
 	"Lockwren is still working, for example opening or merging a file. Quit anyway? Changes that aren't saved yet are lost.": "Lockwren încă lucrează, de exemplu deschide sau îmbină un fișier. Ieșiți oricum? Modificările care nu sunt încă salvate se pierd.",
 	"Keep working": "Continuă lucrul",
 	"Overwrite": "Suprascrie",
-	"This file was changed somewhere else": "Acest fișier a fost modificat în altă parte",
-	"Another program or device has saved {0} since you opened it. Merging keeps the changes from both. Overwriting replaces the file with what you have here, and what was changed elsewhere is lost.": "Alt program sau dispozitiv a salvat {0} după ce l-ați deschis. Îmbinarea păstrează modificările din ambele. Suprascrierea înlocuiește fișierul cu ce aveți aici, iar ce s-a modificat în altă parte se pierde.",
 	"Merged and saved.": "Îmbinat și salvat.",
 	"Saved.": "Salvat.",
 	"Couldn't merge": "Nu s-a putut îmbina",
-	"The other version uses a different master password or key file. Nothing has been changed.": "Cealaltă versiune folosește o altă parolă principală sau alt fișier cheie. Nu s-a modificat nimic.",
 	"The sequence uses “{0}”, which Lockwren can't type yet. Write {1} to type it as a character.": "Secvența folosește „{0}”, pe care Lockwren nu îl poate tasta încă. Scrieți {1} pentru a-l tasta ca un caracter.",
 	"The sequence has a “{0}” without a matching “{1}”. Write {2} to type it.": "Secvența conține un „{0}” fără „{1}” corespunzător. Scrieți {2} pentru a-l tasta.",
 	"The sequence has a “{0}” that isn't closed.": "Secvența conține un „{0}” care nu este închis.",
@@ -796,5 +792,61 @@
 	"It opens beside {0}. Choose where to save it and pick its master password.": "Se deschide alături de {0}. Alegeți unde să fie salvată și setați-i parola principală.",
 	"It opens beside {0}, and search covers it too. Enter its master password.": "Se deschide alături de {0}, iar căutarea o acoperă și pe ea. Introduceți parola principală a acesteia.",
 	"Open it with {0} from now on": "Deschide-o împreună cu {0} de acum înainte",
-	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Parola principală a acesteia este salvată în {0}, deci oricine poate deschide {0} poate deschide și această bază de date."
+	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Parola principală a acesteia este salvată în {0}, deci oricine poate deschide {0} poate deschide și această bază de date.",
+	"The file was changed somewhere else, and that version couldn't be merged. Try again.": "Fișierul a fost modificat în altă parte, iar acea versiune nu a putut fi îmbinată. Încercați din nou.",
+	"Try again": "Încearcă din nou",
+	"Overwriting replaces the file with what you have here, and what was changed elsewhere is lost.": "Suprascrierea înlocuiește fișierul cu ce aveți aici, iar ce s-a modificat în altă parte se pierde.",
+	"Couldn't merge the changes made elsewhere": "Nu s-au putut îmbina modificările făcute în altă parte",
+	"{0} was saved somewhere else with a different master password or key file, so it can't be merged with your changes. If someone changed the master password, ask them for the new one. Your changes stay here until you decide.": "{0} a fost salvat în altă parte cu o altă parolă principală sau alt fișier cheie, deci nu poate fi îmbinat cu modificările dumneavoastră. Dacă cineva a schimbat parola principală, cereți-i parola nouă. Modificările dumneavoastră rămân aici până când decideți.",
+	"{0} was saved somewhere else, but that version can't be read, so it can't be merged with your changes: {1}": "{0} a fost salvat în altă parte, dar acea versiune nu poate fi citită, deci nu poate fi îmbinată cu modificările dumneavoastră: {1}",
+	"{0} was saved somewhere else with different key settings. {1}\n\nMerge it with your changes anyway?": "{0} a fost salvat în altă parte cu alte setări ale cheii. {1}\n\nÎl îmbinați oricum cu modificările dumneavoastră?",
+	"This file keeps changing": "Acest fișier se tot modifică",
+	"{0} keeps being saved somewhere else, so your changes couldn't be saved yet. Try again in a moment.": "{0} se tot salvează în altă parte, deci modificările dumneavoastră nu au putut fi salvate încă. Încercați din nou peste câteva momente.",
+	"Copies made by a sync service": "Copii create de un serviciu de sincronizare",
+	"A sync service such as OneDrive, Dropbox or Syncthing made {0} copies of {1} when it was saved on two computers at once:\n\n{2}\n\nMerge them into {1}? The copies are removed once they're merged.": {
+		"one": "Un serviciu de sincronizare precum OneDrive, Dropbox sau Syncthing a creat o copie a fișierului {1} când a fost salvat pe două computere în același timp:\n\n{2}\n\nO îmbinați în {1}? Copia este eliminată după ce este îmbinată.",
+		"few": "Un serviciu de sincronizare precum OneDrive, Dropbox sau Syncthing a creat {0} copii ale fișierului {1} când a fost salvat pe două computere în același timp:\n\n{2}\n\nLe îmbinați în {1}? Copiile sunt eliminate după ce sunt îmbinate.",
+		"other": "Un serviciu de sincronizare precum OneDrive, Dropbox sau Syncthing a creat {0} de copii ale fișierului {1} când a fost salvat pe două computere în același timp:\n\n{2}\n\nLe îmbinați în {1}? Copiile sunt eliminate după ce sunt îmbinate."
+	},
+	"Some copies weren't merged": "Unele copii nu au fost îmbinate",
+	"These were left as they are:\n\n{0}": "Acestea au fost lăsate așa cum sunt:\n\n{0}",
+	"{0}: {1}": "{0}: {1}",
+	"{0} is being saved somewhere else. Lockwren will try again in a moment.": "{0} este salvat chiar acum în altă parte. Lockwren va încerca din nou peste câteva momente.",
+	"Included {0} changes made elsewhere in {1}.": {
+		"one": "În {1} s-a inclus {0} modificare făcută în altă parte.",
+		"few": "În {1} s-au inclus {0} modificări făcute în altă parte.",
+		"other": "În {1} s-au inclus {0} de modificări făcute în altă parte."
+	},
+	"Included {0} changes made elsewhere.": {
+		"one": "S-a inclus {0} modificare făcută în altă parte.",
+		"few": "S-au inclus {0} modificări făcute în altă parte.",
+		"other": "S-au inclus {0} de modificări făcute în altă parte."
+	},
+	"A version of {0} saved elsewhere at the same moment couldn't be merged. It's kept as {1}.": "O versiune a fișierului {0} salvată în altă parte în același moment nu a putut fi îmbinată. Este păstrată ca {1}.",
+	"It has a different master password or key file.": "Are o altă parolă principală sau alt fișier cheie.",
+	"Its key settings would take very long to open.": "Din cauza setărilor cheii, deschiderea ei ar dura foarte mult.",
+	"It's a different database.": "Este o altă bază de date.",
+	"It can't be read: {0}": "Nu poate fi citită: {0}",
+	"It was merged, but couldn't be removed: {0}": "A fost îmbinată, dar nu a putut fi eliminată: {0}",
+	"Merged {0} copies made by a sync service into {1}, and removed them.": {
+		"one": "S-a îmbinat în {1} {0} copie creată de un serviciu de sincronizare, apoi a fost eliminată.",
+		"few": "S-au îmbinat în {1} {0} copii create de un serviciu de sincronizare, apoi au fost eliminate.",
+		"other": "S-au îmbinat în {1} {0} de copii create de un serviciu de sincronizare, apoi au fost eliminate."
+	},
+	"Merged {0} copies made by a sync service, and removed them.": {
+		"one": "S-a îmbinat {0} copie creată de un serviciu de sincronizare, apoi a fost eliminată.",
+		"few": "S-au îmbinat {0} copii create de un serviciu de sincronizare, apoi au fost eliminate.",
+		"other": "S-au îmbinat {0} de copii create de un serviciu de sincronizare, apoi au fost eliminate."
+	},
+	"{0} was changed elsewhere. Saving here includes those changes.": "{0} a fost modificat în altă parte. Salvarea de aici include acele modificări.",
+	"{0} was saved elsewhere with a different master password or key file. Lock it and open it again to see those changes.": "{0} a fost salvat în altă parte cu o altă parolă principală sau alt fișier cheie. Blocați-l și deschideți-l din nou pentru a vedea acele modificări.",
+	"{0} was saved elsewhere with key settings that would take very long to open, so those changes aren't shown here.": "{0} a fost salvat în altă parte cu setări ale cheii din cauza cărora deschiderea ar dura foarte mult, deci acele modificări nu sunt afișate aici.",
+	"{0} was saved elsewhere, but that version can't be read: {1}": "{0} a fost salvat în altă parte, dar acea versiune nu poate fi citită: {1}",
+	"Save mine": "Salvează a mea",
+	"Discard mine": "Renunță la a mea",
+	"Use theirs": "Folosește a lor",
+	"Deleted somewhere else": "Șters în altă parte",
+	"“{0}” was deleted somewhere else while you were editing it. Save your version to keep it?": "Intrarea „{0}” a fost ștearsă în altă parte în timp ce o editați. Salvați versiunea dumneavoastră pentru a o păstra?",
+	"Changed somewhere else": "Modificat în altă parte",
+	"“{0}” was changed somewhere else while you were editing it. Save your version? The other one is kept in the entry's history.": "Intrarea „{0}” a fost modificată în altă parte în timp ce o editați. Salvați versiunea dumneavoastră? Cealaltă este păstrată în istoricul intrării."
 }

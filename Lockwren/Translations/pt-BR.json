@@ -111,7 +111,6 @@
 	"Master key changed and saved.": "Chave-mestre alterada e salva.",
 	"Save your changes first": "Salve suas alterações primeiro",
 	"Lockwren saves your changes before changing the master key, and that didn't work: {0}": "O Lockwren salva suas alterações antes de alterar a chave-mestre, e isso não funcionou: {0}",
-	"The file was changed somewhere else just now. Try again.": "O arquivo acabou de ser alterado em outro lugar. Tente novamente.",
 	"Changes that couldn't be saved are in “{0}” next to the database, locked with the same master password. Open it to bring them back. The entry that was being edited isn't in it.": "As alterações que não puderam ser salvas estão em “{0}”, ao lado do banco de dados, protegidas pela mesma senha-mestre. Abra-o para recuperá-las. A entrada que estava sendo editada não está nele.",
 	"Changes that couldn't be saved are in “{0}” next to the database, locked with the same master password. Open it to bring them back.": "As alterações que não puderam ser salvas estão em “{0}”, ao lado do banco de dados, protegidas pela mesma senha-mestre. Abra-o para recuperá-las.",
 	"Discard": "Descartar",
@@ -130,12 +129,9 @@
 	"Lockwren is still working, for example opening or merging a file. Quit anyway? Changes that aren't saved yet are lost.": "O Lockwren ainda está trabalhando, por exemplo abrindo ou mesclando um arquivo. Sair mesmo assim? As alterações ainda não salvas serão perdidas.",
 	"Keep working": "Continuar trabalhando",
 	"Overwrite": "Sobrescrever",
-	"This file was changed somewhere else": "Este arquivo foi alterado em outro lugar",
-	"Another program or device has saved {0} since you opened it. Merging keeps the changes from both. Overwriting replaces the file with what you have here, and what was changed elsewhere is lost.": "Outro programa ou dispositivo salvou {0} depois que você o abriu. Mesclar mantém as alterações de ambos. Sobrescrever substitui o arquivo pelo que você tem aqui, e o que foi alterado no outro lugar é perdido.",
 	"Merged and saved.": "Mesclado e salvo.",
 	"Saved.": "Salvo.",
 	"Couldn't merge": "Não foi possível mesclar",
-	"The other version uses a different master password or key file. Nothing has been changed.": "A outra versão usa uma senha-mestre ou um arquivo-chave diferente. Nada foi alterado.",
 	"The sequence uses “{0}”, which Lockwren can't type yet. Write {1} to type it as a character.": "A sequência usa “{0}”, que o Lockwren ainda não consegue digitar. Escreva {1} para digitá-lo como caractere.",
 	"The sequence has a “{0}” without a matching “{1}”. Write {2} to type it.": "A sequência tem um “{0}” sem o “{1}” correspondente. Escreva {2} para digitá-lo.",
 	"The sequence has a “{0}” that isn't closed.": "A sequência tem um “{0}” que não foi fechado.",
@@ -769,5 +765,56 @@
 	"It opens beside {0}. Choose where to save it and pick its master password.": "Ele abre ao lado de {0}. Escolha onde salvá-lo e defina a senha-mestre dele.",
 	"It opens beside {0}, and search covers it too. Enter its master password.": "Ele abre ao lado de {0}, e a pesquisa também o abrange. Digite a senha-mestre dele.",
 	"Open it with {0} from now on": "Abrir com {0} a partir de agora",
-	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "A senha-mestre dele fica salva em {0}, então quem conseguir abrir {0} também consegue abrir este banco de dados."
+	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "A senha-mestre dele fica salva em {0}, então quem conseguir abrir {0} também consegue abrir este banco de dados.",
+	"The file was changed somewhere else, and that version couldn't be merged. Try again.": "O arquivo foi alterado em outro lugar, e essa versão não pôde ser mesclada. Tente novamente.",
+	"Try again": "Tentar novamente",
+	"Overwriting replaces the file with what you have here, and what was changed elsewhere is lost.": "Sobrescrever substitui o arquivo pelo que você tem aqui, e o que foi alterado em outro lugar é perdido.",
+	"Couldn't merge the changes made elsewhere": "Não foi possível mesclar as alterações feitas em outro lugar",
+	"{0} was saved somewhere else with a different master password or key file, so it can't be merged with your changes. If someone changed the master password, ask them for the new one. Your changes stay here until you decide.": "{0} foi salvo em outro lugar com uma senha-mestre ou um arquivo-chave diferente, então não pode ser mesclado com suas alterações. Se alguém alterou a senha-mestre, peça a nova. Suas alterações ficam aqui até você decidir.",
+	"{0} was saved somewhere else, but that version can't be read, so it can't be merged with your changes: {1}": "{0} foi salvo em outro lugar, mas essa versão não pode ser lida, então não pode ser mesclada com suas alterações: {1}",
+	"{0} was saved somewhere else with different key settings. {1}\n\nMerge it with your changes anyway?": "{0} foi salvo em outro lugar com configurações de chave diferentes. {1}\n\nMesclar com suas alterações mesmo assim?",
+	"This file keeps changing": "Este arquivo não para de mudar",
+	"{0} keeps being saved somewhere else, so your changes couldn't be saved yet. Try again in a moment.": "{0} continua sendo salvo em outro lugar, então suas alterações ainda não puderam ser salvas. Tente novamente daqui a pouco.",
+	"Copies made by a sync service": "Cópias feitas por um serviço de sincronização",
+	"A sync service such as OneDrive, Dropbox or Syncthing made {0} copies of {1} when it was saved on two computers at once:\n\n{2}\n\nMerge them into {1}? The copies are removed once they're merged.": {
+		"one": "Um serviço de sincronização como OneDrive, Dropbox ou Syncthing fez {0} cópia de {1} quando ele foi salvo em dois computadores ao mesmo tempo:\n\n{2}\n\nMesclá-la com {1}? A cópia é removida depois de mesclada.",
+		"other": "Um serviço de sincronização como OneDrive, Dropbox ou Syncthing fez {0} cópias de {1} quando ele foi salvo em dois computadores ao mesmo tempo:\n\n{2}\n\nMesclá-las com {1}? As cópias são removidas depois de mescladas."
+	},
+	"Some copies weren't merged": "Algumas cópias não foram mescladas",
+	"These were left as they are:\n\n{0}": "Estas ficaram como estavam:\n\n{0}",
+	"{0}: {1}": "{0}: {1}",
+	"{0} is being saved somewhere else. Lockwren will try again in a moment.": "{0} está sendo salvo em outro lugar. O Lockwren vai tentar novamente daqui a pouco.",
+	"Included {0} changes made elsewhere in {1}.": {
+		"one": "{0} alteração feita em outro lugar foi incluída em {1}.",
+		"other": "{0} alterações feitas em outro lugar foram incluídas em {1}."
+	},
+	"Included {0} changes made elsewhere.": {
+		"one": "{0} alteração feita em outro lugar foi incluída.",
+		"other": "{0} alterações feitas em outro lugar foram incluídas."
+	},
+	"A version of {0} saved elsewhere at the same moment couldn't be merged. It's kept as {1}.": "Uma versão de {0} salva em outro lugar no mesmo momento não pôde ser mesclada. Ela foi mantida como {1}.",
+	"It has a different master password or key file.": "Ela tem uma senha-mestre ou um arquivo-chave diferente.",
+	"Its key settings would take very long to open.": "Com as configurações de chave dela, a abertura demoraria muito.",
+	"It's a different database.": "É um banco de dados diferente.",
+	"It can't be read: {0}": "Não é possível lê-la: {0}",
+	"It was merged, but couldn't be removed: {0}": "Ela foi mesclada, mas não pôde ser removida: {0}",
+	"Merged {0} copies made by a sync service into {1}, and removed them.": {
+		"one": "{0} cópia feita por um serviço de sincronização foi mesclada com {1} e removida.",
+		"other": "{0} cópias feitas por um serviço de sincronização foram mescladas com {1} e removidas."
+	},
+	"Merged {0} copies made by a sync service, and removed them.": {
+		"one": "{0} cópia feita por um serviço de sincronização foi mesclada e removida.",
+		"other": "{0} cópias feitas por um serviço de sincronização foram mescladas e removidas."
+	},
+	"{0} was changed elsewhere. Saving here includes those changes.": "{0} foi alterado em outro lugar. Salvar aqui inclui essas alterações.",
+	"{0} was saved elsewhere with a different master password or key file. Lock it and open it again to see those changes.": "{0} foi salvo em outro lugar com uma senha-mestre ou um arquivo-chave diferente. Bloqueie-o e abra-o novamente para ver essas alterações.",
+	"{0} was saved elsewhere with key settings that would take very long to open, so those changes aren't shown here.": "{0} foi salvo em outro lugar com configurações de chave que fariam a abertura demorar muito, então essas alterações não são mostradas aqui.",
+	"{0} was saved elsewhere, but that version can't be read: {1}": "{0} foi salvo em outro lugar, mas essa versão não pode ser lida: {1}",
+	"Save mine": "Salvar a minha",
+	"Discard mine": "Descartar a minha",
+	"Use theirs": "Usar a outra",
+	"Deleted somewhere else": "Excluída em outro lugar",
+	"“{0}” was deleted somewhere else while you were editing it. Save your version to keep it?": "“{0}” foi excluída em outro lugar enquanto você a editava. Salvar sua versão para mantê-la?",
+	"Changed somewhere else": "Alterada em outro lugar",
+	"“{0}” was changed somewhere else while you were editing it. Save your version? The other one is kept in the entry's history.": "“{0}” foi alterada em outro lugar enquanto você a editava. Salvar sua versão? A outra fica guardada no histórico da entrada."
 }

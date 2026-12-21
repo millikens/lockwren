@@ -111,7 +111,6 @@
 	"Master key changed and saved.": "Hoofdsleutel gewijzigd en opgeslagen.",
 	"Save your changes first": "Sla eerst je wijzigingen op",
 	"Lockwren saves your changes before changing the master key, and that didn't work: {0}": "Lockwren slaat je wijzigingen op voordat de hoofdsleutel wordt gewijzigd, en dat is niet gelukt: {0}",
-	"The file was changed somewhere else just now. Try again.": "Het bestand is zojuist ergens anders gewijzigd. Probeer het opnieuw.",
 	"Changes that couldn't be saved are in “{0}” next to the database, locked with the same master password. Open it to bring them back. The entry that was being edited isn't in it.": "Wijzigingen die niet konden worden opgeslagen, staan in “{0}” naast de database, vergrendeld met hetzelfde hoofdwachtwoord. Open dat bestand om ze terug te halen. Het item dat werd bewerkt, staat er niet in.",
 	"Changes that couldn't be saved are in “{0}” next to the database, locked with the same master password. Open it to bring them back.": "Wijzigingen die niet konden worden opgeslagen, staan in “{0}” naast de database, vergrendeld met hetzelfde hoofdwachtwoord. Open dat bestand om ze terug te halen.",
 	"Discard": "Verwerpen",
@@ -130,12 +129,9 @@
 	"Lockwren is still working, for example opening or merging a file. Quit anyway? Changes that aren't saved yet are lost.": "Lockwren is nog bezig, bijvoorbeeld met het openen of samenvoegen van een bestand. Toch afsluiten? Wijzigingen die nog niet zijn opgeslagen, gaan verloren.",
 	"Keep working": "Doorwerken",
 	"Overwrite": "Overschrijven",
-	"This file was changed somewhere else": "Dit bestand is ergens anders gewijzigd",
-	"Another program or device has saved {0} since you opened it. Merging keeps the changes from both. Overwriting replaces the file with what you have here, and what was changed elsewhere is lost.": "Een ander programma of apparaat heeft {0} opgeslagen sinds je het hebt geopend. Samenvoegen behoudt de wijzigingen van beide. Overschrijven vervangt het bestand door wat je hier hebt, en wat elders is gewijzigd, gaat verloren.",
 	"Merged and saved.": "Samengevoegd en opgeslagen.",
 	"Saved.": "Opgeslagen.",
 	"Couldn't merge": "Samenvoegen mislukt",
-	"The other version uses a different master password or key file. Nothing has been changed.": "De andere versie gebruikt een ander hoofdwachtwoord of sleutelbestand. Er is niets gewijzigd.",
 	"The sequence uses “{0}”, which Lockwren can't type yet. Write {1} to type it as a character.": "De reeks gebruikt “{0}”, dat Lockwren nog niet kan typen. Schrijf {1} om het als teken te typen.",
 	"The sequence has a “{0}” without a matching “{1}”. Write {2} to type it.": "De reeks bevat een “{0}” zonder bijbehorende “{1}”. Schrijf {2} om het te typen.",
 	"The sequence has a “{0}” that isn't closed.": "De reeks bevat een “{0}” die niet is afgesloten.",
@@ -769,5 +765,56 @@
 	"It opens beside {0}. Choose where to save it and pick its master password.": "Hij opent naast {0}. Kies waar je hem opslaat en kies een hoofdwachtwoord.",
 	"It opens beside {0}, and search covers it too. Enter its master password.": "Hij opent naast {0}, en zoeken doorzoekt hem ook. Voer het hoofdwachtwoord ervan in.",
 	"Open it with {0} from now on": "Voortaan met {0} openen",
-	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Het hoofdwachtwoord ervan wordt in {0} opgeslagen, dus wie {0} kan openen, kan ook deze database openen."
+	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Het hoofdwachtwoord ervan wordt in {0} opgeslagen, dus wie {0} kan openen, kan ook deze database openen.",
+	"The file was changed somewhere else, and that version couldn't be merged. Try again.": "Het bestand is ergens anders gewijzigd en die versie kon niet worden samengevoegd. Probeer het opnieuw.",
+	"Try again": "Opnieuw proberen",
+	"Overwriting replaces the file with what you have here, and what was changed elsewhere is lost.": "Overschrijven vervangt het bestand door wat je hier hebt, en wat elders is gewijzigd, gaat verloren.",
+	"Couldn't merge the changes made elsewhere": "De wijzigingen van elders konden niet worden samengevoegd",
+	"{0} was saved somewhere else with a different master password or key file, so it can't be merged with your changes. If someone changed the master password, ask them for the new one. Your changes stay here until you decide.": "{0} is ergens anders opgeslagen met een ander hoofdwachtwoord of sleutelbestand, dus het kan niet worden samengevoegd met jouw wijzigingen. Als iemand het hoofdwachtwoord heeft gewijzigd, vraag dan om het nieuwe. Je wijzigingen blijven hier tot je een keuze maakt.",
+	"{0} was saved somewhere else, but that version can't be read, so it can't be merged with your changes: {1}": "{0} is ergens anders opgeslagen, maar die versie kan niet worden gelezen en dus ook niet worden samengevoegd met jouw wijzigingen: {1}",
+	"{0} was saved somewhere else with different key settings. {1}\n\nMerge it with your changes anyway?": "{0} is ergens anders opgeslagen met andere sleutelinstellingen. {1}\n\nToch samenvoegen met jouw wijzigingen?",
+	"This file keeps changing": "Dit bestand blijft veranderen",
+	"{0} keeps being saved somewhere else, so your changes couldn't be saved yet. Try again in a moment.": "{0} wordt steeds ergens anders opgeslagen, dus je wijzigingen konden nog niet worden opgeslagen. Probeer het zo opnieuw.",
+	"Copies made by a sync service": "Kopieën van een synchronisatiedienst",
+	"A sync service such as OneDrive, Dropbox or Syncthing made {0} copies of {1} when it was saved on two computers at once:\n\n{2}\n\nMerge them into {1}? The copies are removed once they're merged.": {
+		"one": "Een synchronisatiedienst zoals OneDrive, Dropbox of Syncthing heeft een kopie van {1} gemaakt toen het op twee computers tegelijk werd opgeslagen:\n\n{2}\n\nSamenvoegen met {1}? De kopie wordt verwijderd zodra die is samengevoegd.",
+		"other": "Een synchronisatiedienst zoals OneDrive, Dropbox of Syncthing heeft {0} kopieën van {1} gemaakt toen het op twee computers tegelijk werd opgeslagen:\n\n{2}\n\nSamenvoegen met {1}? De kopieën worden verwijderd zodra ze zijn samengevoegd."
+	},
+	"Some copies weren't merged": "Sommige kopieën zijn niet samengevoegd",
+	"These were left as they are:\n\n{0}": "Deze zijn gelaten zoals ze waren:\n\n{0}",
+	"{0}: {1}": "{0}: {1}",
+	"{0} is being saved somewhere else. Lockwren will try again in a moment.": "{0} wordt ergens anders opgeslagen. Lockwren probeert het zo opnieuw.",
+	"Included {0} changes made elsewhere in {1}.": {
+		"one": "{0} wijziging van elders opgenomen in {1}.",
+		"other": "{0} wijzigingen van elders opgenomen in {1}."
+	},
+	"Included {0} changes made elsewhere.": {
+		"one": "{0} wijziging van elders opgenomen.",
+		"other": "{0} wijzigingen van elders opgenomen."
+	},
+	"A version of {0} saved elsewhere at the same moment couldn't be merged. It's kept as {1}.": "Een versie van {0} die op hetzelfde moment elders is opgeslagen, kon niet worden samengevoegd. Die is bewaard als {1}.",
+	"It has a different master password or key file.": "Deze heeft een ander hoofdwachtwoord of sleutelbestand.",
+	"Its key settings would take very long to open.": "Door de sleutelinstellingen zou het openen erg lang duren.",
+	"It's a different database.": "Het is een andere database.",
+	"It can't be read: {0}": "Kan niet worden gelezen: {0}",
+	"It was merged, but couldn't be removed: {0}": "Samengevoegd, maar kon niet worden verwijderd: {0}",
+	"Merged {0} copies made by a sync service into {1}, and removed them.": {
+		"one": "{0} kopie van een synchronisatiedienst samengevoegd met {1} en verwijderd.",
+		"other": "{0} kopieën van een synchronisatiedienst samengevoegd met {1} en verwijderd."
+	},
+	"Merged {0} copies made by a sync service, and removed them.": {
+		"one": "{0} kopie van een synchronisatiedienst samengevoegd en verwijderd.",
+		"other": "{0} kopieën van een synchronisatiedienst samengevoegd en verwijderd."
+	},
+	"{0} was changed elsewhere. Saving here includes those changes.": "{0} is elders gewijzigd. Hier opslaan neemt die wijzigingen mee.",
+	"{0} was saved elsewhere with a different master password or key file. Lock it and open it again to see those changes.": "{0} is elders opgeslagen met een ander hoofdwachtwoord of sleutelbestand. Vergrendel het en open het opnieuw om die wijzigingen te zien.",
+	"{0} was saved elsewhere with key settings that would take very long to open, so those changes aren't shown here.": "{0} is elders opgeslagen met sleutelinstellingen waardoor het openen erg lang zou duren, dus die wijzigingen worden hier niet getoond.",
+	"{0} was saved elsewhere, but that version can't be read: {1}": "{0} is elders opgeslagen, maar die versie kan niet worden gelezen: {1}",
+	"Save mine": "Mijne opslaan",
+	"Discard mine": "Mijne verwerpen",
+	"Use theirs": "De andere gebruiken",
+	"Deleted somewhere else": "Ergens anders verwijderd",
+	"“{0}” was deleted somewhere else while you were editing it. Save your version to keep it?": "“{0}” is ergens anders verwijderd terwijl je het bewerkte. Je versie opslaan om het te behouden?",
+	"Changed somewhere else": "Ergens anders gewijzigd",
+	"“{0}” was changed somewhere else while you were editing it. Save your version? The other one is kept in the entry's history.": "“{0}” is ergens anders gewijzigd terwijl je het bewerkte. Je versie opslaan? De andere blijft bewaard in de geschiedenis van het item."
 }

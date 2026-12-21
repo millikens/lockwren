@@ -112,7 +112,6 @@
 	"Master key changed and saved.": "Ĉefa ŝlosilo ŝanĝita kaj konservita.",
 	"Save your changes first": "Unue konservu viajn ŝanĝojn",
 	"Lockwren saves your changes before changing the master key, and that didn't work: {0}": "Lockwren konservas viajn ŝanĝojn antaŭ ol ŝanĝi la ĉefan ŝlosilon, kaj tio ne sukcesis: {0}",
-	"The file was changed somewhere else just now. Try again.": "La dosiero ĵus estis ŝanĝita aliloke. Reprovu.",
 	"Changes that couldn't be saved are in “{0}” next to the database, locked with the same master password. Open it to bring them back. The entry that was being edited isn't in it.": "Ŝanĝoj, kiuj ne povis esti konservitaj, troviĝas en “{0}” apud la datumbazo, ŝlositaj per la sama ĉefa pasvorto. Malfermu ĝin por rehavi ilin. La elemento, kiu estis redaktata, ne estas en ĝi.",
 	"Changes that couldn't be saved are in “{0}” next to the database, locked with the same master password. Open it to bring them back.": "Ŝanĝoj, kiuj ne povis esti konservitaj, troviĝas en “{0}” apud la datumbazo, ŝlositaj per la sama ĉefa pasvorto. Malfermu ĝin por rehavi ilin.",
 	"Discard": "Forĵeti",
@@ -131,12 +130,9 @@
 	"Lockwren is still working, for example opening or merging a file. Quit anyway? Changes that aren't saved yet are lost.": "Lockwren ankoraŭ laboras, ekzemple malfermas aŭ kunfandas dosieron. Ĉu tamen eliri? Ŝanĝoj ankoraŭ ne konservitaj perdiĝos.",
 	"Keep working": "Ne eliri",
 	"Overwrite": "Superskribi",
-	"This file was changed somewhere else": "Ĉi tiu dosiero estis ŝanĝita aliloke",
-	"Another program or device has saved {0} since you opened it. Merging keeps the changes from both. Overwriting replaces the file with what you have here, and what was changed elsewhere is lost.": "Alia programo aŭ aparato konservis la dosieron {0} post kiam vi malfermis ĝin. Kunfando konservas la ŝanĝojn de ambaŭ. Superskribo anstataŭigas la dosieron per tio, kion vi havas ĉi tie, kaj tio, kio estis ŝanĝita aliloke, perdiĝas.",
 	"Merged and saved.": "Kunfandita kaj konservita.",
 	"Saved.": "Konservita.",
 	"Couldn't merge": "Ne eblis kunfandi",
-	"The other version uses a different master password or key file. Nothing has been changed.": "La alia versio uzas alian ĉefan pasvorton aŭ ŝlosilan dosieron. Nenio estis ŝanĝita.",
 	"The sequence uses “{0}”, which Lockwren can't type yet. Write {1} to type it as a character.": "En la sekvenco estas “{0}”, kiun Lockwren ankoraŭ ne povas tajpi. Skribu {1} por tajpi ĝin kiel signon.",
 	"The sequence has a “{0}” without a matching “{1}”. Write {2} to type it.": "En la sekvenco estas “{0}” sen responda “{1}”. Skribu {2} por tajpi ĝin.",
 	"The sequence has a “{0}” that isn't closed.": "En la sekvenco estas “{0}”, kiu ne estas fermita.",
@@ -769,5 +765,56 @@
 	"It opens beside {0}. Choose where to save it and pick its master password.": "Ĝi malfermiĝas apud {0}. Elektu, kie konservi ĝin, kaj elektu ĝian ĉefan pasvorton.",
 	"It opens beside {0}, and search covers it too. Enter its master password.": "Ĝi malfermiĝas apud {0}, kaj serĉo kovras ankaŭ ĝin. Enigu ĝian ĉefan pasvorton.",
 	"Open it with {0} from now on": "De nun malfermi ĝin kun {0}",
-	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Ĝia ĉefa pasvorto estas konservita en {0}, do kiu ajn povas malfermi {0}, povas malfermi ankaŭ ĉi tiun datumbazon."
+	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Ĝia ĉefa pasvorto estas konservita en {0}, do kiu ajn povas malfermi {0}, povas malfermi ankaŭ ĉi tiun datumbazon.",
+	"The file was changed somewhere else, and that version couldn't be merged. Try again.": "La dosiero estis ŝanĝita aliloke, kaj tiu versio ne povis esti kunfandita. Reprovu.",
+	"Try again": "Reprovi",
+	"Overwriting replaces the file with what you have here, and what was changed elsewhere is lost.": "Superskribo anstataŭigas la dosieron per tio, kion vi havas ĉi tie, kaj tio, kio estis ŝanĝita aliloke, perdiĝas.",
+	"Couldn't merge the changes made elsewhere": "Ne eblis kunfandi la ŝanĝojn faritajn aliloke",
+	"{0} was saved somewhere else with a different master password or key file, so it can't be merged with your changes. If someone changed the master password, ask them for the new one. Your changes stay here until you decide.": "{0} estis konservita aliloke kun alia ĉefa pasvorto aŭ ŝlosila dosiero, do ĝi ne povas esti kunfandita kun viaj ŝanĝoj. Se iu ŝanĝis la ĉefan pasvorton, petu la novan de tiu persono. Viaj ŝanĝoj restas ĉi tie, ĝis vi decidos.",
+	"{0} was saved somewhere else, but that version can't be read, so it can't be merged with your changes: {1}": "{0} estis konservita aliloke, sed tiu versio ne estas legebla, do ĝi ne povas esti kunfandita kun viaj ŝanĝoj: {1}",
+	"{0} was saved somewhere else with different key settings. {1}\n\nMerge it with your changes anyway?": "{0} estis konservita aliloke kun aliaj ŝlosilaj agordoj. {1}\n\nĈu tamen kunfandi ĝin kun viaj ŝanĝoj?",
+	"This file keeps changing": "Ĉi tiu dosiero daŭre ŝanĝiĝas",
+	"{0} keeps being saved somewhere else, so your changes couldn't be saved yet. Try again in a moment.": "{0} daŭre estas konservata aliloke, do viaj ŝanĝoj ankoraŭ ne povis esti konservitaj. Reprovu post momento.",
+	"Copies made by a sync service": "Kopioj faritaj de sinkroniga servo",
+	"A sync service such as OneDrive, Dropbox or Syncthing made {0} copies of {1} when it was saved on two computers at once:\n\n{2}\n\nMerge them into {1}? The copies are removed once they're merged.": {
+		"one": "Sinkroniga servo kiel OneDrive, Dropbox aŭ Syncthing faris kopion de {1}, kiam ĝi estis konservita samtempe en du komputiloj:\n\n{2}\n\nĈu kunfandi ĝin en {1}? La kopio estos forigita post la kunfando.",
+		"other": "Sinkroniga servo kiel OneDrive, Dropbox aŭ Syncthing faris {0} kopiojn de {1}, kiam ĝi estis konservita samtempe en du komputiloj:\n\n{2}\n\nĈu kunfandi ilin en {1}? La kopioj estos forigitaj post la kunfando."
+	},
+	"Some copies weren't merged": "Kelkaj kopioj ne estis kunfanditaj",
+	"These were left as they are:\n\n{0}": "Ĉi tiuj restis, kiel ili estas:\n\n{0}",
+	"{0}: {1}": "{0}: {1}",
+	"{0} is being saved somewhere else. Lockwren will try again in a moment.": "{0} estas konservata aliloke. Lockwren reprovos post momento.",
+	"Included {0} changes made elsewhere in {1}.": {
+		"one": "{0} ŝanĝo farita aliloke estis inkluzivita en {1}.",
+		"other": "{0} ŝanĝoj faritaj aliloke estis inkluzivitaj en {1}."
+	},
+	"Included {0} changes made elsewhere.": {
+		"one": "{0} ŝanĝo farita aliloke estis inkluzivita.",
+		"other": "{0} ŝanĝoj faritaj aliloke estis inkluzivitaj."
+	},
+	"A version of {0} saved elsewhere at the same moment couldn't be merged. It's kept as {1}.": "Versio de {0} konservita aliloke en la sama momento ne povis esti kunfandita. Ĝi estas tenata kiel {1}.",
+	"It has a different master password or key file.": "Ĝi havas alian ĉefan pasvorton aŭ ŝlosilan dosieron.",
+	"Its key settings would take very long to open.": "Pro ĝiaj ŝlosilaj agordoj ĝia malfermo daŭrus tre longe.",
+	"It's a different database.": "Ĝi estas alia datumbazo.",
+	"It can't be read: {0}": "Ĝi ne estas legebla: {0}",
+	"It was merged, but couldn't be removed: {0}": "Ĝi estis kunfandita, sed ne povis esti forigita: {0}",
+	"Merged {0} copies made by a sync service into {1}, and removed them.": {
+		"one": "{0} kopio farita de sinkroniga servo estis kunfandita en {1} kaj forigita.",
+		"other": "{0} kopioj faritaj de sinkroniga servo estis kunfanditaj en {1} kaj forigitaj."
+	},
+	"Merged {0} copies made by a sync service, and removed them.": {
+		"one": "{0} kopio farita de sinkroniga servo estis kunfandita kaj forigita.",
+		"other": "{0} kopioj faritaj de sinkroniga servo estis kunfanditaj kaj forigitaj."
+	},
+	"{0} was changed elsewhere. Saving here includes those changes.": "{0} estis ŝanĝita aliloke. Konservo ĉi tie inkluzivas tiujn ŝanĝojn.",
+	"{0} was saved elsewhere with a different master password or key file. Lock it and open it again to see those changes.": "{0} estis konservita aliloke kun alia ĉefa pasvorto aŭ ŝlosila dosiero. Ŝlosu ĝin kaj malfermu ĝin denove por vidi tiujn ŝanĝojn.",
+	"{0} was saved elsewhere with key settings that would take very long to open, so those changes aren't shown here.": "{0} estis konservita aliloke kun ŝlosilaj agordoj, kies malfermo daŭrus tre longe, do tiuj ŝanĝoj ne estas montrataj ĉi tie.",
+	"{0} was saved elsewhere, but that version can't be read: {1}": "{0} estis konservita aliloke, sed tiu versio ne estas legebla: {1}",
+	"Save mine": "Konservi mian version",
+	"Discard mine": "Forĵeti mian version",
+	"Use theirs": "Uzi ilian version",
+	"Deleted somewhere else": "Forigita aliloke",
+	"“{0}” was deleted somewhere else while you were editing it. Save your version to keep it?": "“{0}” estis forigita aliloke, dum vi redaktis ĝin. Ĉu konservi vian version por teni ĝin?",
+	"Changed somewhere else": "Ŝanĝita aliloke",
+	"“{0}” was changed somewhere else while you were editing it. Save your version? The other one is kept in the entry's history.": "“{0}” estis ŝanĝita aliloke, dum vi redaktis ĝin. Ĉu konservi vian version? La alia restas en la historio de la elemento."
 }

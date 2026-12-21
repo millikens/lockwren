@@ -117,7 +117,6 @@
 	"Master key changed and saved.": "Hlavní klíč byl změněn a uložen.",
 	"Save your changes first": "Nejprve uložte změny",
 	"Lockwren saves your changes before changing the master key, and that didn't work: {0}": "Lockwren před změnou hlavního klíče ukládá změny, ale to se nepodařilo: {0}",
-	"The file was changed somewhere else just now. Try again.": "Soubor byl právě změněn jinde. Zkuste to znovu.",
 	"Changes that couldn't be saved are in “{0}” next to the database, locked with the same master password. Open it to bring them back. The entry that was being edited isn't in it.": "Změny, které se nepodařilo uložit, jsou v souboru „{0}“ vedle databáze, zamčeném stejným hlavním heslem. Otevřete ho a změny tak obnovíte. Upravovaný záznam v něm není.",
 	"Changes that couldn't be saved are in “{0}” next to the database, locked with the same master password. Open it to bring them back.": "Změny, které se nepodařilo uložit, jsou v souboru „{0}“ vedle databáze, zamčeném stejným hlavním heslem. Otevřete ho a změny tak obnovíte.",
 	"Discard": "Zahodit",
@@ -136,12 +135,9 @@
 	"Lockwren is still working, for example opening or merging a file. Quit anyway? Changes that aren't saved yet are lost.": "Lockwren ještě pracuje, například otevírá nebo slučuje soubor. Přesto ukončit? Dosud neuložené změny budou ztraceny.",
 	"Keep working": "Neukončovat",
 	"Overwrite": "Přepsat",
-	"This file was changed somewhere else": "Tento soubor byl změněn jinde",
-	"Another program or device has saved {0} since you opened it. Merging keeps the changes from both. Overwriting replaces the file with what you have here, and what was changed elsewhere is lost.": "Od doby, kdy byl soubor {0} otevřen, ho uložil jiný program nebo zařízení. Sloučení zachová změny z obou. Přepsání nahradí soubor tím, co máte tady, a změny provedené jinde budou ztraceny.",
 	"Merged and saved.": "Sloučeno a uloženo.",
 	"Saved.": "Uloženo.",
 	"Couldn't merge": "Sloučení se nezdařilo",
-	"The other version uses a different master password or key file. Nothing has been changed.": "Druhá verze používá jiné hlavní heslo nebo soubor s klíčem. Nic nebylo změněno.",
 	"The sequence uses “{0}”, which Lockwren can't type yet. Write {1} to type it as a character.": "Posloupnost používá „{0}“, což Lockwren zatím neumí napsat. Chcete-li to napsat jako znak, použijte {1}.",
 	"The sequence has a “{0}” without a matching “{1}”. Write {2} to type it.": "Posloupnost obsahuje „{0}“ bez odpovídajícího „{1}“. Chcete-li to napsat, použijte {2}.",
 	"The sequence has a “{0}” that isn't closed.": "Posloupnost obsahuje neuzavřené „{0}“.",
@@ -796,5 +792,61 @@
 	"It opens beside {0}. Choose where to save it and pick its master password.": "Otevře se vedle databáze {0}. Vyberte, kam ji uložit, a zvolte její hlavní heslo.",
 	"It opens beside {0}, and search covers it too. Enter its master password.": "Otevře se vedle databáze {0} a hledání zahrne i ji. Zadejte její hlavní heslo.",
 	"Open it with {0} from now on": "Od teď ji otevírat s databází {0}",
-	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Její hlavní heslo je uložené v databázi {0}, takže kdo může otevřít databázi {0}, může otevřít i tuto databázi."
+	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Její hlavní heslo je uložené v databázi {0}, takže kdo může otevřít databázi {0}, může otevřít i tuto databázi.",
+	"The file was changed somewhere else, and that version couldn't be merged. Try again.": "Soubor byl změněn jinde a tuto verzi se nepodařilo sloučit. Zkuste to znovu.",
+	"Try again": "Zkusit znovu",
+	"Overwriting replaces the file with what you have here, and what was changed elsewhere is lost.": "Přepsání nahradí soubor tím, co máte tady, a změny provedené jinde budou ztraceny.",
+	"Couldn't merge the changes made elsewhere": "Změny provedené jinde se nepodařilo sloučit",
+	"{0} was saved somewhere else with a different master password or key file, so it can't be merged with your changes. If someone changed the master password, ask them for the new one. Your changes stay here until you decide.": "Soubor {0} byl uložen jinde s jiným hlavním heslem nebo souborem s klíčem, takže ho nelze sloučit s vašimi změnami. Pokud někdo změnil hlavní heslo, požádejte ho o nové. Vaše změny tu zůstanou, dokud se nerozhodnete.",
+	"{0} was saved somewhere else, but that version can't be read, so it can't be merged with your changes: {1}": "Soubor {0} byl uložen jinde, ale tuto verzi nelze přečíst, takže ji nelze sloučit s vašimi změnami: {1}",
+	"{0} was saved somewhere else with different key settings. {1}\n\nMerge it with your changes anyway?": "Soubor {0} byl uložen jinde s jiným nastavením klíče. {1}\n\nPřesto ho sloučit s vašimi změnami?",
+	"This file keeps changing": "Tento soubor se stále mění",
+	"{0} keeps being saved somewhere else, so your changes couldn't be saved yet. Try again in a moment.": "Soubor {0} se stále ukládá jinde, takže vaše změny zatím nešlo uložit. Zkuste to znovu za chvíli.",
+	"Copies made by a sync service": "Kopie vytvořené synchronizační službou",
+	"A sync service such as OneDrive, Dropbox or Syncthing made {0} copies of {1} when it was saved on two computers at once:\n\n{2}\n\nMerge them into {1}? The copies are removed once they're merged.": {
+		"one": "Synchronizační služba, například OneDrive, Dropbox nebo Syncthing, vytvořila kopii souboru {1}, když byl uložen na dvou počítačích najednou:\n\n{2}\n\nSloučit ji do souboru {1}? Po sloučení bude kopie odstraněna.",
+		"few": "Synchronizační služba, například OneDrive, Dropbox nebo Syncthing, vytvořila {0} kopie souboru {1}, když byl uložen na dvou počítačích najednou:\n\n{2}\n\nSloučit je do souboru {1}? Po sloučení budou kopie odstraněny.",
+		"other": "Synchronizační služba, například OneDrive, Dropbox nebo Syncthing, vytvořila {0} kopií souboru {1}, když byl uložen na dvou počítačích najednou:\n\n{2}\n\nSloučit je do souboru {1}? Po sloučení budou kopie odstraněny."
+	},
+	"Some copies weren't merged": "Některé kopie nebyly sloučeny",
+	"These were left as they are:\n\n{0}": "Tyto kopie zůstaly beze změny:\n\n{0}",
+	"{0}: {1}": "{0}: {1}",
+	"{0} is being saved somewhere else. Lockwren will try again in a moment.": "Soubor {0} se právě ukládá jinde. Lockwren to za chvíli zkusí znovu.",
+	"Included {0} changes made elsewhere in {1}.": {
+		"one": "Do souboru {1} byla zahrnuta {0} změna provedená jinde.",
+		"few": "Do souboru {1} byly zahrnuty {0} změny provedené jinde.",
+		"other": "Do souboru {1} bylo zahrnuto {0} změn provedených jinde."
+	},
+	"Included {0} changes made elsewhere.": {
+		"one": "Byla zahrnuta {0} změna provedená jinde.",
+		"few": "Byly zahrnuty {0} změny provedené jinde.",
+		"other": "Bylo zahrnuto {0} změn provedených jinde."
+	},
+	"A version of {0} saved elsewhere at the same moment couldn't be merged. It's kept as {1}.": "Verzi souboru {0} uloženou jinde ve stejném okamžiku se nepodařilo sloučit. Je uložena jako {1}.",
+	"It has a different master password or key file.": "Má jiné hlavní heslo nebo soubor s klíčem.",
+	"Its key settings would take very long to open.": "Kvůli nastavení klíče by se otevírala velmi dlouho.",
+	"It's a different database.": "Je to jiná databáze.",
+	"It can't be read: {0}": "Nelze ji přečíst: {0}",
+	"It was merged, but couldn't be removed: {0}": "Byla sloučena, ale nepodařilo se ji odstranit: {0}",
+	"Merged {0} copies made by a sync service into {1}, and removed them.": {
+		"one": "Do souboru {1} byla sloučena {0} kopie vytvořená synchronizační službou a poté odstraněna.",
+		"few": "Do souboru {1} byly sloučeny {0} kopie vytvořené synchronizační službou a poté odstraněny.",
+		"other": "Do souboru {1} bylo sloučeno {0} kopií vytvořených synchronizační službou a poté odstraněno."
+	},
+	"Merged {0} copies made by a sync service, and removed them.": {
+		"one": "Byla sloučena a odstraněna {0} kopie vytvořená synchronizační službou.",
+		"few": "Byly sloučeny a odstraněny {0} kopie vytvořené synchronizační službou.",
+		"other": "Bylo sloučeno a odstraněno {0} kopií vytvořených synchronizační službou."
+	},
+	"{0} was changed elsewhere. Saving here includes those changes.": "Soubor {0} byl změněn jinde. Uložením zde se tyto změny zahrnou.",
+	"{0} was saved elsewhere with a different master password or key file. Lock it and open it again to see those changes.": "Soubor {0} byl uložen jinde s jiným hlavním heslem nebo souborem s klíčem. Chcete-li tyto změny vidět, uzamkněte ho a otevřete znovu.",
+	"{0} was saved elsewhere with key settings that would take very long to open, so those changes aren't shown here.": "Soubor {0} byl uložen jinde s nastavením klíče, kvůli kterému by se otevíral velmi dlouho, takže tyto změny tu nejsou zobrazeny.",
+	"{0} was saved elsewhere, but that version can't be read: {1}": "Soubor {0} byl uložen jinde, ale tuto verzi nelze přečíst: {1}",
+	"Save mine": "Uložit moji verzi",
+	"Discard mine": "Zahodit moji verzi",
+	"Use theirs": "Použít jejich verzi",
+	"Deleted somewhere else": "Odstraněno jinde",
+	"“{0}” was deleted somewhere else while you were editing it. Save your version to keep it?": "Záznam „{0}“ byl jinde odstraněn, zatímco jste ho upravovali. Uložit vaši verzi, aby zůstal zachován?",
+	"Changed somewhere else": "Změněno jinde",
+	"“{0}” was changed somewhere else while you were editing it. Save your version? The other one is kept in the entry's history.": "Záznam „{0}“ byl jinde změněn, zatímco jste ho upravovali. Uložit vaši verzi? Ta druhá zůstane v historii záznamu."
 }

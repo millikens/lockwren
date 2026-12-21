@@ -111,7 +111,6 @@
 	"Master key changed and saved.": "Το κύριο κλειδί άλλαξε και αποθηκεύτηκε.",
 	"Save your changes first": "Αποθηκεύστε πρώτα τις αλλαγές σας",
 	"Lockwren saves your changes before changing the master key, and that didn't work: {0}": "Το Lockwren αποθηκεύει τις αλλαγές σας πριν αλλάξει το κύριο κλειδί, και αυτό δεν πέτυχε: {0}",
-	"The file was changed somewhere else just now. Try again.": "Το αρχείο μόλις άλλαξε από κάπου αλλού. Δοκιμάστε ξανά.",
 	"Changes that couldn't be saved are in “{0}” next to the database, locked with the same master password. Open it to bring them back. The entry that was being edited isn't in it.": "Οι αλλαγές που δεν ήταν δυνατό να αποθηκευτούν βρίσκονται στο «{0}» δίπλα στη βάση δεδομένων, κλειδωμένες με τον ίδιο κύριο κωδικό πρόσβασης. Ανοίξτε το για να τις επαναφέρετε. Η καταχώρηση που ήταν υπό επεξεργασία δεν περιέχεται σε αυτό.",
 	"Changes that couldn't be saved are in “{0}” next to the database, locked with the same master password. Open it to bring them back.": "Οι αλλαγές που δεν ήταν δυνατό να αποθηκευτούν βρίσκονται στο «{0}» δίπλα στη βάση δεδομένων, κλειδωμένες με τον ίδιο κύριο κωδικό πρόσβασης. Ανοίξτε το για να τις επαναφέρετε.",
 	"Discard": "Απόρριψη",
@@ -130,12 +129,9 @@
 	"Lockwren is still working, for example opening or merging a file. Quit anyway? Changes that aren't saved yet are lost.": "Το Lockwren εξακολουθεί να εργάζεται, για παράδειγμα ανοίγει ή συγχωνεύει ένα αρχείο. Έξοδος ούτως ή άλλως; Οι αλλαγές που δεν έχουν αποθηκευτεί ακόμη θα χαθούν.",
 	"Keep working": "Συνέχεια εργασίας",
 	"Overwrite": "Αντικατάσταση",
-	"This file was changed somewhere else": "Αυτό το αρχείο άλλαξε από κάπου αλλού",
-	"Another program or device has saved {0} since you opened it. Merging keeps the changes from both. Overwriting replaces the file with what you have here, and what was changed elsewhere is lost.": "Ένα άλλο πρόγραμμα ή συσκευή αποθήκευσε το {0} από τότε που το ανοίξατε. Η συγχώνευση κρατά τις αλλαγές και από τα δύο. Η αντικατάσταση αντικαθιστά το αρχείο με ό,τι έχετε εδώ, και ό,τι άλλαξε αλλού χάνεται.",
 	"Merged and saved.": "Συγχωνεύτηκε και αποθηκεύτηκε.",
 	"Saved.": "Αποθηκεύτηκε.",
 	"Couldn't merge": "Η συγχώνευση απέτυχε",
-	"The other version uses a different master password or key file. Nothing has been changed.": "Η άλλη έκδοση χρησιμοποιεί διαφορετικό κύριο κωδικό πρόσβασης ή αρχείο κλειδιού. Δεν άλλαξε τίποτα.",
 	"The sequence uses “{0}”, which Lockwren can't type yet. Write {1} to type it as a character.": "Η ακολουθία χρησιμοποιεί «{0}», που το Lockwren δεν μπορεί ακόμη να πληκτρολογήσει. Γράψτε {1} για να πληκτρολογηθεί ως χαρακτήρας.",
 	"The sequence has a “{0}” without a matching “{1}”. Write {2} to type it.": "Η ακολουθία έχει ένα «{0}» χωρίς αντίστοιχο «{1}». Γράψτε {2} για να πληκτρολογηθεί.",
 	"The sequence has a “{0}” that isn't closed.": "Η ακολουθία έχει ένα «{0}» που δεν κλείνει.",
@@ -769,5 +765,56 @@
 	"It opens beside {0}. Choose where to save it and pick its master password.": "Θα ανοίξει δίπλα στο {0}. Επιλέξτε πού θα αποθηκευτεί και ορίστε τον κύριο κωδικό πρόσβασής της.",
 	"It opens beside {0}, and search covers it too. Enter its master password.": "Θα ανοίξει δίπλα στο {0} και η αναζήτηση θα την καλύπτει επίσης. Εισαγάγετε τον κύριο κωδικό πρόσβασής της.",
 	"Open it with {0} from now on": "Να ανοίγει μαζί με το {0} από εδώ και πέρα",
-	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Ο κύριος κωδικός πρόσβασής της αποθηκεύεται στο {0}, οπότε όποιος μπορεί να ανοίξει το {0} μπορεί να ανοίξει και αυτή τη βάση δεδομένων."
+	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Ο κύριος κωδικός πρόσβασής της αποθηκεύεται στο {0}, οπότε όποιος μπορεί να ανοίξει το {0} μπορεί να ανοίξει και αυτή τη βάση δεδομένων.",
+	"The file was changed somewhere else, and that version couldn't be merged. Try again.": "Το αρχείο άλλαξε από κάπου αλλού, και αυτή η έκδοση δεν ήταν δυνατό να συγχωνευτεί. Δοκιμάστε ξανά.",
+	"Try again": "Επανάληψη",
+	"Overwriting replaces the file with what you have here, and what was changed elsewhere is lost.": "Η αντικατάσταση αντικαθιστά το αρχείο με ό,τι έχετε εδώ, και ό,τι άλλαξε αλλού χάνεται.",
+	"Couldn't merge the changes made elsewhere": "Η συγχώνευση των αλλαγών που έγιναν αλλού απέτυχε",
+	"{0} was saved somewhere else with a different master password or key file, so it can't be merged with your changes. If someone changed the master password, ask them for the new one. Your changes stay here until you decide.": "Το {0} αποθηκεύτηκε κάπου αλλού με διαφορετικό κύριο κωδικό πρόσβασης ή αρχείο κλειδιού, οπότε δεν μπορεί να συγχωνευτεί με τις αλλαγές σας. Αν κάποιος άλλαξε τον κύριο κωδικό πρόσβασης, ζητήστε του τον νέο. Οι αλλαγές σας μένουν εδώ μέχρι να αποφασίσετε.",
+	"{0} was saved somewhere else, but that version can't be read, so it can't be merged with your changes: {1}": "Το {0} αποθηκεύτηκε κάπου αλλού, αλλά αυτή η έκδοση δεν μπορεί να διαβαστεί, οπότε δεν μπορεί να συγχωνευτεί με τις αλλαγές σας: {1}",
+	"{0} was saved somewhere else with different key settings. {1}\n\nMerge it with your changes anyway?": "Το {0} αποθηκεύτηκε κάπου αλλού με διαφορετικές ρυθμίσεις κλειδιού. {1}\n\nΝα συγχωνευτεί με τις αλλαγές σας παρ’ όλα αυτά;",
+	"This file keeps changing": "Αυτό το αρχείο αλλάζει συνεχώς",
+	"{0} keeps being saved somewhere else, so your changes couldn't be saved yet. Try again in a moment.": "Το {0} αποθηκεύεται συνεχώς κάπου αλλού, οπότε οι αλλαγές σας δεν ήταν δυνατό να αποθηκευτούν ακόμη. Δοκιμάστε ξανά σε λίγο.",
+	"Copies made by a sync service": "Αντίγραφα από υπηρεσία συγχρονισμού",
+	"A sync service such as OneDrive, Dropbox or Syncthing made {0} copies of {1} when it was saved on two computers at once:\n\n{2}\n\nMerge them into {1}? The copies are removed once they're merged.": {
+		"one": "Μια υπηρεσία συγχρονισμού, όπως το OneDrive, το Dropbox ή το Syncthing, δημιούργησε ένα αντίγραφο του {1} όταν αποθηκεύτηκε σε δύο υπολογιστές ταυτόχρονα:\n\n{2}\n\nΝα συγχωνευτεί στο {1}; Το αντίγραφο αφαιρείται μόλις συγχωνευτεί.",
+		"other": "Μια υπηρεσία συγχρονισμού, όπως το OneDrive, το Dropbox ή το Syncthing, δημιούργησε {0} αντίγραφα του {1} όταν αποθηκεύτηκε σε δύο υπολογιστές ταυτόχρονα:\n\n{2}\n\nΝα συγχωνευτούν στο {1}; Τα αντίγραφα αφαιρούνται μόλις συγχωνευτούν."
+	},
+	"Some copies weren't merged": "Κάποια αντίγραφα δεν συγχωνεύτηκαν",
+	"These were left as they are:\n\n{0}": "Αυτά έμειναν ως είχαν:\n\n{0}",
+	"{0}: {1}": "{0}: {1}",
+	"{0} is being saved somewhere else. Lockwren will try again in a moment.": "Το {0} αποθηκεύεται αυτή τη στιγμή κάπου αλλού. Το Lockwren θα δοκιμάσει ξανά σε λίγο.",
+	"Included {0} changes made elsewhere in {1}.": {
+		"one": "Συμπεριλήφθηκε {0} αλλαγή που έγινε αλλού στο {1}.",
+		"other": "Συμπεριλήφθηκαν {0} αλλαγές που έγιναν αλλού στο {1}."
+	},
+	"Included {0} changes made elsewhere.": {
+		"one": "Συμπεριλήφθηκε {0} αλλαγή που έγινε αλλού.",
+		"other": "Συμπεριλήφθηκαν {0} αλλαγές που έγιναν αλλού."
+	},
+	"A version of {0} saved elsewhere at the same moment couldn't be merged. It's kept as {1}.": "Μια έκδοση του {0} που αποθηκεύτηκε αλλού την ίδια στιγμή δεν ήταν δυνατό να συγχωνευτεί. Φυλάσσεται ως {1}.",
+	"It has a different master password or key file.": "Έχει διαφορετικό κύριο κωδικό πρόσβασης ή αρχείο κλειδιού.",
+	"Its key settings would take very long to open.": "Με τις ρυθμίσεις κλειδιού του, το άνοιγμα θα διαρκούσε πολύ.",
+	"It's a different database.": "Είναι διαφορετική βάση δεδομένων.",
+	"It can't be read: {0}": "Δεν μπορεί να διαβαστεί: {0}",
+	"It was merged, but couldn't be removed: {0}": "Συγχωνεύτηκε, αλλά δεν ήταν δυνατό να αφαιρεθεί: {0}",
+	"Merged {0} copies made by a sync service into {1}, and removed them.": {
+		"one": "{0} αντίγραφο που δημιούργησε μια υπηρεσία συγχρονισμού συγχωνεύτηκε στο {1} και αφαιρέθηκε.",
+		"other": "{0} αντίγραφα που δημιούργησε μια υπηρεσία συγχρονισμού συγχωνεύτηκαν στο {1} και αφαιρέθηκαν."
+	},
+	"Merged {0} copies made by a sync service, and removed them.": {
+		"one": "{0} αντίγραφο που δημιούργησε μια υπηρεσία συγχρονισμού συγχωνεύτηκε και αφαιρέθηκε.",
+		"other": "{0} αντίγραφα που δημιούργησε μια υπηρεσία συγχρονισμού συγχωνεύτηκαν και αφαιρέθηκαν."
+	},
+	"{0} was changed elsewhere. Saving here includes those changes.": "Το {0} άλλαξε αλλού. Η αποθήκευση εδώ συμπεριλαμβάνει αυτές τις αλλαγές.",
+	"{0} was saved elsewhere with a different master password or key file. Lock it and open it again to see those changes.": "Το {0} αποθηκεύτηκε αλλού με διαφορετικό κύριο κωδικό πρόσβασης ή αρχείο κλειδιού. Κλειδώστε το και ανοίξτε το ξανά για να δείτε αυτές τις αλλαγές.",
+	"{0} was saved elsewhere with key settings that would take very long to open, so those changes aren't shown here.": "Το {0} αποθηκεύτηκε αλλού με ρυθμίσεις κλειδιού που θα έκαναν το άνοιγμα να διαρκέσει πολύ, οπότε αυτές οι αλλαγές δεν εμφανίζονται εδώ.",
+	"{0} was saved elsewhere, but that version can't be read: {1}": "Το {0} αποθηκεύτηκε αλλού, αλλά αυτή η έκδοση δεν μπορεί να διαβαστεί: {1}",
+	"Save mine": "Αποθήκευση της δικής μου",
+	"Discard mine": "Απόρριψη της δικής μου",
+	"Use theirs": "Χρήση της δικής τους",
+	"Deleted somewhere else": "Διαγράφηκε κάπου αλλού",
+	"“{0}” was deleted somewhere else while you were editing it. Save your version to keep it?": "Η καταχώρηση «{0}» διαγράφηκε κάπου αλλού ενώ την επεξεργαζόσασταν. Να αποθηκευτεί η έκδοσή σας για να διατηρηθεί;",
+	"Changed somewhere else": "Άλλαξε κάπου αλλού",
+	"“{0}” was changed somewhere else while you were editing it. Save your version? The other one is kept in the entry's history.": "Η καταχώρηση «{0}» άλλαξε κάπου αλλού ενώ την επεξεργαζόσασταν. Να αποθηκευτεί η έκδοσή σας; Η άλλη έκδοση διατηρείται στο ιστορικό της καταχώρησης."
 }

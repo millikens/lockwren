@@ -117,7 +117,6 @@
 	"Master key changed and saved.": "Основний ключ змінено й збережено.",
 	"Save your changes first": "Спочатку збережіть зміни",
 	"Lockwren saves your changes before changing the master key, and that didn't work: {0}": "Перед зміною основного ключа Lockwren зберігає зміни, але це не вдалося: {0}",
-	"The file was changed somewhere else just now. Try again.": "Файл щойно змінено в іншому місці. Спробуйте ще раз.",
 	"Changes that couldn't be saved are in “{0}” next to the database, locked with the same master password. Open it to bring them back. The entry that was being edited isn't in it.": "Зміни, які не вдалося зберегти, містяться у файлі «{0}» поруч із базою даних і захищені тим самим основним паролем. Відкрийте його, щоб повернути їх. Запису, який ви редагували, у ньому немає.",
 	"Changes that couldn't be saved are in “{0}” next to the database, locked with the same master password. Open it to bring them back.": "Зміни, які не вдалося зберегти, містяться у файлі «{0}» поруч із базою даних і захищені тим самим основним паролем. Відкрийте його, щоб повернути їх.",
 	"Discard": "Відкинути",
@@ -136,12 +135,9 @@
 	"Lockwren is still working, for example opening or merging a file. Quit anyway? Changes that aren't saved yet are lost.": "Lockwren ще виконує роботу, наприклад відкриває або об’єднує файл. Усе одно вийти? Незбережені зміни буде втрачено.",
 	"Keep working": "Продовжити роботу",
 	"Overwrite": "Перезаписати",
-	"This file was changed somewhere else": "Цей файл змінено в іншому місці",
-	"Another program or device has saved {0} since you opened it. Merging keeps the changes from both. Overwriting replaces the file with what you have here, and what was changed elsewhere is lost.": "Відколи ви відкрили файл {0}, його зберегла інша програма або інший пристрій. Під час об’єднання зберігаються зміни з обох джерел. Під час перезапису файл буде замінено тим, що відкрито тут, а зміни, зроблені в іншому місці, буде втрачено.",
 	"Merged and saved.": "Об’єднано й збережено.",
 	"Saved.": "Збережено.",
 	"Couldn't merge": "Не вдалося об’єднати",
-	"The other version uses a different master password or key file. Nothing has been changed.": "Інша версія використовує інший основний пароль або ключовий файл. Нічого не змінено.",
 	"The sequence uses “{0}”, which Lockwren can't type yet. Write {1} to type it as a character.": "Послідовність використовує «{0}» — Lockwren поки не вміє набирати цей символ. Щоб набрати його як звичайний символ, напишіть {1}.",
 	"The sequence has a “{0}” without a matching “{1}”. Write {2} to type it.": "У послідовності є «{0}» без парної «{1}». Щоб набрати її, напишіть {2}.",
 	"The sequence has a “{0}” that isn't closed.": "У послідовності є незакрита «{0}».",
@@ -796,5 +792,61 @@
 	"It opens beside {0}. Choose where to save it and pick its master password.": "Вона відкриється поруч із {0}. Виберіть, де її зберегти, і задайте її основний пароль.",
 	"It opens beside {0}, and search covers it too. Enter its master password.": "Вона відкриється поруч із {0}, і пошук охоплюватиме і її. Введіть її основний пароль.",
 	"Open it with {0} from now on": "Відтепер відкривати її разом із {0}",
-	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Її основний пароль зберігається в {0}, тож будь-хто, хто може відкрити {0}, зможе відкрити й цю базу даних."
+	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Її основний пароль зберігається в {0}, тож будь-хто, хто може відкрити {0}, зможе відкрити й цю базу даних.",
+	"The file was changed somewhere else, and that version couldn't be merged. Try again.": "Файл змінено в іншому місці, і цю версію не вдалося об’єднати. Спробуйте ще раз.",
+	"Try again": "Повторити",
+	"Overwriting replaces the file with what you have here, and what was changed elsewhere is lost.": "Під час перезапису файл буде замінено тим, що відкрито тут, а зміни, зроблені в іншому місці, буде втрачено.",
+	"Couldn't merge the changes made elsewhere": "Не вдалося об’єднати зміни, зроблені в іншому місці",
+	"{0} was saved somewhere else with a different master password or key file, so it can't be merged with your changes. If someone changed the master password, ask them for the new one. Your changes stay here until you decide.": "Файл {0} збережено в іншому місці з іншим основним паролем або ключовим файлом, тому його не можна об’єднати з вашими змінами. Якщо хтось змінив основний пароль, попросіть у нього новий. Ваші зміни залишаться тут, доки ви не вирішите, що з ними робити.",
+	"{0} was saved somewhere else, but that version can't be read, so it can't be merged with your changes: {1}": "Файл {0} збережено в іншому місці, але цю версію не вдається прочитати, тому її не можна об’єднати з вашими змінами: {1}",
+	"{0} was saved somewhere else with different key settings. {1}\n\nMerge it with your changes anyway?": "Файл {0} збережено в іншому місці з іншими параметрами ключа. {1}\n\nУсе одно об’єднати його з вашими змінами?",
+	"This file keeps changing": "Цей файл постійно змінюється",
+	"{0} keeps being saved somewhere else, so your changes couldn't be saved yet. Try again in a moment.": "Файл {0} постійно зберігається в іншому місці, тому ваші зміни поки не вдалося зберегти. Спробуйте ще раз трохи згодом.",
+	"Copies made by a sync service": "Копії, створені службою синхронізації",
+	"A sync service such as OneDrive, Dropbox or Syncthing made {0} copies of {1} when it was saved on two computers at once:\n\n{2}\n\nMerge them into {1}? The copies are removed once they're merged.": {
+		"one": "Служба синхронізації, як-от OneDrive, Dropbox або Syncthing, створила {0} копію файлу {1}, коли його було збережено на двох комп’ютерах одночасно:\n\n{2}\n\nОб’єднати її з файлом {1}? Після об’єднання копію буде видалено.",
+		"few": "Служба синхронізації, як-от OneDrive, Dropbox або Syncthing, створила {0} копії файлу {1}, коли його було збережено на двох комп’ютерах одночасно:\n\n{2}\n\nОб’єднати їх з файлом {1}? Після об’єднання копії буде видалено.",
+		"many": "Служба синхронізації, як-от OneDrive, Dropbox або Syncthing, створила {0} копій файлу {1}, коли його було збережено на двох комп’ютерах одночасно:\n\n{2}\n\nОб’єднати їх з файлом {1}? Після об’єднання копії буде видалено."
+	},
+	"Some copies weren't merged": "Деякі копії не об’єднано",
+	"These were left as they are:\n\n{0}": "Ці копії залишено без змін:\n\n{0}",
+	"{0}: {1}": "{0}: {1}",
+	"{0} is being saved somewhere else. Lockwren will try again in a moment.": "Файл {0} зараз зберігається в іншому місці. Lockwren спробує ще раз трохи згодом.",
+	"Included {0} changes made elsewhere in {1}.": {
+		"one": "До файлу {1} включено {0} зміну, зроблену в іншому місці.",
+		"few": "До файлу {1} включено {0} зміни, зроблені в іншому місці.",
+		"many": "До файлу {1} включено {0} змін, зроблених в іншому місці."
+	},
+	"Included {0} changes made elsewhere.": {
+		"one": "Включено {0} зміну, зроблену в іншому місці.",
+		"few": "Включено {0} зміни, зроблені в іншому місці.",
+		"many": "Включено {0} змін, зроблених в іншому місці."
+	},
+	"A version of {0} saved elsewhere at the same moment couldn't be merged. It's kept as {1}.": "Версію файлу {0}, збережену в іншому місці в той самий момент, не вдалося об’єднати. Її збережено як {1}.",
+	"It has a different master password or key file.": "Вона має інший основний пароль або ключовий файл.",
+	"Its key settings would take very long to open.": "Через її параметри ключа відкриття тривало б дуже довго.",
+	"It's a different database.": "Це інша база даних.",
+	"It can't be read: {0}": "Її не вдається прочитати: {0}",
+	"It was merged, but couldn't be removed: {0}": "Її об’єднано, але не вдалося видалити: {0}",
+	"Merged {0} copies made by a sync service into {1}, and removed them.": {
+		"one": "{0} копію, створену службою синхронізації, об’єднано з файлом {1} і видалено.",
+		"few": "{0} копії, створені службою синхронізації, об’єднано з файлом {1} і видалено.",
+		"many": "{0} копій, створених службою синхронізації, об’єднано з файлом {1} і видалено."
+	},
+	"Merged {0} copies made by a sync service, and removed them.": {
+		"one": "{0} копію, створену службою синхронізації, об’єднано й видалено.",
+		"few": "{0} копії, створені службою синхронізації, об’єднано й видалено.",
+		"many": "{0} копій, створених службою синхронізації, об’єднано й видалено."
+	},
+	"{0} was changed elsewhere. Saving here includes those changes.": "Файл {0} змінено в іншому місці. Під час збереження тут ці зміни буде враховано.",
+	"{0} was saved elsewhere with a different master password or key file. Lock it and open it again to see those changes.": "Файл {0} збережено в іншому місці з іншим основним паролем або ключовим файлом. Заблокуйте його й відкрийте знову, щоб побачити ці зміни.",
+	"{0} was saved elsewhere with key settings that would take very long to open, so those changes aren't shown here.": "Файл {0} збережено в іншому місці з параметрами ключа, за яких відкриття тривало б дуже довго, тому ці зміни тут не показано.",
+	"{0} was saved elsewhere, but that version can't be read: {1}": "Файл {0} збережено в іншому місці, але цю версію не вдається прочитати: {1}",
+	"Save mine": "Зберегти мою версію",
+	"Discard mine": "Відкинути мою версію",
+	"Use theirs": "Взяти їхню версію",
+	"Deleted somewhere else": "Видалено в іншому місці",
+	"“{0}” was deleted somewhere else while you were editing it. Save your version to keep it?": "Запис «{0}» видалено в іншому місці, поки ви його редагували. Зберегти вашу версію, щоб залишити запис?",
+	"Changed somewhere else": "Змінено в іншому місці",
+	"“{0}” was changed somewhere else while you were editing it. Save your version? The other one is kept in the entry's history.": "Запис «{0}» змінено в іншому місці, поки ви його редагували. Зберегти вашу версію? Інша версія залишиться в історії запису."
 }
