@@ -10,11 +10,10 @@
   CurrentUser\My) and exports that certificate as a .cer beside it. Windows
   installs the test copy once the .cer is in Local Machine > Trusted People.
 
-  The identity values are placeholders until the name "Lockwren" is reserved
-  in Partner Center: Apps and games > Lockwren > Product identity gives the
-  real Package/Identity/Name, Package/Identity/Publisher and
-  Package/Properties/PublisherDisplayName. The Store refuses a package whose
-  identity doesn't match them.
+  The identity values are the Store's for "Lockwren Password Manager", from
+  Partner Center: Apps and games > Lockwren Password Manager > Product
+  identity. The Store refuses a package whose identity doesn't match them.
+  None of them is secret: every copy of the package carries them.
 
   MakeAppx, MakePri and SignTool come from Microsoft's
   Microsoft.Windows.SDK.BuildTools package on nuget.org, at a fixed version
@@ -26,8 +25,8 @@ param(
   [Parameter(Mandatory)] [ValidateSet('x64', 'arm64')] [string] $Arch,
   [Parameter(Mandatory)] [ValidatePattern('^\d+\.\d+\.\d+$')] [string] $Version,
   [Parameter(Mandatory)] [string] $Out,
-  [string] $IdentityName = 'Lockwren.Lockwren',
-  [string] $Publisher = 'CN=Lockwren',
+  [string] $IdentityName = 'Lockwren.LockwrenPasswordManager',
+  [string] $Publisher = 'CN=32B3FFD7-EC80-43D8-BA19-197404F7E0D2',
   [string] $PublisherDisplayName = 'Lockwren',
   [switch] $TestSign
 )

@@ -193,7 +193,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           Import-Certificate -FilePath _msix\Lockwren-msix-test.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
           Add-AppxPackage (Get-ChildItem _msix\*-test.msix).FullName
-          $pkg = Get-AppxPackage -Name Lockwren.Lockwren
+          $pkg = Get-AppxPackage -Name Lockwren.LockwrenPasswordManager
           if (-not $pkg) { throw 'The package was not installed' }
           $key = 'HKCU:\Software\LockwrenMsixCheck'
           Invoke-CommandInDesktopPackage -PackageFamilyName $pkg.PackageFamilyName -AppId Lockwren `
@@ -211,7 +211,7 @@ jobs:
           if ($p.Path -notlike "$($pkg.InstallLocation)*") { throw "Lockwren ran from $($p.Path), not from the package" }
           Stop-Process $p -Force
           Remove-AppxPackage $pkg.PackageFullName
-          if (Get-AppxPackage -Name Lockwren.Lockwren) { throw 'The package is still installed' }
+          if (Get-AppxPackage -Name Lockwren.LockwrenPasswordManager) { throw 'The package is still installed' }
           'Installed, started and uninstalled cleanly'
       - uses: actions/upload-artifact@v7
         with:
