@@ -28,6 +28,7 @@ public partial class MainWindow : Window
 	private long m_lLastInput = Environment.TickCount64;
 	private DateTime m_dtLastInput = DateTime.UtcNow;
 	private bool m_bCloseConfirmed;
+	private bool m_bClosed;
 	private bool m_bAskingToQuit;
 	private int m_nBusy; // Locking, closing or merging: the window ignores input
 	private bool m_bResolving;
@@ -196,6 +197,7 @@ public partial class MainWindow : Window
 			_ => Task.CompletedTask
 		};
 		SetUpDatabases(vm, m_view);
+		FollowAutoOpen(vm); // The user unlocked it: what its AutoOpen group lists opens with it
 		Host.Content = m_view;
 		NoteInput();
 		ReportHotkeyProblem(vm);
@@ -352,6 +354,8 @@ public partial class MainWindow : Window
 
 	private void CloseDatabase()
 	{
+		// What opens with it next time, as it is now (an AutoOpen entry may have gone)
+		if(m_vm != null) { RememberOpenBeside(); RecordAlsoOpens(); }
 		if(OperatingSystem.IsWindows()) WinAutoType.Cancel();
 		DatabaseViewModel? vm = m_vm;
 		List<DatabaseViewModel> lOpen = OpenVms.ToList();
@@ -545,6 +549,7 @@ public partial class MainWindow : Window
 
 	protected override void OnClosed(EventArgs e)
 	{
+		m_bClosed = true;
 		// A running timer is held by the dispatcher, and it holds this window
 		m_autoLockTimer.Stop();
 		base.OnClosed(e);
@@ -612,7 +617,7 @@ public partial class MainWindow : Window
 	{
 		while(m_conflicts.Count > 0)
 		{
-			if(m_vm == null || m_vm.IsEditing || m_cover != null || m_nBusy > 0) return;
+			if(m_vm == null || m_vm.IsEditing || m_cover != null || m_nBusy > 0 || m_bCloseConfirmed || m_bClosed) return; // Not on a window that's going
 			DatabaseViewModel vm = m_conflicts.First();
 			m_conflicts.Remove(vm);
 			if(IsOpen(vm) && vm.IsConflict && !await ResolveConflictAsync(vm)) return;
@@ -621,7 +626,7 @@ public partial class MainWindow : Window
 
 	private async Task<bool> ResolveConflictAsync(DatabaseViewModel vm)
 	{
-		if(!IsOpen(vm) || m_bResolving) return false;
+		if(!IsOpen(vm) || m_bResolving || m_bCloseConfirmed || m_bClosed) return false;
 		m_bResolving = true;
 		SetBusy(true);
 		try

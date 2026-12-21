@@ -82,6 +82,10 @@ public partial class UnlockView : UserControl
 	/// raised and only if Remember is ticked, to save it in the first database.</summary>
 	public KeePassLib.Security.ProtectedString? TypedPassword => m_psTyped;
 
+	/// <summary>Keep the typed password while Unlocked is raised even without
+	/// Remember: to update an AutoOpen entry whose password stopped working.</summary>
+	public bool KeepTypedPassword { get; set; }
+
 	/// <summary>The key file used, if any.</summary>
 	public string? KeyFilePath => m_strKeyFile;
 
@@ -91,7 +95,7 @@ public partial class UnlockView : UserControl
 	private void UpdateAlsoOpens()
 	{
 		List<string>? l = null;
-		if(m_inPlace == null && !m_bCreate && m_strPath != null) m_settings.AlsoOpens.TryGetValue(m_strPath, out l);
+		if(m_inPlace == null && !m_bCreate && m_strPath != null) m_settings.AlsoOpens.TryGetValue(FullPath(m_strPath), out l);
 		AlsoOpensText.IsVisible = l is { Count: > 0 };
 		AlsoOpensText.Text = l is { Count: > 0 } ? T("Also opens: {0}", string.Join(", ", l)) : string.Empty;
 	}
@@ -373,7 +377,7 @@ public partial class UnlockView : UserControl
 		catch(Exception ex) { ShowError(T("Couldn't read the key file: {0}", ex.Message)); return; }
 
 		// Saved in the first database only if asked to; otherwise not kept
-		m_psTyped = Remember ? new KeePassLib.Security.ProtectedString(true, strPassword) : null;
+		m_psTyped = Remember || (KeepTypedPassword && m_inPlace != null) ? new KeePassLib.Security.ProtectedString(true, strPassword) : null;
 		try { await UnlockWithAsync(m_strPath, key, true); }
 		finally { m_psTyped = null; }
 	}
@@ -520,6 +524,12 @@ public partial class UnlockView : UserControl
 		ShowError(m_strKeyFile != null ? T("The master password or key file is wrong.") : T("The master password is wrong."));
 		PasswordBox.SelectAll();
 		PasswordBox.Focus();
+	}
+
+	private static string FullPath(string strPath)
+	{
+		try { return Path.GetFullPath(strPath); }
+		catch(Exception) { return strPath; }
 	}
 
 	private CompositeKey BuildKey(string strPassword)

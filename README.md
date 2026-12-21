@@ -129,6 +129,10 @@ Lockwren 26.3.0 is built on **KeePass 2.62** by Dominik Reichl.
   Brave, Vivaldi, Firefox), switched on under Database › Browser
   integration. Lockwren answers the extension in KeePassXC's place and asks
   before a site gets a login.
+- Several databases open at once, such as your own and your team's, each
+  with its own file and master password. Search and Needs attention cover
+  them all, and one unlock can open them together, compatible with
+  KeePassXC's AutoOpen ([how](docs/user-guide/several-databases.md)).
 - Passkeys, through the same extension: sites can create them in Lockwren
   and sign you in with them, and they're kept in the database the way
   KeePassXC keeps them.

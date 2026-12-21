@@ -92,7 +92,9 @@ public partial class MainWindow
 	{
 		if(m_vm == null) return;
 		DatabaseSlot? slot = m_vm.SelectedLockedSlot;
-		if(slot != null) { if(m_addSlot != slot || m_addForm == null) ShowAddForm(slot); }
+		// One its AutoOpen entry opens: with that entry's password, not the form
+		if(slot is { AutoOpenEntry: not null, State: SlotState.Locked }) { HideAddForm(); _ = OpenClickedAsync(slot); }
+		else if(slot != null) { if(m_addSlot != slot || m_addForm == null) ShowAddForm(slot); }
 		else if(m_addForm != null && m_addSlot != null) HideAddForm();
 	}
 
@@ -116,6 +118,7 @@ public partial class MainWindow
 				strHeading: bNewSlot ? null : T("Unlock {0}", slot.Name),
 				strSub: bNewSlot ? null : T("It's locked. Enter its master password to open it beside {0}.", strHome));
 		else v.ShowInPlace(strHome, null, bCreate, bOfferRemember: OfferRemember(null));
+		v.KeepTypedPassword = slot is { State: SlotState.Failed, AutoOpenEntry: not null };
 		v.CheckPath = p => IsPathOpen(p) ? T("{0} is open already.", Path.GetFileName(p)) : null;
 		v.Unlocked += (pd, strPath) => AddOpened(v, pd, strPath);
 		v.Cancelled += () => CancelAddForm(v);
@@ -127,7 +130,7 @@ public partial class MainWindow
 
 	/// <summary>Whether the form offers to open the database with the first
 	/// one from now on (issue #29, step 4).</summary>
-	private bool OfferRemember(DatabaseSlot? slot) => false;
+	private bool OfferRemember(DatabaseSlot? slot) => slot == null || slot.AutoOpenEntry == null;
 
 	private void HideAddForm()
 	{
@@ -154,22 +157,170 @@ public partial class MainWindow
 	{
 		if(m_vm == null || m_addForm != v || m_cover != null || IsPathOpen(strPath)) { pd.Close(); return; }
 		DatabaseSlot? slot = m_addSlot;
+		bool bWasFailed = slot?.State == SlotState.Failed;
+		if(slot != null) slot.Problem = null;
 		DatabaseViewModel vm = m_vm.AddDatabase(pd, strPath, slot);
 		slot = m_vm.SlotOf(vm)!;
 		WatchConflicts(vm);
 		HideAddForm();
-		AfterAdding(v, slot);
+		string? strUpdated = AfterAdding(v, slot, bWasFailed);
 		m_vm.SelectedNav = m_vm.Nav.FirstOrDefault(n => n.Slot == slot) ?? m_vm.SelectedNav;
 		RememberOpenBeside();
 		UpdateBrowsers();
-		m_vm.OfferUndo(T("{0} is open. Search and Needs attention now cover every open database.", vm.DatabaseName),
+		if(strUpdated != null) m_vm.StatusMessage = strUpdated;
+		else m_vm.OfferUndo(T("{0} is open. Search and Needs attention now cover every open database.", vm.DatabaseName),
 			() => _ = CloseOtherAsync(slot));
+		// The user unlocked it themselves: its AutoOpen group is followed too
+		if(slot.AutoOpenEntry == null) FollowAutoOpen(vm);
 		m_view?.FocusEntries();
 		_ = AfterOpenAsync(vm);
 	}
 
-	/// <summary>More to do once the form has opened a database (step 4).</summary>
-	private void AfterAdding(UnlockView v, DatabaseSlot slot) { }
+	/// <summary>Once the form has opened a database: "Open it with … from
+	/// now on" adds an AutoOpen entry to the first database; a database whose
+	/// saved password stopped working gets the new one saved. Returns the
+	/// message to show instead of the usual one, if any.</summary>
+	private string? AfterAdding(UnlockView v, DatabaseSlot slot, bool bWasFailed)
+	{
+		if(m_vm == null || slot.Vm is not DatabaseViewModel vm) return null;
+		if(bWasFailed && slot is { AutoOpenEntry: PwEntry pe, AutoOpenSource: DatabaseViewModel src } && src.Database.IsOpen &&
+			v.TypedPassword is KeePassLib.Security.ProtectedString ps)
+		{
+			pe.CreateBackup(src.Database);
+			pe.Strings.Set(PwDefs.PasswordField, ps.WithProtection(true));
+			if(v.KeyFilePath != null)
+				pe.Strings.Set(PwDefs.UserNameField, new KeePassLib.Security.ProtectedString(false, AutoOpen.Relative(v.KeyFilePath, src.FilePath)));
+			pe.Touch(true, false);
+			m_vm.Changed(src);
+			return T("{0} is open, and the master password saved in {1} is updated.", vm.DatabaseName, src.DatabaseName);
+		}
+		if(v.Remember && v.TypedPassword is KeePassLib.Security.ProtectedString psNew && slot.AutoOpenEntry == null)
+		{
+			DatabaseViewModel home = m_vm;
+			slot.AutoOpenEntry = AutoOpen.Add(home.Database, home.FilePath, vm.DatabaseName, vm.FilePath, psNew, v.KeyFilePath);
+			slot.AutoOpenSource = home;
+			m_vm.Changed(home);
+			m_vm.Reload();
+			RecordAlsoOpens();
+		}
+		return null;
+	}
+
+	// ---- AutoOpen (issue #29, step 4) ----------------------------------
+
+	/// <summary>Opens what the AutoOpen group of a database the user unlocked
+	/// themselves lists. Those opened this way aren't followed: no chains, no
+	/// loops. Network paths wait, untouched, until the user agrees.</summary>
+	private void FollowAutoOpen(DatabaseViewModel source)
+	{
+		if(m_vm == null) return;
+		List<AutoOpenTarget> l;
+		try { l = AutoOpen.Find(source.Database, source.FilePath, Environment.MachineName); }
+		catch(Exception) { return; }
+		foreach(AutoOpenTarget t in l)
+		{
+			if(m_vm.Slots.Any(s => s.IsPath(t.Path) && (s.IsOpen || s.IsOpening || s.AutoOpenEntry != null))) continue;
+			DatabaseSlot slot = m_vm.Slots.FirstOrDefault(s => s.IsPath(t.Path)) ?? m_vm.AddLocked(t.Path);
+			slot.AutoOpenEntry = t.Entry;
+			slot.AutoOpenSource = source;
+			slot.Problem = null;
+			slot.NeedsConsent = t.OnNetwork && !m_settings.AllowedNetworkAutoOpen.Contains(AutoOpen.ConsentId(source.FilePath, t));
+			if(!t.WaitForClick && !slot.NeedsConsent) _ = OpenWithEntryAsync(slot, t);
+		}
+		m_vm.Reload();
+		RememberOpenBeside();
+		RecordAlsoOpens();
+	}
+
+	/// <summary>Remembers the names of the databases the first one opens, for
+	/// the unlock screen's "Also opens", as it can't read them while locked.</summary>
+	private void RecordAlsoOpens()
+	{
+		if(m_vm == null) return;
+		DatabaseViewModel home = m_vm;
+		var l = m_vm.Slots.Where(s => s.AutoOpenSource == home).Select(s => s.Name).ToList();
+		string strKey = KeyOf(home.FilePath);
+		if(l.Count > 0) m_settings.AlsoOpens[strKey] = l;
+		else m_settings.AlsoOpens.Remove(strKey);
+		m_settings.Save();
+	}
+
+	/// <summary>A database its AutoOpen entry leaves locked, or on another
+	/// computer, was clicked: asked about first if on the network, then
+	/// opened with the entry's password.</summary>
+	private async Task OpenClickedAsync(DatabaseSlot slot)
+	{
+		if(m_vm == null || slot.IsOpening || slot.AutoOpenSource is not DatabaseViewModel src || !src.Database.IsOpen) return;
+		AutoOpenTarget? t = AutoOpen.Find(src.Database, src.FilePath, Environment.MachineName)
+			.FirstOrDefault(x => x.Entry == slot.AutoOpenEntry);
+		if(t == null) { ShowAddForm(slot); return; } // The entry no longer opens it: the form
+		if(slot.NeedsConsent)
+		{
+			string strOpen = T("Open");
+			string strServer = AutoOpen.Server(t.OnNetwork && AutoOpen.IsOnNetwork(t.Path) ? t.Path : t.KeyFile ?? t.Path);
+			string? strChoice = await Dialogs.AskCarefullyAsync(this, T("Open a database on another computer?"),
+				T("{0} is on {1}. Opening it makes Windows sign in to {1}, which sends it your Windows user name and a scrambled form of your Windows password that whoever runs {1} could try to crack. Open it only if you trust {1}.",
+					slot.Name, strServer),
+				T("Don't open"), strOpen);
+			if(strChoice != strOpen || m_vm == null || !m_vm.Slots.Contains(slot)) return;
+			m_settings.AllowedNetworkAutoOpen.Add(AutoOpen.ConsentId(src.FilePath, t));
+			m_settings.Save();
+			slot.NeedsConsent = false;
+		}
+		await OpenWithEntryAsync(slot, t);
+		if(m_vm?.SelectedNav?.Slot == slot && slot.IsOpen) m_vm.SelectedNav = m_vm.Nav.FirstOrDefault(n => n.Slot == slot);
+		else if(m_vm?.SelectedNav?.Slot == slot) FollowSelection(); // Didn't open: the form, to unlock and update
+	}
+
+	/// <summary>Opens a database with its AutoOpen entry's password and key
+	/// file, without a form; if that doesn't work, it shows as not opened.</summary>
+	private async Task OpenWithEntryAsync(DatabaseSlot slot, AutoOpenTarget t)
+	{
+		if(m_vm == null) return;
+		DatabaseViewModel home = m_vm;
+		slot.IsOpening = true;
+		home.Reload();
+		var pd = new PwDatabase();
+		string? strProblem = null;
+		string strSource = slot.AutoOpenSource?.DatabaseName ?? home.DatabaseName;
+		try
+		{
+			await Task.Run(() =>
+			{
+				if(KdfCost.Warning(t.Path) != null) throw new AutoOpenException(T("It would take very long to open. Click it to open it anyway."));
+				DatabaseFile.OpenAndHash(pd, DatabaseFile.GetConnection(t.Path), AutoOpen.KeyOf(t));
+			});
+		}
+		catch(KeePassLib.Keys.InvalidCompositeKeyException)
+		{
+			strProblem = T("The master password saved in {0} doesn't open it any more: it may have been changed. Enter the new one to open it and save it in {0}.", strSource);
+		}
+		catch(AutoOpenException ex) { strProblem = ex.Message; }
+		catch(Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+		{
+			strProblem = T("It isn't at {0} any more. Enter its master password to open it there, or close it.", t.Path);
+		}
+		catch(Exception ex) { strProblem = ex.Message; }
+		slot.IsOpening = false;
+		if(m_vm != home || !home.Slots.Contains(slot) || slot.IsOpen || slot.AutoOpenSource?.Database.IsOpen != true)
+		{
+			if(pd.IsOpen) pd.Close();
+			return;
+		}
+		if(strProblem != null)
+		{
+			slot.Problem = strProblem;
+			home.Reload();
+			return;
+		}
+		DatabaseViewModel vm = home.AddDatabase(pd, t.Path, slot);
+		WatchConflicts(vm);
+		UpdateBrowsers();
+		RecordAlsoOpens();
+		_ = AfterOpenAsync(vm);
+	}
+
+	private sealed class AutoOpenException(string strMessage) : Exception(strMessage);
 
 	/// <summary>Closes a database opened beside the first one, after saving
 	/// or asking about its changes as locking does.</summary>
