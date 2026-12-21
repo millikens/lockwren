@@ -204,6 +204,46 @@ Lockwren stands:
 - Two-step verification on GitHub and SignPath for everyone with a role.
   Check it's on before applying.
 - Each release approved for signing by hand.
+- A "verifiable reputation". SignPath judges this case by case: no number
+  of stars or downloads is required, and a new project may be told "not
+  yet". It's the weakest part of Lockwren's application, so give real
+  evidence: release and download counts, links to any discussions or
+  mentions, and, once a release has them, its
+  [build provenance attestations](https://github.com/millikens/lockwren/issues/22),
+  which let anyone check where each file came from.
+
+#### Applying
+
+The form is at <https://signpath.org/apply>. Keep a copy of your answers
+outside the repository: the form asks for personal details, and it's easy to
+lose a half-filled browser tab.
+
+| Field | What to put |
+|---|---|
+| Project name | Lockwren |
+| Repository URL | https://github.com/millikens/lockwren |
+| Homepage URL | https://lockwren.org |
+| Download URL | https://lockwren.org (it must mention SignPath Foundation: see below) |
+| Privacy policy URL | https://lockwren.org/privacy.html |
+| Tagline | One sentence; it may be shown on signpath.org |
+| Category | Productivity (there's no Security category) |
+| Description | What Lockwren is, its licence, how releases are built, which files would be signed and that third-party libraries ship unsigned. Ask them to confirm the KeePassLib and Avalonia point. |
+| Reputation | The evidence described above, with today's numbers |
+| Maintainer type | Individual maintainer(s) |
+| Build system | GitHub Actions |
+| Name and email | The maintainer's; they become the SignPath account |
+
+Then tick the Code of Conduct box, the box allowing SignPath to store your
+details, and the CAPTCHA, and submit.
+
+The download page has to mention SignPath Foundation, but it must stay
+true at each stage. lockwren.org's download note says:
+
+1. Before applying: "We're planning to apply to SignPath Foundation to sign
+   the Windows downloads; until then they're unsigned."
+2. After applying: "We've applied to SignPath Foundation…", with the same
+   "until then they're unsigned".
+3. After a signed release is out: see step 3 below.
 
 Lockwren signs only its own files: the setup `.exe`, `Lockwren.exe`,
 `Lockwren.dll` and `lockwren-proxy.exe`. KeePassLib, Avalonia and the other
@@ -219,7 +259,9 @@ page describes SignPath as planned. Once Lockwren is accepted:
    certificate by [SignPath Foundation](https://signpath.org)".
 2. Add signing to the `windows` job, for version tags: the staged program
    files go to SignPath before Inno Setup packs them, then the installer
-   itself. Each waits for the approval.
+   itself. Each waits for the approval. If the release job attests its
+   files, that step must still run on the final, signed files, since
+   signing changes a file's checksum.
 3. Once a signed release is out, move SignPath from "Planned" to "Today" in
    the policy page, and reword everything that says the Windows downloads
    aren't signed: the warning sections of `release-notes.md`, this page and
