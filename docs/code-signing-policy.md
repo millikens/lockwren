@@ -124,8 +124,8 @@ What that means for Lockwren:
   the KeePassXC-Browser extension. Nothing goes over the network.
 - When you open an entry's web address, Lockwren hands it to your browser,
   because you asked it to.
-- The user interface libraries Lockwren includes have had their network code
-  taken out. [ThirdParty/README.md](../ThirdParty/README.md#what-can-still-reach-a-network)
+- KeePass's library and the user interface libraries Lockwren includes have had
+  their network code taken out. [ThirdParty/README.md](../ThirdParty/README.md#what-can-still-reach-a-network)
   lists exactly what can still reach a network.
 
 ## Report a problem

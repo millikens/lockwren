@@ -21,5 +21,5 @@ folder. To build classic KeePass, use the original KeePass 2.62 source
 download.
 
 Everything here is KeePass 2.62 by Dominik Reichl, under the GNU General
-Public License, version 2 or later. The import commit (`a113786`) has it
+Public License, version 2 or later. The import commit (`0f0dbde`) has it
 unmodified.

@@ -21,7 +21,6 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Net;
 using System.Xml.Serialization;
 
 using KeePassLib.Delegates;
@@ -536,21 +535,6 @@ namespace KeePassLib
 			m_ioc = ioc;
 			m_ioc2 = ioc2;
 			m_t = t;
-		}
-	}
-
-	public sealed class IOWebRequestEventArgs : EventArgs
-	{
-		private readonly WebRequest m_wr;
-		public WebRequest Request { get { return m_wr; } }
-
-		private readonly IOConnectionInfo m_ioc;
-		public IOConnectionInfo IOConnectionInfo { get { return m_ioc; } }
-
-		public IOWebRequestEventArgs(WebRequest r, IOConnectionInfo ioc)
-		{
-			m_wr = r;
-			m_ioc = ioc;
 		}
 	}
 }

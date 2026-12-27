@@ -141,6 +141,8 @@ internal static partial class Program
 		await Test("Screen readers are told errors and notices as they appear", Announcements);
 		await Test("Typing in a list goes to the row that starts with it", TypingInLists);
 		await Test("Input methods can't read a hidden password", InputMethods);
+		await Test("No network: web addresses are refused without connecting", WebAddressesRefused);
+		await Test("No network: the programs contain no network code", NoNetworkCode);
 		await Test("Toolkit: sizes, bus addresses and network paths are checked", Toolkit);
 		await Test("With one database open, the sidebar, saving and undo are as before", OneDatabaseAsBefore);
 		await Test("Databases: a second opens beside the first, each with its own password and file, and Lock all locks both", OpenSecondDatabase);

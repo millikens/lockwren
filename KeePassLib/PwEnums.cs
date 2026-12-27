@@ -156,33 +156,6 @@ namespace KeePassLib
 		Count
 	}
 
-	public enum ProxyServerType
-	{
-		None = 0,
-		System = 1,
-		Manual = 2
-	}
-
-	public enum ProxyAuthType
-	{
-		None = 0,
-
-		/// <summary>
-		/// Use default user credentials (provided by the system).
-		/// </summary>
-		Default = 1,
-
-		Manual = 2,
-
-		/// <summary>
-		/// <c>Default</c> or <c>Manual</c>, depending on whether
-		/// manual credentials are available.
-		/// This type exists for supporting upgrading from KeePass
-		/// 2.28 to 2.29; the user cannot select this type.
-		/// </summary>
-		Auto = 3
-	}
-
 	/// <summary>
 	/// Comparison modes for in-memory protected objects.
 	/// </summary>
