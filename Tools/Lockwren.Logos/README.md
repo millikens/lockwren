@@ -18,9 +18,13 @@ Never add the drawings to this repository.
 
 ## Reading the user's file
 
-Take a drawing only if its fingerprint matches. That way a tampered file can't
-put a trusted logo on the wrong website, and other versions of Simple Icons work
-for every logo that hasn't changed. Slugs change only in its major versions.
+Give a website a logo only if the drawing's fingerprint matches. That way a
+tampered file can't put a trusted logo on the wrong website, and other versions
+of Simple Icons work for every logo that hasn't changed. Slugs change only in its
+major versions.
+
+Users can choose any logo in their file for an entry by hand, also those that
+aren't on this list. Lockwren takes their names and colors from the file.
 
 ## Changing the list
 

@@ -76,7 +76,6 @@ public partial class EntryPanel : UserControl
 		GenerateButton.Flyout!.Opened += (_, _) => Regenerate();
 		IconButton.Flyout!.Opened += (_, _) =>
 		{
-			IconLogoItem.IsVisible = BrandLogos.All.Count > 0;
 			IconAutomaticItem.IsEnabled = m_iconChange == IconChange.Set || (m_iconChange == IconChange.None && HasOwnIcon);
 		};
 		ExpiresSwitch.IsCheckedChanged += (_, _) =>
@@ -370,11 +369,11 @@ public partial class EntryPanel : UserControl
 		catch(Exception ex) { ShowError(T("“{0}” couldn't be read: {1}", strName, ex.Message)); }
 	}
 
-	private async void OnIconLogo(object? sender, RoutedEventArgs e)
+	private async void OnIconPick(object? sender, RoutedEventArgs e)
 	{
 		if(!m_bEditing || TopLevel.GetTopLevel(this) is not Window w) return;
 		PwEntry? pe = m_entry;
-		EntryIcon? icon = await LogoPickDialog.ShowAsync(w);
+		EntryIcon? icon = await IconPickDialog.ShowAsync(w);
 		if(icon == null || !m_bEditing || m_entry != pe) return;
 		ErrorText.IsVisible = false;
 		SetPendingIcon(icon.ToPng());
@@ -966,7 +965,7 @@ public partial class EntryPanel : UserControl
 		char ch = strTitle.FirstOrDefault(char.IsLetterOrDigit);
 		AvatarText.Text = ch == default ? "?" : char.ToUpperInvariant(ch).ToString();
 		EntryIcon? icon = m_iconChange == IconChange.Set ? m_iconNew :
-			EntryIcon.For(m_db, m_iconChange == IconChange.Automatic ? null : m_entry, UrlBox.Text ?? string.Empty);
+			EntryIcon.For(m_db, m_iconChange == IconChange.Automatic ? null : m_entry, strTitle, UrlBox.Text ?? string.Empty);
 		AvatarText.IsVisible = icon == null;
 		AvatarIcon.Source = icon?.Image;
 		Avatar.Background = icon?.Background ?? EntryItem.AvatarBrushFor(strTitle);

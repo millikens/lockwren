@@ -118,7 +118,7 @@
         <Button.Flyout>
           <MenuFlyout Placement="BottomEdgeAlignedLeft">
             <MenuItem x:Name="IconFileItem" Header="{l:T 'Choose a picture…'}" Click="OnIconFile" />
-            <MenuItem x:Name="IconLogoItem" Header="{l:T 'Choose an imported logo…'}" Click="OnIconLogo" />
+            <MenuItem x:Name="IconPickItem" Header="{l:T 'Choose an icon…'}" Click="OnIconPick" />
             <MenuItem x:Name="IconAutomaticItem" Header="{l:T 'Use the automatic icon'}" Click="OnIconAutomatic" />
           </MenuFlyout>
         </Button.Flyout>

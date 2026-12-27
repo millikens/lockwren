@@ -69,7 +69,7 @@ internal static partial class Program
 		yield return ("icon menu", async () =>
 		{
 			using Disposer brands = MadeUpBrands();
-			BrandLogos.Keep(new Dictionary<string, string> { ["circle"] = CirclePath, ["square"] = SquarePath });
+			BrandLogos.Keep(new Dictionary<string, BrandLogos.Logo> { ["circle"] = Logo(CirclePath), ["square"] = Logo(SquarePath) });
 			(MainWindow w, DatabaseViewModel vm) = await OpenSample();
 			Select(vm, "First Example Bank");
 			BeginEdit(w);
@@ -78,10 +78,10 @@ internal static partial class Program
 			await Settle();
 			await Render(w, "icon-menu", null, new[] { PopupOf(b.Flyout) });
 			b.Flyout.Hide();
-			_ = Lockwren.Views.LogoPickDialog.ShowAsync(w);
+			_ = Lockwren.Views.IconPickDialog.ShowAsync(w);
 			Window d = await Dialog(w);
 			d.GetVisualDescendants().OfType<TextBox>().Single().Text = "c";
-			await Render(d, "logo-pick");
+			await Render(d, "icon-pick");
 		});
 		yield return ("main window, small screen", async () =>
 		{

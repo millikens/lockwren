@@ -150,7 +150,10 @@ internal static partial class Program
 		await Test("Logos: switched off or removed in Settings, only on OK; the entries' own icons stay", LogosOffAndRemoved);
 		await Test("Entry icons: a picture is made small, square and upright, and damaged or huge ones are refused", IconPictures);
 		await Test("Entry icons: chosen, changed and taken away in the editor, stored once, with history", IconInEditor);
-		await Test("Entry icons: an imported logo is found by name and becomes the entry's own", LogoPicked);
+		await Test("Entry icons: a plain icon or an imported logo is found by name and becomes the entry's own", IconPicked);
+		await Test("Plain icons: every one can be drawn, in every language, and no business is also a brand", PlainIconData);
+		await Test("Plain icons: whole words of a title and real websites get one, nothing else does", PlainIconMatching);
+		await Test("Plain icons: shown when there's nothing better, never stored, and can be turned off", PlainIconsShown);
 		await Test("Input methods can't read a hidden password", InputMethods);
 		await Test("Toolkit: sizes, bus addresses and network paths are checked", Toolkit);
 		await Test("With one database open, the sidebar, saving and undo are as before", OneDatabaseAsBefore);

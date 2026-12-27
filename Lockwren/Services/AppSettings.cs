@@ -63,6 +63,10 @@ public sealed class AppSettings
 	/// in a database are shown either way.</summary>
 	public bool ShowLogos { get; set; } = true;
 
+	/// <summary>Show a plain icon for an entry that has nothing better but
+	/// fits one (see GenericIcons).</summary>
+	public bool ShowGenericIcons { get; set; } = true;
+
 	/// <summary>Write the file a moment after each change.</summary>
 	public bool AutoSave { get; set; } = true;
 

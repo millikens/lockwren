@@ -122,7 +122,7 @@ public static class SettingsDialog
 		AutomationProperties.SetLiveSetting(error, AutomationLiveSetting.Assertive); // Said by screen readers when it appears
 
 		// Logos from the user's own Simple Icons file; kept on OK
-		IReadOnlyDictionary<string, string>? newLogos = null;
+		IReadOnlyDictionary<string, BrandLogos.Logo>? newLogos = null;
 		var logosLabel = new TextBlock { Text = T("Logos"), FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
 		var logosNote = new TextBlock
 		{
@@ -158,6 +158,7 @@ public static class SettingsDialog
 			removeLogos.IsEnabled = false;
 		};
 		var showLogos = new CheckBox { Name = "ShowLogosBox", IsChecked = s.ShowLogos, Content = T("Show logos beside entries") };
+		var showGeneric = new CheckBox { Name = "ShowGenericBox", IsChecked = s.ShowGenericIcons, Content = T("Show plain icons that fit an entry's title or website") };
 		var logosRow = new WrapPanel { ItemSpacing = 8, LineSpacing = 6 };
 		logosRow.Children.Add(getLogos);
 		logosRow.Children.Add(chooseLogos);
@@ -210,7 +211,7 @@ public static class SettingsDialog
 			panel.Children.Add(trustedRow);
 		}
 		panel.Children.Add(weak);
-		foreach(Control c in new Control[] { logosLabel, logosNote, logosOwners, logosRow, logosState, showLogos }) panel.Children.Add(c);
+		foreach(Control c in new Control[] { logosLabel, logosNote, logosOwners, logosRow, logosState, showLogos, showGeneric }) panel.Children.Add(c);
 		var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
 		buttons.Children.Add(ok);
 		buttons.Children.Add(cancel);
@@ -236,7 +237,7 @@ public static class SettingsDialog
 			{
 				if(await PickLogoFile(w) is not (string, Stream) file) return;
 				strName = file.Name;
-				Dictionary<string, string> d;
+				Dictionary<string, BrandLogos.Logo> d;
 				await using(file.Contents) d = await BrandLogos.ReadAsync(file.Contents);
 				if(d.Count == 0) throw new InvalidDataException();
 				newLogos = d;
@@ -311,6 +312,7 @@ public static class SettingsDialog
 			TextSize.Choose(s.TextSize);
 			s.AutoLockMinutes = g_vAutoLock[Math.Max(0, autoLock.SelectedIndex)];
 			s.ShowLogos = showLogos.IsChecked == true;
+			s.ShowGenericIcons = showGeneric.IsChecked == true;
 			s.WarnWeakKeySettings = weak.IsChecked == true;
 			s.LockWithSystem = lockWithSystem.IsChecked == true;
 			if(bWindows) s.AutoTypeHotkey = strHotkey;

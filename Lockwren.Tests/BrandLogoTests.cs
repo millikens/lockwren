@@ -13,6 +13,10 @@ internal static partial class Program
 {
 	private const string CirclePath = "M12 0a12 12 0 1 0 0 24 12 12 0 0 0 0-24z", SquarePath = "M2 2h20v20H2z";
 
+	private const string TrianglePath = "M12 2l10 20H2z";
+
+	private static BrandLogos.Logo Logo(string strPath, string strName = "Made up", string strHex = "00AA00") => new(strName, strHex, strPath);
+
 	private static string Svg(string strPath) =>
 		$"<svg role=\"img\" viewBox=\"0 0 24 24\" xmlns=\"http://www.w3.org/2000/svg\"><title>Made up</title><path d=\"{strPath}\"/></svg>";
 
@@ -62,6 +66,30 @@ internal static partial class Program
 		// Not on the list, another drawing, or another brand's
 		Check(await Read(("icons/triangle.svg", Svg(CirclePath)), ("icons/circle.svg", Svg(SquarePath)), ("icons/square.svg", Svg(SquarePath + " "))) == "",
 			"a logo was taken that isn't the one on the list");
+		// With the file's own names and colors, every logo in it can be chosen. A website still gets only the one on the list
+		static string Names(string str) => "[{\"title\":\"Tri & Angle+\",\"hex\":\"FF0000\"},{\"title\":\"Other\",\"slug\":\"circle\",\"hex\":\"00FF00\"}" + str + "]";
+		foreach((string strFile, string strNames) in new[] { ("x/data/simple-icons.json", Names("")), ("x/_data/simple-icons.json", "{\"icons\":" + Names("") + "}") })
+		{
+			var v = new[] { (strFile, strNames), ("x/icons/triandangleplus.svg", Svg(TrianglePath)), ("x/icons/circle.svg", Svg(SquarePath)), ("x/icons/square.svg", Svg(SquarePath)), ("x/icons/nameless.svg", Svg(SquarePath)) };
+			BrandLogos.Keep(await BrandLogos.ReadAsync(new MemoryStream(Zip(v))), true);
+			BrandLogos.FilePath = BrandLogos.FilePath;
+			Check(string.Join(", ", BrandLogos.Imported.Select(b => b.Name + " " + b.Hex)) == "Other 00FF00, Square Café FFFC00, Tri & Angle+ FF0000",
+				"not every logo can be chosen: " + string.Join(", ", BrandLogos.Imported));
+			Check(BrandLogos.Imported.All(b => BrandLogos.Icon(b) != null), "a logo can't be drawn");
+			Check(BrandLogos.For("https://circle.com") == null && BrandLogos.For("https://shop.circle.com") != null, "a website got a drawing that isn't the one on the list, or lost its own");
+		}
+		// The one on the list stays when a file has it redrawn, and comes back when a file has it
+		BrandLogos.Keep(new Dictionary<string, BrandLogos.Logo> { ["circle"] = Logo(CirclePath) });
+		Check(BrandLogos.For("https://circle.com") != null, "the right drawing didn't replace another");
+		BrandLogos.Keep(new Dictionary<string, BrandLogos.Logo> { ["circle"] = Logo(SquarePath) });
+		Check(BrandLogos.For("https://circle.com") != null, "a redrawn logo took the place of the one on the list");
+		BrandLogos.Remove();
+		// Names and colors are checked, and only drawings are taken
+		var dOdd = await BrandLogos.ReadAsync(new MemoryStream(Zip(("data/simple-icons.json", Names(",5,{\"title\":7},{\"title\":\"a\",\"hex\":\"red\"},{\"title\":\"b\\u202Ec\\n\",\"slug\":\"b\",\"hex\":\"123456\"},{\"title\":\"" +
+			new string('d', 101) + "\",\"slug\":\"d\",\"hex\":\"123456\"}")), ("icons/a.svg", Svg(SquarePath)), ("icons/b.svg", Svg(SquarePath)), ("icons/d.svg", Svg(SquarePath)), ("icons/triandangleplus.svg", Svg("M0 0<x>")))));
+		Check(dOdd.Count == 1 && dOdd["b"].Name == "bc", "an odd name, color or drawing was taken: " + string.Join(", ", dOdd));
+		Check(await Read(("data/simple-icons.json", "[{"), ("icons/circle.svg", Svg(CirclePath)), ("icons/a.svg", Svg(SquarePath))) == "circle", "damaged names keep the listed logos from being read");
+
 		// Names that lead elsewhere
 		Check(await Read(("../icons/../circle.svg", Svg(CirclePath)), ("a/b/icons/circle.svg", Svg(CirclePath)), ("/icons/circle.svg.exe", Svg(CirclePath)),
 			("icons\\circle.svg", Svg(CirclePath)), ("icons/CIRCLE.svg", Svg(CirclePath))) == "", "a file was read from somewhere else");
@@ -71,8 +99,8 @@ internal static partial class Program
 			"a huge logo was read, or kept the others from being read");
 		Check(await Read(("icons/circle.svg", ""), ("icons/square.svg", "<path d=\"M2 2")) == "", "an unfinished logo was read");
 		// Only the path is kept, whatever else the file has
-		Dictionary<string, string> dScript = await BrandLogos.ReadAsync(new MemoryStream(Zip(("icons/circle.svg", "<svg><script>alert(1)</script>" + Svg(CirclePath)))));
-		Check(dScript.Single().Value == CirclePath, "more than the path was kept");
+		Dictionary<string, BrandLogos.Logo> dScript = await BrandLogos.ReadAsync(new MemoryStream(Zip(("icons/circle.svg", "<svg><script>alert(1)</script>" + Svg(CirclePath)))));
+		Check(dScript.Single().Value.Path == CirclePath, "more than the path was kept");
 
 		await Throws<InvalidDataException>(() => BrandLogos.ReadAsync(new MemoryStream("not a zip"u8.ToArray())));
 		await Throws<InvalidDataException>(() => BrandLogos.ReadAsync(new MemoryStream(new byte[BrandLogos.MaxFileBytes + 1])));
@@ -85,23 +113,23 @@ internal static partial class Program
 			pbBad[i] ^= 0x55;
 			try
 			{
-				foreach((string strSlug, string strPath) in await BrandLogos.ReadAsync(new MemoryStream(pbBad)))
-					Check(strPath == (strSlug == "circle" ? CirclePath : SquarePath), $"a wrong logo with byte {i} changed");
+				foreach((string strSlug, BrandLogos.Logo l) in await BrandLogos.ReadAsync(new MemoryStream(pbBad)))
+					Check(l.Path == (strSlug == "circle" ? CirclePath : SquarePath), $"a wrong logo with byte {i} changed");
 			}
 			catch(InvalidDataException) { }
 		}
 
 		// Kept, added to, and checked again when read back
 		Check(BrandLogos.All.Count == 0, "logos before any import");
-		BrandLogos.Keep(new Dictionary<string, string> { ["circle"] = CirclePath });
-		BrandLogos.Keep(new Dictionary<string, string> { ["square"] = SquarePath });
+		BrandLogos.Keep(new Dictionary<string, BrandLogos.Logo> { ["circle"] = Logo(CirclePath) });
+		BrandLogos.Keep(new Dictionary<string, BrandLogos.Logo> { ["square"] = Logo(SquarePath) });
 		BrandLogos.FilePath = BrandLogos.FilePath; // Forgets what's in memory
-		Check(BrandLogos.All.Count == 2 && BrandLogos.All["circle"] == CirclePath, "logos not kept, or the earlier ones lost");
+		Check(BrandLogos.All.Count == 2 && BrandLogos.All["circle"].Path == CirclePath, "logos not kept, or the earlier ones lost");
 		Check(Directory.GetFiles(Path.GetDirectoryName(BrandLogos.FilePath)!).Length == 1, "a temporary file is left");
 		File.WriteAllText(BrandLogos.FilePath, File.ReadAllText(BrandLogos.FilePath).Replace("M2 2h20", "M2 2h10"));
 		BrandLogos.FilePath = BrandLogos.FilePath;
-		Check(string.Join(" ", BrandLogos.All.Keys) == "circle", "a drawing changed in Lockwren's own file is used");
-		foreach(string str in new[] { "{", "null", "[1]", "{\"circle\":null}" })
+		Check(BrandLogos.For("https://circle.com") != null && BrandLogos.For("https://www.pythonanywhere.com") == null, "a drawing changed in Lockwren's own file is used for its website");
+		foreach(string str in new[] { "{", "null", "[1]", "{\"circle\":null}", "{\"circle\":\"" + CirclePath + "\"}", "{\"circle\":{\"Name\":\"x\",\"Hex\":\"red\",\"Path\":\"M0 0\"}}", "{\"circle\":{}}" })
 		{
 			File.WriteAllText(BrandLogos.FilePath, str);
 			BrandLogos.FilePath = BrandLogos.FilePath;

@@ -16,7 +16,7 @@ internal static partial class Program
 	{
 		using Disposer brands = MadeUpBrands();
 		Check(BrandLogos.For("https://circle.com") == null, "a logo without any imported");
-		BrandLogos.Keep(new Dictionary<string, string> { ["circle"] = CirclePath, ["square"] = SquarePath });
+		BrandLogos.Keep(new Dictionary<string, BrandLogos.Logo> { ["circle"] = Logo(CirclePath), ["square"] = Logo(SquarePath) });
 		EntryIcon? circle = BrandLogos.For("https://circle.com"), square = BrandLogos.For("https://shop.circle.com");
 		if(circle == null || square == null || circle == square) throw new TestException("no logos, or the same for both");
 
@@ -146,7 +146,7 @@ internal static partial class Program
 			pd.RootGroup.AddEntry(pe, true);
 		}
 		pd.Save(null);
-		BrandLogos.Keep(new Dictionary<string, string> { ["circle"] = CirclePath, ["square"] = SquarePath });
+		BrandLogos.Keep(new Dictionary<string, BrandLogos.Logo> { ["circle"] = Logo(CirclePath), ["square"] = Logo(SquarePath) });
 
 		(MainWindow w, DatabaseViewModel vm, EntryPanel p) = await OpenWindow(strPath);
 		try
@@ -200,7 +200,7 @@ internal static partial class Program
 			});
 			Check(Hidden() && string.Join(" ", BrandLogos.All.Keys) == "square", "the old logos were kept");
 
-			BrandLogos.Keep(new Dictionary<string, string> { ["circle"] = CirclePath });
+			BrandLogos.Keep(new Dictionary<string, BrandLogos.Logo> { ["circle"] = Logo(CirclePath) });
 			vm.Reload();
 			await Task.Delay(50);
 			Check(Shown(), "no logo to remove");

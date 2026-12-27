@@ -117,7 +117,7 @@ internal static partial class Program
 			var button = Find<Button>(p, "IconButton");
 			button.Flyout!.ShowAt(button);
 			await Task.Delay(100);
-			Check(!Find<MenuItem>(p, "IconLogoItem").IsVisible && !Find<MenuItem>(p, "IconAutomaticItem").IsEnabled, "offered with no logos, or with nothing to undo");
+			Check(Find<MenuItem>(p, "IconPickItem").IsVisible && !Find<MenuItem>(p, "IconAutomaticItem").IsEnabled, "no icons to choose from, or something to undo");
 			button.Flyout.Hide();
 			await Menu("IconFileItem");
 			Check(Avatar() != null && Icons() == 0 && p.HasUnsavedEdit, "not shown, or stored before Save");
@@ -183,10 +183,10 @@ internal static partial class Program
 			pdNow.RootGroup.GetEntries(true).Count(e => pdNow.GetCustomIconIndex(e.CustomIconUuid) >= 0) == 3, "not in the file");
 	}
 
-	private static async Task LogoPicked()
+	private static async Task IconPicked()
 	{
 		using Disposer brands = MadeUpBrands();
-		BrandLogos.Keep(new Dictionary<string, string> { ["circle"] = CirclePath, ["square"] = SquarePath });
+		BrandLogos.Keep(new Dictionary<string, BrandLogos.Logo> { ["circle"] = Logo(CirclePath), ["square"] = Logo(SquarePath), ["triangle"] = Logo(TrianglePath, "Zebra Tools") });
 		string strPath = Create("icon-logo");
 		PwDatabase pd = Open(strPath);
 		pd.RootGroup.AddEntry(NewEntry("Site"), true);
@@ -196,18 +196,21 @@ internal static partial class Program
 		await Task.Delay(50);
 		BeginEdit(w);
 
-		async Task<Window> Pick() { Call(p, "OnIconLogo", null, new RoutedEventArgs()); return await Dialog(w); }
+		async Task<Window> Pick() { Call(p, "OnIconPick", null, new RoutedEventArgs()); return await Dialog(w); }
 		T Part<T>(Window d) where T : Control => d.GetVisualDescendants().OfType<T>().First();
 		Button Named(Window d, string str) => d.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == str);
 		string Rows(Window d) => string.Join(", ", Part<ListBox>(d).Items.Select(i => i!.ToString()));
+		string strAll = string.Join(", ", GenericIcons.All.Select(g => g.Name).Order(StringComparer.CurrentCultureIgnoreCase)) + ", Circle Bank, Square Café, Zebra Tools";
 
 		Window d = await Pick();
-		Check(Rows(d) == "Circle Bank, Square Café" && !Named(d, "Use logo").IsEnabled, "not both logos, by name: " + Rows(d));
-		foreach((string strSearch, string strFound) in new[] { ("BANK", "Circle Bank"), ("cafe", "Square Café"), ("shop.circle", "Square Café"), ("zzz", ""), ("", "Circle Bank, Square Café") })
+		Check(Rows(d) == strAll && !Named(d, "Use icon").IsEnabled, "not every plain icon and then every logo, by name: " + Rows(d));
+		// By name, by other words and by website
+		foreach((string strSearch, string strFound) in new[] { ("BANK", "Bank, Credit card, Savings, Circle Bank"), ("cafe", "Coffee, Square Café"), ("shop.circle", "Square Café"), ("zebra", "Zebra Tools"),
+			("car window", "Car door"), ("carport", "Garage"), ("zzz", ""), ("", strAll) })
 		{
 			Part<TextBox>(d).Text = strSearch;
 			await Task.Delay(50);
-			Check(Rows(d) == strFound && Named(d, "Use logo").IsEnabled == (strSearch.Length > 0 && strFound.Length > 0), $"searching for \"{strSearch}\" finds {Rows(d)}");
+			Check(Rows(d) == strFound && Named(d, "Use icon").IsEnabled == (strSearch.Length > 0 && strFound.Length > 0), $"searching for \"{strSearch}\" finds {Rows(d)}");
 		}
 		Named(d, "Cancel").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 		await Task.Delay(100);
@@ -216,7 +219,7 @@ internal static partial class Program
 		d = await Pick();
 		Part<TextBox>(d).Text = "square";
 		await Task.Delay(50);
-		Named(d, "Use logo").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+		Named(d, "Use icon").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 		await Task.Delay(100);
 		p.Save();
 		await Task.Delay(100);
@@ -229,6 +232,23 @@ internal static partial class Program
 		BrandLogos.Remove();
 		vm.Reload();
 		Check(vm.Entries.First(e => e.Title == "Site").Icon != null, "the icon went with the imported logos");
+
+		// A plain one is kept the same way, and stays when they no longer appear by themselves
+		vm.SelectedEntry = vm.Entries.First(e => e.Title == "Site");
+		await Task.Delay(50);
+		BeginEdit(w);
+		d = await Pick();
+		Part<TextBox>(d).Text = "garage";
+		await Task.Delay(50);
+		Named(d, "Use icon").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+		await Task.Delay(100);
+		p.Save();
+		await Task.Delay(100);
+		GenericIcons.Show = false;
+		vm.Reload();
+		GenericIcons.Show = true;
+		icon = vm.Entries.First(e => e.Title == "Site").Icon;
+		Check(icon != null && (icon.Background as ISolidColorBrush)?.Color == Colors.White, "the plain icon isn't the entry's own, or isn't on white");
 		await CloseWindow(w);
 	}
 }

@@ -30,13 +30,13 @@ public sealed class EntryItem
 	public string Initial { get; }
 	public IBrush AvatarBrush { get; }
 
-	/// <summary>The entry's own icon or its website's logo, shown in place of
-	/// the letter if there's one. Never stored in the database. Read when the row is first shown, not for every entry at once.</summary>
+	/// <summary>The entry's own icon, its website's logo or a plain icon that
+	/// fits it, shown in place of the letter if there's one. Never stored in the database. Read when the row is first shown, not for every entry at once.</summary>
 	public EntryIcon? Icon
 	{
 		get
 		{
-			if(!m_bIconRead && Owner != null) { m_icon = EntryIcon.For(Owner.Database, Entry, Url); m_bIconRead = true; }
+			if(!m_bIconRead && Owner != null) { m_icon = EntryIcon.For(Owner.Database, Entry, Title, Url); m_bIconRead = true; }
 			return m_icon;
 		}
 	}

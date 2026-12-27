@@ -12,7 +12,8 @@ namespace Lockwren.Services;
 
 /// <summary>A picture to show for an entry in place of the colored letter: its
 /// own, from the custom icons kept in its database, or else a logo the user
-/// imported that fits its website (BrandLogos).
+/// imported that fits its website (BrandLogos), or else a plain icon that
+/// fits its website or title (GenericIcons).
 /// A database can come from someone else, so a picture is checked before it's
 /// decoded: only whole PNG files (the only kind KeePass stores), within limits.
 /// Anything else counts as no icon, and the letter is shown.</summary>
@@ -44,8 +45,9 @@ public sealed class EntryIcon
 	private EntryIcon(IImage img, IBrush brBackground) { Image = img; Background = brBackground; }
 
 	/// <summary>The picture for an entry, or null for the letter.</summary>
-	/// <param name="strUrl">Its website, which may be one just being typed.</param>
-	public static EntryIcon? For(PwDatabase db, PwEntry? pe, string strUrl) => Own(db, pe) ?? BrandLogos.For(strUrl);
+	/// <param name="strTitle">Its title and website may be just being typed.</param>
+	public static EntryIcon? For(PwDatabase db, PwEntry? pe, string strTitle, string strUrl) =>
+		Own(db, pe) ?? BrandLogos.For(strUrl) ?? GenericIcons.For(strTitle, strUrl);
 
 	/// <summary>A smooth curve (S or T) that doesn't follow a curve of its kind.
 	/// In SVG it starts straight out. Avalonia's parser bends it by the last
@@ -61,6 +63,14 @@ public sealed class EntryIcon
 		var drawing = new GeometryDrawing { Geometry = Geometry.Parse("F1 " + g_rxSmoothStart.Replace(strPath, "a0 0 0 0 0 0 0$0")), Brush = new SolidColorBrush(color).ToImmutable() };
 		return new EntryIcon(new DrawingImage(drawing) { Viewbox = new Rect(0, 0, 24, 24) }, StandsOutOnWhite(color) ? g_brLight : g_brDark);
 	}
+
+	/// <summary>One of GenericIcons, drawn in lines. They're all in this color,
+	/// so none looks like some brand's.</summary>
+	internal static readonly Color LineColor = Color.Parse("#52708F");
+	private static readonly IPen g_pen = new Pen(new SolidColorBrush(LineColor), 2, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round).ToImmutable();
+
+	internal static EntryIcon FromLines(string strPath) =>
+		new(new DrawingImage(new GeometryDrawing { Geometry = Geometry.Parse(g_rxSmoothStart.Replace(strPath, "a0 0 0 0 0 0 0$0")), Pen = g_pen }) { Viewbox = new Rect(0, 0, 24, 24) }, g_brLight);
 
 	private static readonly double[] g_vLinear = Enumerable.Range(0, 256)
 		.Select(i => i / 255.0).Select(d => d <= 0.04045 ? d / 12.92 : Math.Pow((d + 0.055) / 1.055, 2.4)).ToArray();
