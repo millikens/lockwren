@@ -49,6 +49,7 @@ cp "$root/ThirdParty/Avalonia/external/Avalonia.DBus/LICENSE.md" "$lic/Avalonia.
 cp "$root/ThirdParty/SkiaSharp/LICENSE.md" "$lic/SkiaSharp-LICENSE.md"
 cp "$root/ThirdParty/Tmds.DBus/COPYING" "$lic/Tmds.DBus-LICENSE.txt"
 cp "$root/ThirdParty/MicroCom/LICENSE" "$lic/MicroCom-LICENSE.txt"
+cp "$root/ThirdParty/Tabler/LICENSE" "$lic/TablerIcons-LICENSE.txt"
 cp "$root/ThirdParty/Native/licenses/"* "$lic/"
 dotnet_root=${DOTNET_ROOT:-$(dirname "$(readlink -f "$(command -v dotnet)")")}
 for f in LICENSE.txt ThirdPartyNotices.txt; do

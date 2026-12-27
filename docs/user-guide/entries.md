@@ -28,6 +28,12 @@ clipboard. Lockwren clears the clipboard 12 seconds later, so a password
 doesn't stay there. Copied passwords also stay out of Windows clipboard
 history and aren't sent to your other devices.
 
+The colored circle shows the first letter of the entry's name. If the entry
+has an [icon of its own](#give-an-entry-its-own-icon), you'll see that instead,
+here and in the list. Some entries get a plain icon by themselves, such as a car
+for "Car wash", and Lockwren can also show the logos of well-known websites. See
+[Logos](settings.md#logos).
+
 The word above the password bar, such as **Strong · 103 bits**, tells you how
 hard the password would be to guess. The more bits, the better.
 
@@ -73,6 +79,24 @@ such as security questions or account numbers.
 
 Each time you save, Lockwren keeps the old version of the entry in its
 history. See [Earlier versions of an entry](#earlier-versions-of-an-entry).
+
+## Give an entry its own icon
+
+While you're changing an entry, click the pencil on its icon:
+
+- **Choose a picture…** uses a picture from your computer: PNG, JPEG, WebP, GIF
+  or BMP, up to 10 MB.
+- **Choose an icon…** shows about 170 plain icons, such as a garage, a car door
+  or a cat. Type what it's for to search them. Any logos you've
+  [added in Settings](settings.md#logos) are there too, and you can pick any of
+  them, whatever the entry's website is.
+- **Use the automatic icon** goes back to what the entry would get by itself: its
+  website's logo, a plain icon or the colored letter.
+
+Then click **Save**. The icon is kept in your database as a small copy, 128
+pixels wide at most, so it goes wherever the database goes, and other KeePass
+apps show it too. Your picture file isn't changed, and you don't need to keep
+it.
 
 ## The password generator
 

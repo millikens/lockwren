@@ -48,6 +48,13 @@ foreach(string strFile in Directory.EnumerateFiles(Path.Combine(strRoot, "Lockwr
 	foreach(Match m in Regex.Matches(File.ReadAllText(strKLRes), "m_str(\\w+) =\\s*@\"((?:[^\"]|\"\")*)\";"))
 		texts.Add(m.Groups[2].Value.Replace("\"\"", "\""), null, "KeePassLib KLRes." + m.Groups[1].Value);
 }
+
+// The plain icons' names and words (GenericIcons.All)
+{
+	string strIcons = Path.Combine(strRoot, "Lockwren", "Services", "GenericIcons.cs");
+	foreach(Match m in Regex.Matches(File.ReadAllText(strIcons), "\\bnew\\(\"([a-z0-9-]+)\", \"((?:[^\"\\\\]|\\\\.)*)\""))
+		texts.Add(Scan.Unescape(m.Groups[2].Value), null, "icon " + m.Groups[1].Value + " (Lockwren/Services/GenericIcons.cs)");
+}
 nErrors += texts.Errors;
 
 // en.json: every text, in the order the code has them

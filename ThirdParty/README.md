@@ -28,6 +28,7 @@ built against the MSBuild and Roslyn assemblies that ship inside the SDK.
 | `Tmds.DBus/` (Tmds.DBus.Protocol) | github.com/tmds/Tmds.DBus | 0.94.1, `b4a7fed0` | MIT (`Tmds.DBus/COPYING`) |
 | `MicroCom/` (MicroCom.Runtime) | github.com/kekekeks/MicroCom | 0.11.7, `cd2fa3c` | MIT (`MicroCom/LICENSE`) |
 | `Mono.Cecil/` (+ Mono.Cecil.Rocks) | github.com/jbevain/cecil | 0.11.6, `5de7d8cb` | MIT (`Mono.Cecil/LICENSE.txt`) |
+| `Tabler/` (license only; the icons are in `Lockwren/Data/icons.json`) | github.com/tabler/tabler-icons | 3.62.0, `169bd1f` | MIT (`Tabler/LICENSE`) |
 | `Native/` | prebuilt, see below | | see `Native/licenses/` |
 
 Only the projects the app needs were copied. Tests, samples, the IDE

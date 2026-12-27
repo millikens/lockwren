@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
 using Lockwren.Services;
 using static Lockwren.Services.Lang;
 
@@ -23,6 +24,19 @@ public static class SettingsDialog
 		0 => T("Never"),
 		60 => N(1, "{0} hour", "{0} hours"),
 		_ => N(nMinutes, "{0} minute", "{0} minutes")
+	};
+
+	/// <summary>Asks for the Simple Icons file: its name and contents, or null
+	/// if none was chosen. Set by the tests.</summary>
+	internal static Func<Window, Task<(string Name, Stream Contents)?>> PickLogoFile { get; set; } = async w =>
+	{
+		IReadOnlyList<IStorageFile> l = await w.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+		{
+			Title = "Simple Icons",
+			AllowMultiple = false,
+			FileTypeFilter = new[] { new FilePickerFileType("ZIP") { Patterns = new[] { "*.zip" } }, AllFiles }
+		});
+		return l.Count == 0 ? null : (l[0].Name, await l[0].OpenReadAsync());
 	};
 
 	/// <summary>Shows the settings; returns true if anything was changed (and saved).</summary>
@@ -107,6 +121,49 @@ public static class SettingsDialog
 		error.Bind(TextBlock.ForegroundProperty, error.GetResourceObservable("KpBad"));
 		AutomationProperties.SetLiveSetting(error, AutomationLiveSetting.Assertive); // Said by screen readers when it appears
 
+		// Logos from the user's own Simple Icons file; kept on OK
+		IReadOnlyDictionary<string, BrandLogos.Logo>? newLogos = null;
+		var logosLabel = new TextBlock { Text = T("Logos"), FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
+		var logosNote = new TextBlock
+		{
+			TextWrapping = TextWrapping.Wrap, Opacity = 0.8,
+			Text = T("Lockwren can show brand logos from Simple Icons, a free collection. It doesn't include them or download them itself: get the file with your browser, then choose it here.")
+		};
+		var logosOwners = new TextBlock
+		{
+			TextWrapping = TextWrapping.Wrap, Opacity = 0.8,
+			Text = T("Logos belong to their owners, who have no connection with Lockwren.")
+		};
+		int nLogos = BrandLogos.All.Count;
+		var logosState = new TextBlock
+		{
+			Name = "LogosState", TextWrapping = TextWrapping.Wrap,
+			Text = nLogos == 0 ? T("No logos imported yet.") : N(nLogos, "{0} logo imported.", "{0} logos imported.")
+		};
+		AutomationProperties.SetLiveSetting(logosState, AutomationLiveSetting.Polite); // Said when a file has been read
+		var getLogos = new Button { Name = "GetLogosButton", Content = T("Download in browser") };
+		ToolTip.SetTip(getLogos, BrandLogos.DownloadUri.AbsoluteUri);
+		getLogos.Click += async (_, _) => await w.Launcher.LaunchUriAsync(BrandLogos.DownloadUri);
+		var chooseLogos = new Button { Name = "ChooseLogosButton", Content = T("Choose…") };
+		AutomationProperties.SetHelpText(chooseLogos, logosNote.Text);
+		// Removed on OK. Choosing a file after this keeps only that file's logos
+		bool bRemoveLogos = false;
+		var removeLogos = new Button { Name = "RemoveLogosButton", Content = T("Remove logos"), IsEnabled = nLogos > 0 };
+		removeLogos.Click += (_, _) =>
+		{
+			bRemoveLogos = nLogos > 0;
+			newLogos = null;
+			logosState.Text = bRemoveLogos ? T("Logos are removed when you click OK.") : T("No logos imported yet.");
+			if(removeLogos.IsFocused) chooseLogos.Focus(); // It's about to be switched off: the keyboard stays here
+			removeLogos.IsEnabled = false;
+		};
+		var showLogos = new CheckBox { Name = "ShowLogosBox", IsChecked = s.ShowLogos, Content = T("Show logos beside entries") };
+		var showGeneric = new CheckBox { Name = "ShowGenericBox", IsChecked = s.ShowGenericIcons, Content = T("Show plain icons that fit an entry's title or website") };
+		var logosRow = new WrapPanel { ItemSpacing = 8, LineSpacing = 6 };
+		logosRow.Children.Add(getLogos);
+		logosRow.Children.Add(chooseLogos);
+		logosRow.Children.Add(removeLogos);
+
 		var ok = new Button { Content = T("OK"), MinWidth = 96, HorizontalContentAlignment = HorizontalAlignment.Center, IsDefault = true };
 		ok.Classes.Add("accent");
 		var cancel = new Button { Content = T("Cancel"), MinWidth = 96, HorizontalContentAlignment = HorizontalAlignment.Center, IsCancel = true };
@@ -154,6 +211,7 @@ public static class SettingsDialog
 			panel.Children.Add(trustedRow);
 		}
 		panel.Children.Add(weak);
+		foreach(Control c in new Control[] { logosLabel, logosNote, logosOwners, logosRow, logosState, showLogos, showGeneric }) panel.Children.Add(c);
 		var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
 		buttons.Children.Add(ok);
 		buttons.Children.Add(cancel);
@@ -168,6 +226,32 @@ public static class SettingsDialog
 		w.Content = root;
 
 		bool bChanged = false, bWorking = false;
+		chooseLogos.Click += async (_, _) =>
+		{
+			if(bWorking) return;
+			bWorking = true; // OK waits until the file has been read
+			bool bCanRemove = removeLogos.IsEnabled;
+			chooseLogos.IsEnabled = removeLogos.IsEnabled = ok.IsEnabled = false;
+			string strName = string.Empty;
+			try
+			{
+				if(await PickLogoFile(w) is not (string, Stream) file) return;
+				strName = file.Name;
+				Dictionary<string, BrandLogos.Logo> d;
+				await using(file.Contents) d = await BrandLogos.ReadAsync(file.Contents);
+				if(d.Count == 0) throw new InvalidDataException();
+				newLogos = d;
+				bCanRemove = true;
+				error.IsVisible = false;
+				logosState.Text = N(d.Count, "{0} logo found. Click OK to keep it.", "{0} logos found. Click OK to keep them.");
+			}
+			catch(Exception ex)
+			{
+				error.Text = ex is InvalidDataException ? T("Lockwren found no logos it can use in {0}. Choose the ZIP file that “{1}” gets.", strName, getLogos.Content) : ex.Message;
+				error.IsVisible = true;
+			}
+			finally { bWorking = false; chooseLogos.IsEnabled = ok.IsEnabled = true; removeLogos.IsEnabled = bCanRemove; }
+		};
 		ok.Click += async (_, _) =>
 		{
 			if(bWorking) return;
@@ -178,6 +262,23 @@ public static class SettingsDialog
 				error.IsVisible = true;
 				hotkey.Focus();
 				return;
+			}
+
+			if(newLogos != null || bRemoveLogos)
+			{
+				try
+				{
+					if(newLogos != null) BrandLogos.Keep(newLogos, bRemoveLogos);
+					else BrandLogos.Remove();
+					newLogos = null;
+					bRemoveLogos = false;
+				}
+				catch(Exception ex)
+				{
+					error.Text = T("Couldn't save: {0}", ex.Message);
+					error.IsVisible = true;
+					return;
+				}
 			}
 
 			// Switching quick unlock on: Windows Hello or Touch ID gets ready
@@ -210,6 +311,8 @@ public static class SettingsDialog
 			s.TextSize = TextSize.Choices[Math.Max(0, textSize.SelectedIndex)];
 			TextSize.Choose(s.TextSize);
 			s.AutoLockMinutes = g_vAutoLock[Math.Max(0, autoLock.SelectedIndex)];
+			s.ShowLogos = showLogos.IsChecked == true;
+			s.ShowGenericIcons = showGeneric.IsChecked == true;
 			s.WarnWeakKeySettings = weak.IsChecked == true;
 			s.LockWithSystem = lockWithSystem.IsChecked == true;
 			if(bWindows) s.AutoTypeHotkey = strHotkey;

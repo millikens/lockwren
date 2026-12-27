@@ -33,6 +33,7 @@ public static class EntryHistory
 		Add(Differs(PwDefs.PasswordField), T("Password"));
 		Add(Differs(PwDefs.UrlField), T("Website"));
 		Add(Differs(PwDefs.NotesField), T("Notes"));
+		Add(!peVersion.CustomIconUuid.Equals(peBefore.CustomIconUuid), T("Icon"));
 		Add(!peVersion.Tags.SequenceEqual(peBefore.Tags), T("Tags"));
 		Add(peVersion.Expires != peBefore.Expires || (peVersion.Expires && peVersion.ExpiryTime != peBefore.ExpiryTime), T("Expires"));
 		foreach(string strKey in peVersion.Strings.GetKeys().Union(peBefore.Strings.GetKeys()))

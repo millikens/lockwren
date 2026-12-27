@@ -40,6 +40,8 @@ public partial class MainWindow : Window
 		m_settings = s;
 		m_autoTypeTrust = new AutoTypeTrust(s);
 		g_bExcludeOthers = s.ProtectFromCapture;
+		BrandLogos.Show = s.ShowLogos;
+		GenericIcons.Show = s.ShowGenericIcons;
 		m_strInitialPath = strInitialPath;
 		InitializeComponent();
 		ShowUnlock();
@@ -116,7 +118,12 @@ public partial class MainWindow : Window
 	{
 		if(m_vm == null || m_nBusy > 0) return;
 		bool bQuickWasOn = m_settings.QuickUnlock;
+		var logosBefore = BrandLogos.All;
 		if(!await SettingsDialog.ShowAsync(this, m_settings)) return;
+		bool bIcons = BrandLogos.All != logosBefore || BrandLogos.Show != m_settings.ShowLogos || GenericIcons.Show != m_settings.ShowGenericIcons;
+		BrandLogos.Show = m_settings.ShowLogos;
+		GenericIcons.Show = m_settings.ShowGenericIcons;
+		if(bIcons && m_vm is { IsEditing: false }) m_vm.Reload(); // New icons, or none any more
 		// Quick unlock just switched on: this database can use it from now
 		if(!bQuickWasOn && m_settings.QuickUnlock && m_vm is DatabaseViewModel vm && m_cover == null)
 		{

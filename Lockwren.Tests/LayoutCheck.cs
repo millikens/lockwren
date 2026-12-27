@@ -66,6 +66,23 @@ internal static partial class Program
 	{
 		foreach((string strName, Func<Task> f) in Shots())
 			if(strName != "main window, dark") yield return (strName, f);
+		yield return ("icon menu", async () =>
+		{
+			using Disposer brands = MadeUpBrands();
+			BrandLogos.Keep(new Dictionary<string, BrandLogos.Logo> { ["circle"] = Logo(CirclePath), ["square"] = Logo(SquarePath) });
+			(MainWindow w, DatabaseViewModel vm) = await OpenSample();
+			Select(vm, "First Example Bank");
+			BeginEdit(w);
+			var b = Find<Button>(Find<Lockwren.Views.EntryPanel>((Control)Host(w)!, "DetailsPanel"), "IconButton");
+			b.Flyout!.ShowAt(b);
+			await Settle();
+			await Render(w, "icon-menu", null, new[] { PopupOf(b.Flyout) });
+			b.Flyout.Hide();
+			_ = Lockwren.Views.IconPickDialog.ShowAsync(w);
+			Window d = await Dialog(w);
+			d.GetVisualDescendants().OfType<TextBox>().Single().Text = "c";
+			await Render(d, "icon-pick");
+		});
 		yield return ("main window, small screen", async () =>
 		{
 			(MainWindow w, DatabaseViewModel vm) = await OpenSample(SmallHeight);

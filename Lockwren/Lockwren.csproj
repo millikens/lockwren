@@ -30,6 +30,10 @@
     <AvaloniaResource Include="Assets\**" />
     <!-- publicsuffix.org, MPL 2.0: which domains are shared, so no site may claim one -->
     <EmbeddedResource Include="Data\public_suffix_list.dat" LogicalName="public_suffix_list.dat" />
+    <!-- Brands and their websites, without logos (see Tools\Lockwren.Logos\README.md) -->
+    <EmbeddedResource Include="Data\brands.json" LogicalName="brands.json" />
+    <!-- Plain icons, from Tabler Icons, MIT (see Tools\Lockwren.Icons\README.md) -->
+    <EmbeddedResource Include="Data\icons.json" LogicalName="icons.json" />
     <!-- The app's text in other languages (see Translations\README.md) -->
     <EmbeddedResource Include="Translations\*.json" Exclude="Translations\en.json" LogicalName="Translations.%(Filename).json" />
   </ItemGroup>

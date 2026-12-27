@@ -34,6 +34,11 @@ The English text is the key, and the translation is the value:
   another language that names Ctrl, Shift or Alt differently needs adding
   there too.
 - Quotation marks are the language's own: „…“ in German, « … » in French.
+- **Icons** have texts such as `Garage, garage door, carport`: the icon's name,
+  then other words for it. An entry with one of these words in its title gets
+  the icon, and users can search for them. The words don't have to match the
+  English ones, and there can be more or fewer. Leave out words that often mean
+  something else, and separate them with a comma and a space.
 - Keys starting with `_` are notes for translators, not text.
 
 `en.json` lists every text in the app. It's made from the code: after
