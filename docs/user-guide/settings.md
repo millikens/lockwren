@@ -98,6 +98,40 @@ database with older, weaker settings, Lockwren offers to fix them. See
 [Getting started](getting-started.md#strengthen-an-older-database). We suggest
 you leave this on.
 
+## Logos
+
+Lockwren can show brand logos beside your entries, from [Simple Icons](https://simpleicons.org), a
+free collection. It doesn't come with any logos, and it never goes online to
+get them, so nobody can tell from it which accounts you have. You download one
+file with every logo in it, and Lockwren keeps the ones it knows:
+
+1. Click **Download in browser**. Your browser downloads a ZIP file of about
+   3 MB from GitHub.
+2. Click **Choose…** and pick that file. You don't need to unzip it.
+3. Lockwren says how many logos it found. Click **OK** to keep them.
+
+An entry gets a logo from its **Website** box, not from its name. The address
+has to be the brand's own: `www.paypal.com` gets PayPal's logo, but
+`paypal.example.com` doesn't. A logo isn't proof that a website is safe, so
+still check the address. An entry with an icon of its own keeps it, and
+entries without a logo keep their colored letter.
+
+You can delete the ZIP file afterwards. If Safari on a Mac unzipped it for you,
+Control-click the folder, choose **Compress**, and pick the new ZIP file.
+
+Lockwren takes a logo only if it's exactly the one it expects, so a newer or
+older version of the collection may give you fewer. The logos are kept on this
+computer, not in your database: in `%LOCALAPPDATA%\Lockwren\logos.json` on
+Windows, `~/Library/Application Support/Lockwren/logos.json` on a Mac and
+`~/.local/share/Lockwren/logos.json` on Linux.
+
+To hide the logos, clear **Show logos beside entries**. They stay on this
+computer, so you can show them again without the file. To delete them, click
+**Remove logos** and then **OK**. Icons kept in your database are shown either
+way.
+
+Logos belong to their owners, who have no connection with Lockwren.
+
 ## Settings found in other places
 
 - **Save changes automatically** is in the small menu next to **Saved** in

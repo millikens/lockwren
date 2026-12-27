@@ -38,6 +38,7 @@ internal static partial class Program
 		g_strDir = Directory.CreateTempSubdirectory("kptests_").FullName;
 		AppSettings.FilePath = Path.Combine(g_strDir, "settings.json");
 		QuickUnlock.FilePath = Path.Combine(g_strDir, "quick-unlock.json");
+		BrandLogos.FilePath = Path.Combine(g_strDir, "logos.json");
 		Lockwren.Program.BuildAvaloniaApp().SetupWithoutStarting();
 		SecureClipboard.RouteTextBoxes();
 		SecureInput.Start();
@@ -140,6 +141,16 @@ internal static partial class Program
 		await Test("Accessibility tools aren't told a hidden password", Accessibility);
 		await Test("Screen readers are told errors and notices as they appear", Announcements);
 		await Test("Typing in a list goes to the row that starts with it", TypingInLists);
+		await Test("Entries' own icons are shown only if whole and within limits, on a background they stand out on", EntryIconChecks);
+		await Test("Entries' own icons are shown in the list and details, and the letter without one", EntryIconsShown);
+		await Test("Logos: only those on the list are taken from a Simple Icons file, whatever else it holds", LogoFileChecks);
+		await Test("Logos: a file is chosen in Settings, and kept only on OK", LogoImportInSettings);
+		await Test("Logos: a website gets its brand's logo, a lookalike doesn't", LogoMatching);
+		await Test("Logos: shown in the list and details once imported, never stored in the database", LogosShown);
+		await Test("Logos: switched off or removed in Settings, only on OK; the entries' own icons stay", LogosOffAndRemoved);
+		await Test("Entry icons: a picture is made small, square and upright, and damaged or huge ones are refused", IconPictures);
+		await Test("Entry icons: chosen, changed and taken away in the editor, stored once, with history", IconInEditor);
+		await Test("Entry icons: an imported logo is found by name and becomes the entry's own", LogoPicked);
 		await Test("Input methods can't read a hidden password", InputMethods);
 		await Test("Toolkit: sizes, bus addresses and network paths are checked", Toolkit);
 		await Test("With one database open, the sidebar, saving and undo are as before", OneDatabaseAsBefore);

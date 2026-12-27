@@ -771,5 +771,33 @@
 	"It opens beside {0}. Choose where to save it and pick its master password.": "Den åbnes ved siden af {0}. Vælg, hvor den skal gemmes, og vælg dens hovedadgangskode.",
 	"It opens beside {0}, and search covers it too. Enter its master password.": "Den åbnes ved siden af {0}, og søgning omfatter også den. Indtast dens hovedadgangskode.",
 	"Open it with {0} from now on": "Åbn den med {0} fra nu af",
-	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Dens hovedadgangskode er gemt i {0}, så enhver, der kan åbne {0}, kan også åbne denne database."
+	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Dens hovedadgangskode er gemt i {0}, så enhver, der kan åbne {0}, kan også åbne denne database.",
+	"Logos": "Logoer",
+	"Lockwren can show brand logos from Simple Icons, a free collection. It doesn't include them or download them itself: get the file with your browser, then choose it here.": "Lockwren kan vise logoer for mærker fra Simple Icons, en gratis samling. Lockwren indeholder dem ikke og henter dem heller ikke selv: hent filen med din browser, og vælg den derefter her.",
+	"Logos belong to their owners, who have no connection with Lockwren.": "Logoerne tilhører deres ejere, som ikke har nogen forbindelse med Lockwren.",
+	"Download in browser": "Hent i browseren",
+	"Show logos beside entries": "Vis logoer ved siden af poster",
+	"Remove logos": "Fjern logoer",
+	"Logos are removed when you click OK.": "Logoerne fjernes, når du klikker på OK.",
+	"Change icon": "Skift ikon",
+	"Choose a picture…": "Vælg et billede…",
+	"Choose an imported logo…": "Vælg et importeret logo…",
+	"Use the automatic icon": "Brug det automatiske ikon",
+	"Lockwren can't use “{0}” as an icon. Choose a PNG, JPEG, WebP, GIF or BMP picture of up to {1} MB.": "Lockwren kan ikke bruge “{0}” som ikon. Vælg et PNG-, JPEG-, WebP-, GIF- eller BMP-billede på højst {1} MB.",
+	"“{0}” couldn't be read: {1}": "“{0}” kunne ikke læses: {1}",
+	"Choose a logo": "Vælg et logo",
+	"Search logos": "Søg i logoer",
+	"No logos found.": "Ingen logoer fundet.",
+	"Use logo": "Brug logo",
+	"Icon": "Ikon",
+	"No logos imported yet.": "Ingen logoer importeret endnu.",
+	"{0} logos imported.": {
+		"one": "{0} logo importeret.",
+		"other": "{0} logoer importeret."
+	},
+	"{0} logos found. Click OK to keep them.": {
+		"one": "{0} logo fundet. Klik på OK for at beholde det.",
+		"other": "{0} logoer fundet. Klik på OK for at beholde dem."
+	},
+	"Lockwren found no logos it can use in {0}. Choose the ZIP file that “{1}” gets.": "Lockwren fandt ingen logoer, der kan bruges, i {0}. Vælg den ZIP-fil, som “{1}” henter."
 }

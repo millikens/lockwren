@@ -29,6 +29,22 @@ public sealed class EntryItem
 	public string GroupPath { get; }
 	public string Initial { get; }
 	public IBrush AvatarBrush { get; }
+
+	/// <summary>The entry's own icon or its website's logo, shown in place of
+	/// the letter if there's one. Never stored in the database. Read when the row is first shown, not for every entry at once.</summary>
+	public EntryIcon? Icon
+	{
+		get
+		{
+			if(!m_bIconRead && Owner != null) { m_icon = EntryIcon.For(Owner.Database, Entry, Url); m_bIconRead = true; }
+			return m_icon;
+		}
+	}
+	private EntryIcon? m_icon;
+	private bool m_bIconRead;
+	public IImage? IconImage => Icon?.Image;
+	public bool ShowInitial => Icon == null;
+	public IBrush AvatarBackground => Icon?.Background ?? AvatarBrush;
 	public DateTime Modified { get; }
 	public string ModifiedText { get; }
 	public bool HasPassword { get; }

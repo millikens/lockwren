@@ -798,5 +798,35 @@
 	"It opens beside {0}. Choose where to save it and pick its master password.": "Она откроется рядом с {0}. Выберите, где её сохранить, и задайте её мастер-пароль.",
 	"It opens beside {0}, and search covers it too. Enter its master password.": "Она откроется рядом с {0}, и поиск будет охватывать и её. Введите её мастер-пароль.",
 	"Open it with {0} from now on": "Теперь открывать её вместе с {0}",
-	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Её мастер-пароль сохраняется в {0}, поэтому любой, кто может открыть {0}, сможет открыть и эту базу данных."
+	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Её мастер-пароль сохраняется в {0}, поэтому любой, кто может открыть {0}, сможет открыть и эту базу данных.",
+	"Logos": "Логотипы",
+	"Lockwren can show brand logos from Simple Icons, a free collection. It doesn't include them or download them itself: get the file with your browser, then choose it here.": "Lockwren может показывать логотипы брендов из бесплатной коллекции Simple Icons. Сам Lockwren их не содержит и не скачивает: скачайте файл в браузере, а затем выберите его здесь.",
+	"Logos belong to their owners, who have no connection with Lockwren.": "Логотипы принадлежат их владельцам, которые никак не связаны с Lockwren.",
+	"Download in browser": "Скачать в браузере",
+	"Show logos beside entries": "Показывать логотипы рядом с записями",
+	"Remove logos": "Убрать логотипы",
+	"Logos are removed when you click OK.": "Логотипы будут удалены после нажатия «OK».",
+	"Change icon": "Изменить значок",
+	"Choose a picture…": "Выбрать изображение…",
+	"Choose an imported logo…": "Выбрать импортированный логотип…",
+	"Use the automatic icon": "Использовать автоматический значок",
+	"Lockwren can't use “{0}” as an icon. Choose a PNG, JPEG, WebP, GIF or BMP picture of up to {1} MB.": "Lockwren не может использовать «{0}» как значок. Выберите изображение PNG, JPEG, WebP, GIF или BMP размером до {1} МБ.",
+	"“{0}” couldn't be read: {1}": "Не удалось прочитать «{0}»: {1}",
+	"Choose a logo": "Выбрать логотип",
+	"Search logos": "Поиск логотипов",
+	"No logos found.": "Логотипы не найдены.",
+	"Use logo": "Использовать логотип",
+	"Icon": "Значок",
+	"No logos imported yet.": "Логотипы ещё не импортированы.",
+	"{0} logos imported.": {
+		"one": "Импортирован {0} логотип.",
+		"few": "Импортировано {0} логотипа.",
+		"many": "Импортировано {0} логотипов."
+	},
+	"{0} logos found. Click OK to keep them.": {
+		"one": "Найден {0} логотип. Чтобы сохранить, нажмите «OK».",
+		"few": "Найдено {0} логотипа. Чтобы сохранить, нажмите «OK».",
+		"many": "Найдено {0} логотипов. Чтобы сохранить, нажмите «OK»."
+	},
+	"Lockwren found no logos it can use in {0}. Choose the ZIP file that “{1}” gets.": "Lockwren не нашёл подходящих логотипов в файле {0}. Выберите ZIP-файл, который скачивает кнопка «{1}»."
 }

@@ -771,5 +771,33 @@
 	"It opens beside {0}. Choose where to save it and pick its master password.": "Se avautuu tietokannan {0} rinnalle. Valitse, minne se tallennetaan, ja valitse sille pääsalasana.",
 	"It opens beside {0}, and search covers it too. Enter its master password.": "Se avautuu tietokannan {0} rinnalle, ja haku kattaa myös sen. Syötä sen pääsalasana.",
 	"Open it with {0} from now on": "Avaa se tästä lähtien tietokannan {0} kanssa",
-	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Sen pääsalasana tallennetaan tietokantaan {0}, joten kuka tahansa, joka voi avata tietokannan {0}, voi avata myös tämän tietokannan."
+	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Sen pääsalasana tallennetaan tietokantaan {0}, joten kuka tahansa, joka voi avata tietokannan {0}, voi avata myös tämän tietokannan.",
+	"Logos": "Logot",
+	"Lockwren can show brand logos from Simple Icons, a free collection. It doesn't include them or download them itself: get the file with your browser, then choose it here.": "Lockwren voi näyttää merkkien logoja ilmaisesta Simple Icons -kokoelmasta. Se ei sisällä logoja eikä lataa niitä itse: lataa tiedosto selaimellasi ja valitse se sitten tässä.",
+	"Logos belong to their owners, who have no connection with Lockwren.": "Logot kuuluvat omistajilleen, joilla ei ole yhteyttä Lockwreniin.",
+	"Download in browser": "Lataa selaimessa",
+	"Show logos beside entries": "Näytä logot tietueiden vieressä",
+	"Remove logos": "Poista logot",
+	"Logos are removed when you click OK.": "Logot poistetaan, kun napsautat OK.",
+	"Change icon": "Vaihda kuvake",
+	"Choose a picture…": "Valitse kuva…",
+	"Choose an imported logo…": "Valitse tuotu logo…",
+	"Use the automatic icon": "Käytä automaattista kuvaketta",
+	"Lockwren can't use “{0}” as an icon. Choose a PNG, JPEG, WebP, GIF or BMP picture of up to {1} MB.": "Lockwren ei voi käyttää kohdetta ”{0}” kuvakkeena. Valitse enintään {1} Mt:n PNG-, JPEG-, WebP-, GIF- tai BMP-kuva.",
+	"“{0}” couldn't be read: {1}": "Kohdetta ”{0}” ei voitu lukea: {1}",
+	"Choose a logo": "Valitse logo",
+	"Search logos": "Hae logoja",
+	"No logos found.": "Logoja ei löytynyt.",
+	"Use logo": "Käytä logoa",
+	"Icon": "Kuvake",
+	"No logos imported yet.": "Logoja ei ole vielä tuotu.",
+	"{0} logos imported.": {
+		"one": "{0} logo tuotu.",
+		"other": "{0} logoa tuotu."
+	},
+	"{0} logos found. Click OK to keep them.": {
+		"one": "{0} logo löytyi. Säilytä se napsauttamalla OK.",
+		"other": "{0} logoa löytyi. Säilytä ne napsauttamalla OK."
+	},
+	"Lockwren found no logos it can use in {0}. Choose the ZIP file that “{1}” gets.": "Lockwren ei löytänyt käyttökelpoisia logoja tiedostosta {0}. Valitse ZIP-tiedosto, jonka ”{1}” lataa."
 }

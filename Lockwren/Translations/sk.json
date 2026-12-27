@@ -798,5 +798,35 @@
 	"It opens beside {0}. Choose where to save it and pick its master password.": "Otvorí sa vedľa databázy {0}. Vyberte, kam ju uložiť, a zvoľte jej primárne heslo.",
 	"It opens beside {0}, and search covers it too. Enter its master password.": "Otvorí sa vedľa databázy {0} a hľadanie zahrnie aj ju. Zadajte jej primárne heslo.",
 	"Open it with {0} from now on": "Odteraz ju otvárať s databázou {0}",
-	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Jej primárne heslo je uložené v databáze {0}, takže kto môže otvoriť databázu {0}, môže otvoriť aj túto databázu."
+	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Jej primárne heslo je uložené v databáze {0}, takže kto môže otvoriť databázu {0}, môže otvoriť aj túto databázu.",
+	"Logos": "Logá",
+	"Lockwren can show brand logos from Simple Icons, a free collection. It doesn't include them or download them itself: get the file with your browser, then choose it here.": "Lockwren môže zobrazovať logá značiek z bezplatnej zbierky Simple Icons. Sám ich neobsahuje ani nesťahuje: stiahnite súbor v prehliadači a potom ho tu vyberte.",
+	"Logos belong to their owners, who have no connection with Lockwren.": "Logá patria svojim vlastníkom, ktorí nemajú s Lockwrenom nič spoločné.",
+	"Download in browser": "Stiahnuť v prehliadači",
+	"Show logos beside entries": "Zobrazovať logá vedľa záznamov",
+	"Remove logos": "Odstrániť logá",
+	"Logos are removed when you click OK.": "Logá sa odstránia po kliknutí na OK.",
+	"Change icon": "Zmeniť ikonu",
+	"Choose a picture…": "Vybrať obrázok…",
+	"Choose an imported logo…": "Vybrať importované logo…",
+	"Use the automatic icon": "Použiť automatickú ikonu",
+	"Lockwren can't use “{0}” as an icon. Choose a PNG, JPEG, WebP, GIF or BMP picture of up to {1} MB.": "Lockwren nemôže použiť „{0}“ ako ikonu. Vyberte obrázok PNG, JPEG, WebP, GIF alebo BMP s veľkosťou najviac {1} MB.",
+	"“{0}” couldn't be read: {1}": "Súbor „{0}“ sa nepodarilo prečítať: {1}",
+	"Choose a logo": "Vybrať logo",
+	"Search logos": "Hľadať logá",
+	"No logos found.": "Nenašli sa žiadne logá.",
+	"Use logo": "Použiť logo",
+	"Icon": "Ikona",
+	"No logos imported yet.": "Zatiaľ neboli importované žiadne logá.",
+	"{0} logos imported.": {
+		"one": "Importovalo sa {0} logo.",
+		"few": "Importovali sa {0} logá.",
+		"other": "Importovalo sa {0} log."
+	},
+	"{0} logos found. Click OK to keep them.": {
+		"one": "Našlo sa {0} logo. Kliknutím na OK ho uložíte.",
+		"few": "Našli sa {0} logá. Kliknutím na OK ich uložíte.",
+		"other": "Našlo sa {0} log. Kliknutím na OK ich uložíte."
+	},
+	"Lockwren found no logos it can use in {0}. Choose the ZIP file that “{1}” gets.": "Lockwren nenašiel v súbore {0} žiadne použiteľné logá. Vyberte súbor ZIP, ktorý stiahne tlačidlo „{1}“."
 }

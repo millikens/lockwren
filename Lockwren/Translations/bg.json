@@ -771,5 +771,33 @@
 	"It opens beside {0}. Choose where to save it and pick its master password.": "Ще се отвори до {0}. Изберете къде да я запишете и задайте главната ѝ парола.",
 	"It opens beside {0}, and search covers it too. Enter its master password.": "Ще се отвори до {0} и търсенето ще обхваща и нея. Въведете главната ѝ парола.",
 	"Open it with {0} from now on": "Отсега нататък да се отваря с {0}",
-	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Главната ѝ парола се записва в {0}, така че всеки, който може да отвори {0}, може да отвори и тази база данни."
+	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Главната ѝ парола се записва в {0}, така че всеки, който може да отвори {0}, може да отвори и тази база данни.",
+	"Logos": "Лога",
+	"Lockwren can show brand logos from Simple Icons, a free collection. It doesn't include them or download them itself: get the file with your browser, then choose it here.": "Lockwren може да показва лога на марки от Simple Icons, безплатна колекция. Самият Lockwren не ги съдържа и не ги изтегля: изтеглете файла с браузъра си, след което го изберете тук.",
+	"Logos belong to their owners, who have no connection with Lockwren.": "Логата принадлежат на собствениците си, които нямат връзка с Lockwren.",
+	"Download in browser": "Изтегляне в браузъра",
+	"Show logos beside entries": "Показване на лога до записите",
+	"Remove logos": "Премахване на логата",
+	"Logos are removed when you click OK.": "Логата ще бъдат премахнати, когато щракнете OK.",
+	"Change icon": "Промяна на иконата",
+	"Choose a picture…": "Избор на картина…",
+	"Choose an imported logo…": "Избор на импортирано лого…",
+	"Use the automatic icon": "Използване на автоматичната икона",
+	"Lockwren can't use “{0}” as an icon. Choose a PNG, JPEG, WebP, GIF or BMP picture of up to {1} MB.": "Lockwren не може да използва „{0}“ като икона. Изберете картина във формат PNG, JPEG, WebP, GIF или BMP с размер до {1} MB.",
+	"“{0}” couldn't be read: {1}": "„{0}“ не може да бъде прочетен: {1}",
+	"Choose a logo": "Избор на лого",
+	"Search logos": "Търсене на лога",
+	"No logos found.": "Няма намерени лога.",
+	"Use logo": "Използване на логото",
+	"Icon": "Икона",
+	"No logos imported yet.": "Все още няма импортирани лога.",
+	"{0} logos imported.": {
+		"one": "Импортирано е {0} лого.",
+		"other": "Импортирани са {0} лога."
+	},
+	"{0} logos found. Click OK to keep them.": {
+		"one": "Намерено е {0} лого. Щракнете OK, за да го запазите.",
+		"other": "Намерени са {0} лога. Щракнете OK, за да ги запазите."
+	},
+	"Lockwren found no logos it can use in {0}. Choose the ZIP file that “{1}” gets.": "Lockwren не намери лога, които може да използва, в {0}. Изберете ZIP файла, който се изтегля с „{1}“."
 }

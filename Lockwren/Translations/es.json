@@ -771,5 +771,33 @@
 	"It opens beside {0}. Choose where to save it and pick its master password.": "Se abre junto a {0}. Elija dónde guardarla y establezca su contraseña maestra.",
 	"It opens beside {0}, and search covers it too. Enter its master password.": "Se abre junto a {0} y la búsqueda también la abarca. Introduzca su contraseña maestra.",
 	"Open it with {0} from now on": "Abrirla con {0} a partir de ahora",
-	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Su contraseña maestra se guarda en {0}, así que quien pueda abrir {0} también podrá abrir esta base de datos."
+	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Su contraseña maestra se guarda en {0}, así que quien pueda abrir {0} también podrá abrir esta base de datos.",
+	"Logos": "Logotipos",
+	"Lockwren can show brand logos from Simple Icons, a free collection. It doesn't include them or download them itself: get the file with your browser, then choose it here.": "Lockwren puede mostrar logotipos de marcas de Simple Icons, una colección gratuita. No los incluye ni los descarga por sí mismo: descargue el archivo con su navegador y luego elíjalo aquí.",
+	"Logos belong to their owners, who have no connection with Lockwren.": "Los logotipos pertenecen a sus propietarios, que no tienen ninguna relación con Lockwren.",
+	"Download in browser": "Descargar en el navegador",
+	"Show logos beside entries": "Mostrar logotipos junto a las entradas",
+	"Remove logos": "Quitar logotipos",
+	"Logos are removed when you click OK.": "Los logotipos se quitarán al hacer clic en Aceptar.",
+	"Change icon": "Cambiar icono",
+	"Choose a picture…": "Elegir una imagen…",
+	"Choose an imported logo…": "Elegir un logotipo importado…",
+	"Use the automatic icon": "Usar el icono automático",
+	"Lockwren can't use “{0}” as an icon. Choose a PNG, JPEG, WebP, GIF or BMP picture of up to {1} MB.": "Lockwren no puede usar «{0}» como icono. Elija una imagen PNG, JPEG, WebP, GIF o BMP de hasta {1} MB.",
+	"“{0}” couldn't be read: {1}": "No se pudo leer «{0}»: {1}",
+	"Choose a logo": "Elegir un logotipo",
+	"Search logos": "Buscar logotipos",
+	"No logos found.": "No se encontraron logotipos.",
+	"Use logo": "Usar logotipo",
+	"Icon": "Icono",
+	"No logos imported yet.": "Todavía no se han importado logotipos.",
+	"{0} logos imported.": {
+		"one": "{0} logotipo importado.",
+		"other": "{0} logotipos importados."
+	},
+	"{0} logos found. Click OK to keep them.": {
+		"one": "{0} logotipo encontrado. Haga clic en Aceptar para conservarlo.",
+		"other": "{0} logotipos encontrados. Haga clic en Aceptar para conservarlos."
+	},
+	"Lockwren found no logos it can use in {0}. Choose the ZIP file that “{1}” gets.": "Lockwren no encontró logotipos que pueda usar en {0}. Elija el archivo ZIP que se obtiene con «{1}»."
 }

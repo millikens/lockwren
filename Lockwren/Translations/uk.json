@@ -798,5 +798,35 @@
 	"It opens beside {0}. Choose where to save it and pick its master password.": "Вона відкриється поруч із {0}. Виберіть, де її зберегти, і задайте її основний пароль.",
 	"It opens beside {0}, and search covers it too. Enter its master password.": "Вона відкриється поруч із {0}, і пошук охоплюватиме і її. Введіть її основний пароль.",
 	"Open it with {0} from now on": "Відтепер відкривати її разом із {0}",
-	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Її основний пароль зберігається в {0}, тож будь-хто, хто може відкрити {0}, зможе відкрити й цю базу даних."
+	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Її основний пароль зберігається в {0}, тож будь-хто, хто може відкрити {0}, зможе відкрити й цю базу даних.",
+	"Logos": "Логотипи",
+	"Lockwren can show brand logos from Simple Icons, a free collection. It doesn't include them or download them itself: get the file with your browser, then choose it here.": "Lockwren може показувати логотипи брендів із безплатної колекції Simple Icons. Сам Lockwren їх не містить і не завантажує: завантажте файл у браузері, а потім виберіть його тут.",
+	"Logos belong to their owners, who have no connection with Lockwren.": "Логотипи належать їхнім власникам, які ніяк не пов’язані з Lockwren.",
+	"Download in browser": "Завантажити в браузері",
+	"Show logos beside entries": "Показувати логотипи поруч із записами",
+	"Remove logos": "Прибрати логотипи",
+	"Logos are removed when you click OK.": "Логотипи буде видалено після натискання «OK».",
+	"Change icon": "Змінити значок",
+	"Choose a picture…": "Вибрати зображення…",
+	"Choose an imported logo…": "Вибрати імпортований логотип…",
+	"Use the automatic icon": "Використовувати автоматичний значок",
+	"Lockwren can't use “{0}” as an icon. Choose a PNG, JPEG, WebP, GIF or BMP picture of up to {1} MB.": "Lockwren не може використати «{0}» як значок. Виберіть зображення PNG, JPEG, WebP, GIF або BMP розміром до {1} МБ.",
+	"“{0}” couldn't be read: {1}": "Не вдалося прочитати «{0}»: {1}",
+	"Choose a logo": "Вибрати логотип",
+	"Search logos": "Пошук логотипів",
+	"No logos found.": "Логотипів не знайдено.",
+	"Use logo": "Використати логотип",
+	"Icon": "Значок",
+	"No logos imported yet.": "Логотипи ще не імпортовано.",
+	"{0} logos imported.": {
+		"one": "Імпортовано {0} логотип.",
+		"few": "Імпортовано {0} логотипи.",
+		"many": "Імпортовано {0} логотипів."
+	},
+	"{0} logos found. Click OK to keep them.": {
+		"one": "Знайдено {0} логотип. Щоб зберегти, натисніть «OK».",
+		"few": "Знайдено {0} логотипи. Щоб зберегти, натисніть «OK».",
+		"many": "Знайдено {0} логотипів. Щоб зберегти, натисніть «OK»."
+	},
+	"Lockwren found no logos it can use in {0}. Choose the ZIP file that “{1}” gets.": "Lockwren не знайшов придатних логотипів у файлі {0}. Виберіть ZIP-файл, який завантажує кнопка «{1}»."
 }

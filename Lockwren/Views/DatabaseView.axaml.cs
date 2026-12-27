@@ -163,7 +163,9 @@ public partial class DatabaseView : UserControl
 			e.Pointer.Capture(EntryList); // Keep getting moves outside the list
 			DragGhostText.Text = m_dragItem.Title;
 			DragGhostInitial.Text = m_dragItem.Initial;
-			DragGhostAvatar.Background = m_dragItem.AvatarBrush;
+			DragGhostInitial.IsVisible = m_dragItem.ShowInitial;
+			DragGhostIcon.Source = m_dragItem.IconImage;
+			DragGhostAvatar.Background = m_dragItem.AvatarBackground;
 			DragGhost.IsVisible = true;
 		}
 

@@ -106,9 +106,30 @@
   <Grid x:Name="Root" Classes="view" RowDefinitions="Auto,*,Auto">
     <!-- Header -->
     <Grid ColumnDefinitions="Auto,*,Auto" Margin="24,20,24,10">
+      <!-- While editing, a pencil on the corner of the icon changes it -->
+      <Button x:Name="IconButton" Classes="editOnly" Width="44" Height="44" Padding="0" CornerRadius="22" ZIndex="1"
+              Background="Transparent" BorderThickness="0" VerticalAlignment="Center"
+              HorizontalContentAlignment="Right" VerticalContentAlignment="Bottom"
+              ToolTip.Tip="{l:T 'Change icon'}" AutomationProperties.Name="{l:T 'Change icon'}">
+        <Border Width="20" Height="20" CornerRadius="10" Background="{DynamicResource KpPaneBg}"
+                BorderBrush="{DynamicResource KpSubtle}" BorderThickness="1">
+          <Path Classes="icon" Width="11" Height="11" Data="{x:Static svc:Icons.Edit}" />
+        </Border>
+        <Button.Flyout>
+          <MenuFlyout Placement="BottomEdgeAlignedLeft">
+            <MenuItem x:Name="IconFileItem" Header="{l:T 'Choose a picture…'}" Click="OnIconFile" />
+            <MenuItem x:Name="IconLogoItem" Header="{l:T 'Choose an imported logo…'}" Click="OnIconLogo" />
+            <MenuItem x:Name="IconAutomaticItem" Header="{l:T 'Use the automatic icon'}" Click="OnIconAutomatic" />
+          </MenuFlyout>
+        </Button.Flyout>
+      </Button>
       <Border x:Name="Avatar" Width="44" Height="44" CornerRadius="22" VerticalAlignment="Center">
-        <TextBlock x:Name="AvatarText" Foreground="White" FontWeight="SemiBold" FontSize="18"
-                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+        <Panel>
+          <TextBlock x:Name="AvatarText" Foreground="White" FontWeight="SemiBold" FontSize="18"
+                     HorizontalAlignment="Center" VerticalAlignment="Center" />
+          <Image x:Name="AvatarIcon" Width="30" Height="30" RenderOptions.BitmapInterpolationMode="HighQuality"
+                 AutomationProperties.AccessibilityView="Raw" />
+        </Panel>
       </Border>
       <StackPanel Grid.Column="1" Margin="12,0,8,0" VerticalAlignment="Center">
         <TextBox x:Name="TitleBox" Classes="title" AutomationProperties.Name="{l:T 'Title'}" />

@@ -771,5 +771,33 @@
 	"It opens beside {0}. Choose where to save it and pick its master password.": "Θα ανοίξει δίπλα στο {0}. Επιλέξτε πού θα αποθηκευτεί και ορίστε τον κύριο κωδικό πρόσβασής της.",
 	"It opens beside {0}, and search covers it too. Enter its master password.": "Θα ανοίξει δίπλα στο {0} και η αναζήτηση θα την καλύπτει επίσης. Εισαγάγετε τον κύριο κωδικό πρόσβασής της.",
 	"Open it with {0} from now on": "Να ανοίγει μαζί με το {0} από εδώ και πέρα",
-	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Ο κύριος κωδικός πρόσβασής της αποθηκεύεται στο {0}, οπότε όποιος μπορεί να ανοίξει το {0} μπορεί να ανοίξει και αυτή τη βάση δεδομένων."
+	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Ο κύριος κωδικός πρόσβασής της αποθηκεύεται στο {0}, οπότε όποιος μπορεί να ανοίξει το {0} μπορεί να ανοίξει και αυτή τη βάση δεδομένων.",
+	"Logos": "Λογότυπα",
+	"Lockwren can show brand logos from Simple Icons, a free collection. It doesn't include them or download them itself: get the file with your browser, then choose it here.": "Το Lockwren μπορεί να εμφανίζει λογότυπα εταιρειών από το Simple Icons, μια δωρεάν συλλογή. Δεν τα περιέχει ούτε τα κατεβάζει το ίδιο: κατεβάστε το αρχείο με τον περιηγητή σας και μετά επιλέξτε το εδώ.",
+	"Logos belong to their owners, who have no connection with Lockwren.": "Τα λογότυπα ανήκουν στους κατόχους τους, οι οποίοι δεν έχουν καμία σχέση με το Lockwren.",
+	"Download in browser": "Λήψη στον περιηγητή",
+	"Show logos beside entries": "Εμφάνιση λογοτύπων δίπλα στις καταχωρήσεις",
+	"Remove logos": "Αφαίρεση λογοτύπων",
+	"Logos are removed when you click OK.": "Τα λογότυπα θα αφαιρεθούν μόλις κάνετε κλικ στο OK.",
+	"Change icon": "Αλλαγή εικονιδίου",
+	"Choose a picture…": "Επιλογή εικόνας…",
+	"Choose an imported logo…": "Επιλογή εισηγμένου λογοτύπου…",
+	"Use the automatic icon": "Χρήση του αυτόματου εικονιδίου",
+	"Lockwren can't use “{0}” as an icon. Choose a PNG, JPEG, WebP, GIF or BMP picture of up to {1} MB.": "Το Lockwren δεν μπορεί να χρησιμοποιήσει το «{0}» ως εικονίδιο. Επιλέξτε μια εικόνα PNG, JPEG, WebP, GIF ή BMP έως {1} MB.",
+	"“{0}” couldn't be read: {1}": "Δεν ήταν δυνατή η ανάγνωση του «{0}»: {1}",
+	"Choose a logo": "Επιλογή λογοτύπου",
+	"Search logos": "Αναζήτηση λογοτύπων",
+	"No logos found.": "Δεν βρέθηκαν λογότυπα.",
+	"Use logo": "Χρήση λογοτύπου",
+	"Icon": "Εικονίδιο",
+	"No logos imported yet.": "Δεν έχουν εισαχθεί ακόμα λογότυπα.",
+	"{0} logos imported.": {
+		"one": "Εισήχθη {0} λογότυπο.",
+		"other": "Εισήχθησαν {0} λογότυπα."
+	},
+	"{0} logos found. Click OK to keep them.": {
+		"one": "Βρέθηκε {0} λογότυπο. Κάντε κλικ στο OK για να το κρατήσετε.",
+		"other": "Βρέθηκαν {0} λογότυπα. Κάντε κλικ στο OK για να τα κρατήσετε."
+	},
+	"Lockwren found no logos it can use in {0}. Choose the ZIP file that “{1}” gets.": "Το Lockwren δεν βρήκε λογότυπα που μπορεί να χρησιμοποιήσει στο {0}. Επιλέξτε το αρχείο ZIP που κατεβάζει το «{1}»."
 }

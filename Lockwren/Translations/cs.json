@@ -798,5 +798,35 @@
 	"It opens beside {0}. Choose where to save it and pick its master password.": "Otevře se vedle databáze {0}. Vyberte, kam ji uložit, a zvolte její hlavní heslo.",
 	"It opens beside {0}, and search covers it too. Enter its master password.": "Otevře se vedle databáze {0} a hledání zahrne i ji. Zadejte její hlavní heslo.",
 	"Open it with {0} from now on": "Od teď ji otevírat s databází {0}",
-	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Její hlavní heslo je uložené v databázi {0}, takže kdo může otevřít databázi {0}, může otevřít i tuto databázi."
+	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Její hlavní heslo je uložené v databázi {0}, takže kdo může otevřít databázi {0}, může otevřít i tuto databázi.",
+	"Logos": "Loga",
+	"Lockwren can show brand logos from Simple Icons, a free collection. It doesn't include them or download them itself: get the file with your browser, then choose it here.": "Lockwren může zobrazovat loga značek z bezplatné sbírky Simple Icons. Sám je neobsahuje ani nestahuje: stáhněte soubor v prohlížeči a pak ho zde vyberte.",
+	"Logos belong to their owners, who have no connection with Lockwren.": "Loga patří svým vlastníkům, kteří nemají s Lockwrenem nic společného.",
+	"Download in browser": "Stáhnout v prohlížeči",
+	"Show logos beside entries": "Zobrazovat loga vedle záznamů",
+	"Remove logos": "Odebrat loga",
+	"Logos are removed when you click OK.": "Loga budou odebrána po kliknutí na OK.",
+	"Change icon": "Změnit ikonu",
+	"Choose a picture…": "Vybrat obrázek…",
+	"Choose an imported logo…": "Vybrat importované logo…",
+	"Use the automatic icon": "Použít automatickou ikonu",
+	"Lockwren can't use “{0}” as an icon. Choose a PNG, JPEG, WebP, GIF or BMP picture of up to {1} MB.": "Lockwren nemůže použít „{0}“ jako ikonu. Vyberte obrázek PNG, JPEG, WebP, GIF nebo BMP o velikosti nejvýše {1} MB.",
+	"“{0}” couldn't be read: {1}": "Soubor „{0}“ se nepodařilo přečíst: {1}",
+	"Choose a logo": "Vybrat logo",
+	"Search logos": "Hledat loga",
+	"No logos found.": "Nebyla nalezena žádná loga.",
+	"Use logo": "Použít logo",
+	"Icon": "Ikona",
+	"No logos imported yet.": "Zatím nebyla importována žádná loga.",
+	"{0} logos imported.": {
+		"one": "Importováno {0} logo.",
+		"few": "Importována {0} loga.",
+		"other": "Importováno {0} log."
+	},
+	"{0} logos found. Click OK to keep them.": {
+		"one": "Nalezeno {0} logo. Kliknutím na OK ho uložíte.",
+		"few": "Nalezena {0} loga. Kliknutím na OK je uložíte.",
+		"other": "Nalezeno {0} log. Kliknutím na OK je uložíte."
+	},
+	"Lockwren found no logos it can use in {0}. Choose the ZIP file that “{1}” gets.": "V souboru {0} Lockwren nenašel žádná použitelná loga. Vyberte soubor ZIP, který stáhne tlačítko „{1}“."
 }

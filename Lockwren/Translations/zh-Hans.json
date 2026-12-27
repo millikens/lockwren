@@ -744,5 +744,31 @@
 	"It opens beside {0}. Choose where to save it and pick its master password.": "它会在 {0} 旁边打开。请选择保存位置并设置它的主密码。",
 	"It opens beside {0}, and search covers it too. Enter its master password.": "它会在 {0} 旁边打开，搜索也会涵盖它。请输入它的主密码。",
 	"Open it with {0} from now on": "今后与 {0} 一起打开",
-	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "它的主密码保存在 {0} 中，因此任何能打开 {0} 的人也能打开此数据库。"
+	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "它的主密码保存在 {0} 中，因此任何能打开 {0} 的人也能打开此数据库。",
+	"Logos": "徽标",
+	"Lockwren can show brand logos from Simple Icons, a free collection. It doesn't include them or download them itself: get the file with your browser, then choose it here.": "Lockwren 可以显示免费图标集 Simple Icons 中的品牌徽标。Lockwren 本身不包含也不会下载这些徽标：请用浏览器下载文件，然后在此处选择。",
+	"Logos belong to their owners, who have no connection with Lockwren.": "徽标归其所有者所有，这些所有者与 Lockwren 没有关联。",
+	"Download in browser": "在浏览器中下载",
+	"Show logos beside entries": "在条目旁显示徽标",
+	"Remove logos": "移除徽标",
+	"Logos are removed when you click OK.": "点击“确定”后将移除徽标。",
+	"Change icon": "更改图标",
+	"Choose a picture…": "选择图片…",
+	"Choose an imported logo…": "选择已导入的徽标…",
+	"Use the automatic icon": "使用自动图标",
+	"Lockwren can't use “{0}” as an icon. Choose a PNG, JPEG, WebP, GIF or BMP picture of up to {1} MB.": "Lockwren 无法将“{0}”用作图标。请选择不超过 {1} MB 的 PNG、JPEG、WebP、GIF 或 BMP 图片。",
+	"“{0}” couldn't be read: {1}": "无法读取“{0}”：{1}",
+	"Choose a logo": "选择徽标",
+	"Search logos": "搜索徽标",
+	"No logos found.": "未找到徽标。",
+	"Use logo": "使用徽标",
+	"Icon": "图标",
+	"No logos imported yet.": "尚未导入徽标。",
+	"{0} logos imported.": {
+		"other": "已导入 {0} 个徽标。"
+	},
+	"{0} logos found. Click OK to keep them.": {
+		"other": "找到 {0} 个徽标。点击“确定”即可保留。"
+	},
+	"Lockwren found no logos it can use in {0}. Choose the ZIP file that “{1}” gets.": "Lockwren 在 {0} 中没有找到可用的徽标。请选择通过“{1}”下载的 ZIP 文件。"
 }

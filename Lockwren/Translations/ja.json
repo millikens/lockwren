@@ -744,5 +744,31 @@
 	"It opens beside {0}. Choose where to save it and pick its master password.": "{0}と並べて開きます。保存場所を選び、マスターパスワードを決めてください。",
 	"It opens beside {0}, and search covers it too. Enter its master password.": "{0}と並べて開き、検索の対象にもなります。マスターパスワードを入力してください。",
 	"Open it with {0} from now on": "今後は{0}と一緒に開く",
-	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "マスターパスワードは{0}に保存されるため、{0}を開ける人は誰でもこのデータベースも開けます。"
+	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "マスターパスワードは{0}に保存されるため、{0}を開ける人は誰でもこのデータベースも開けます。",
+	"Logos": "ロゴ",
+	"Lockwren can show brand logos from Simple Icons, a free collection. It doesn't include them or download them itself: get the file with your browser, then choose it here.": "Lockwrenは、無料のコレクションSimple Iconsのブランドロゴを表示できます。Lockwrenにロゴは含まれておらず、自動でダウンロードすることもありません。ブラウザーでファイルをダウンロードしてから、ここで選択してください。",
+	"Logos belong to their owners, who have no connection with Lockwren.": "ロゴは各所有者に帰属します。所有者とLockwrenに関係はありません。",
+	"Download in browser": "ブラウザーでダウンロード",
+	"Show logos beside entries": "エントリーの横にロゴを表示する",
+	"Remove logos": "ロゴを削除",
+	"Logos are removed when you click OK.": "「OK」をクリックするとロゴが削除されます。",
+	"Change icon": "アイコンを変更",
+	"Choose a picture…": "画像を選択…",
+	"Choose an imported logo…": "インポート済みのロゴを選択…",
+	"Use the automatic icon": "自動のアイコンを使用",
+	"Lockwren can't use “{0}” as an icon. Choose a PNG, JPEG, WebP, GIF or BMP picture of up to {1} MB.": "「{0}」はアイコンとして使用できません。{1} MB以下のPNG、JPEG、WebP、GIF、BMP画像を選択してください。",
+	"“{0}” couldn't be read: {1}": "「{0}」を読み取れませんでした: {1}",
+	"Choose a logo": "ロゴを選択",
+	"Search logos": "ロゴを検索",
+	"No logos found.": "ロゴが見つかりません。",
+	"Use logo": "ロゴを使用",
+	"Icon": "アイコン",
+	"No logos imported yet.": "ロゴはまだインポートされていません。",
+	"{0} logos imported.": {
+		"other": "{0}個のロゴをインポート済みです。"
+	},
+	"{0} logos found. Click OK to keep them.": {
+		"other": "{0}個のロゴが見つかりました。保存するには「OK」をクリックしてください。"
+	},
+	"Lockwren found no logos it can use in {0}. Choose the ZIP file that “{1}” gets.": "{0}に使用できるロゴが見つかりませんでした。「{1}」で入手したZIPファイルを選択してください。"
 }

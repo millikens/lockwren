@@ -771,5 +771,33 @@
 	"It opens beside {0}. Choose where to save it and pick its master password.": "Itafunguka kando ya {0}. Chagua mahali pa kuihifadhi na uchague nenosiri lake kuu.",
 	"It opens beside {0}, and search covers it too. Enter its master password.": "Itafunguka kando ya {0}, na utafutaji utaihusu pia. Weka nenosiri lake kuu.",
 	"Open it with {0} from now on": "Ifungue pamoja na {0} kuanzia sasa",
-	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Nenosiri lake kuu limehifadhiwa katika {0}, kwa hivyo yeyote anayeweza kufungua {0} anaweza kufungua hifadhidata hii pia."
+	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Nenosiri lake kuu limehifadhiwa katika {0}, kwa hivyo yeyote anayeweza kufungua {0} anaweza kufungua hifadhidata hii pia.",
+	"Logos": "Nembo",
+	"Lockwren can show brand logos from Simple Icons, a free collection. It doesn't include them or download them itself: get the file with your browser, then choose it here.": "Lockwren inaweza kuonyesha nembo za chapa kutoka Simple Icons, mkusanyiko wa bure. Haina nembo hizo wala haizipakui yenyewe: pakua faili kwa kivinjari chako, kisha uichague hapa.",
+	"Logos belong to their owners, who have no connection with Lockwren.": "Nembo ni mali ya wamiliki wake, ambao hawana uhusiano na Lockwren.",
+	"Download in browser": "Pakua kwenye kivinjari",
+	"Show logos beside entries": "Onyesha nembo kando ya maingizo",
+	"Remove logos": "Ondoa nembo",
+	"Logos are removed when you click OK.": "Nembo zitaondolewa utakapobofya Sawa.",
+	"Change icon": "Badilisha ikoni",
+	"Choose a picture…": "Chagua picha…",
+	"Choose an imported logo…": "Chagua nembo iliyoletwa…",
+	"Use the automatic icon": "Tumia ikoni ya kiotomatiki",
+	"Lockwren can't use “{0}” as an icon. Choose a PNG, JPEG, WebP, GIF or BMP picture of up to {1} MB.": "Lockwren haiwezi kutumia “{0}” kama ikoni. Chagua picha ya PNG, JPEG, WebP, GIF au BMP isiyozidi MB {1}.",
+	"“{0}” couldn't be read: {1}": "“{0}” haikuweza kusomwa: {1}",
+	"Choose a logo": "Chagua nembo",
+	"Search logos": "Tafuta nembo",
+	"No logos found.": "Hakuna nembo zilizopatikana.",
+	"Use logo": "Tumia nembo",
+	"Icon": "Ikoni",
+	"No logos imported yet.": "Bado hakuna nembo zilizoletwa.",
+	"{0} logos imported.": {
+		"one": "Nembo {0} imeletwa.",
+		"other": "Nembo {0} zimeletwa."
+	},
+	"{0} logos found. Click OK to keep them.": {
+		"one": "Nembo {0} imepatikana. Bofya Sawa ili kuihifadhi.",
+		"other": "Nembo {0} zimepatikana. Bofya Sawa ili kuzihifadhi."
+	},
+	"Lockwren found no logos it can use in {0}. Choose the ZIP file that “{1}” gets.": "Lockwren haikupata nembo inazoweza kutumia katika {0}. Chagua faili ya ZIP inayopakuliwa na “{1}”."
 }

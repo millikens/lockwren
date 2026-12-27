@@ -771,5 +771,33 @@
 	"It opens beside {0}. Choose where to save it and pick its master password.": "{0} yanında açılır. Nereye kaydedileceğini seçin ve ana parolasını belirleyin.",
 	"It opens beside {0}, and search covers it too. Enter its master password.": "{0} yanında açılır ve arama onu da kapsar. Ana parolasını yazın.",
 	"Open it with {0} from now on": "Bundan sonra {0} ile birlikte aç",
-	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Ana parolası {0} içine kaydedilir; bu yüzden {0} veri tabanını açabilen herkes bu veri tabanını da açabilir."
+	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Ana parolası {0} içine kaydedilir; bu yüzden {0} veri tabanını açabilen herkes bu veri tabanını da açabilir.",
+	"Logos": "Logolar",
+	"Lockwren can show brand logos from Simple Icons, a free collection. It doesn't include them or download them itself: get the file with your browser, then choose it here.": "Lockwren, ücretsiz bir koleksiyon olan Simple Icons’taki marka logolarını gösterebilir. Logoları içermez ve kendisi indirmez: dosyayı tarayıcınızla indirin, sonra burada seçin.",
+	"Logos belong to their owners, who have no connection with Lockwren.": "Logolar sahiplerine aittir ve bu kişilerin Lockwren ile bir bağlantısı yoktur.",
+	"Download in browser": "Tarayıcıda indir",
+	"Show logos beside entries": "Logoları kayıtların yanında göster",
+	"Remove logos": "Logoları kaldır",
+	"Logos are removed when you click OK.": "Logolar, Tamam'a tıkladığınızda kaldırılır.",
+	"Change icon": "Simgeyi değiştir",
+	"Choose a picture…": "Resim seç…",
+	"Choose an imported logo…": "İçe aktarılmış logo seç…",
+	"Use the automatic icon": "Otomatik simgeyi kullan",
+	"Lockwren can't use “{0}” as an icon. Choose a PNG, JPEG, WebP, GIF or BMP picture of up to {1} MB.": "Lockwren “{0}” dosyasını simge olarak kullanamıyor. En fazla {1} MB boyutunda bir PNG, JPEG, WebP, GIF veya BMP resmi seçin.",
+	"“{0}” couldn't be read: {1}": "“{0}” okunamadı: {1}",
+	"Choose a logo": "Logo seç",
+	"Search logos": "Logolarda ara",
+	"No logos found.": "Logo bulunamadı.",
+	"Use logo": "Logoyu kullan",
+	"Icon": "Simge",
+	"No logos imported yet.": "Henüz logo içe aktarılmadı.",
+	"{0} logos imported.": {
+		"one": "{0} logo içe aktarıldı.",
+		"other": "{0} logo içe aktarıldı."
+	},
+	"{0} logos found. Click OK to keep them.": {
+		"one": "{0} logo bulundu. Saklamak için Tamam düğmesine tıklayın.",
+		"other": "{0} logo bulundu. Saklamak için Tamam düğmesine tıklayın."
+	},
+	"Lockwren found no logos it can use in {0}. Choose the ZIP file that “{1}” gets.": "Lockwren, {0} içinde kullanabileceği logo bulamadı. “{1}” ile indirilen ZIP dosyasını seçin."
 }

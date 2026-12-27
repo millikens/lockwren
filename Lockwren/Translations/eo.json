@@ -771,5 +771,33 @@
 	"It opens beside {0}. Choose where to save it and pick its master password.": "Ĝi malfermiĝas apud {0}. Elektu, kie konservi ĝin, kaj elektu ĝian ĉefan pasvorton.",
 	"It opens beside {0}, and search covers it too. Enter its master password.": "Ĝi malfermiĝas apud {0}, kaj serĉo kovras ankaŭ ĝin. Enigu ĝian ĉefan pasvorton.",
 	"Open it with {0} from now on": "De nun malfermi ĝin kun {0}",
-	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Ĝia ĉefa pasvorto estas konservita en {0}, do kiu ajn povas malfermi {0}, povas malfermi ankaŭ ĉi tiun datumbazon."
+	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Ĝia ĉefa pasvorto estas konservita en {0}, do kiu ajn povas malfermi {0}, povas malfermi ankaŭ ĉi tiun datumbazon.",
+	"Logos": "Emblemoj",
+	"Lockwren can show brand logos from Simple Icons, a free collection. It doesn't include them or download them itself: get the file with your browser, then choose it here.": "Lockwren povas montri markemblemojn el Simple Icons, senpaga kolekto. Ĝi mem nek enhavas nek elŝutas ilin: elŝutu la dosieron per via retumilo, poste elektu ĝin ĉi tie.",
+	"Logos belong to their owners, who have no connection with Lockwren.": "La emblemoj apartenas al siaj posedantoj, kiuj ne havas rilaton kun Lockwren.",
+	"Download in browser": "Elŝuti per retumilo",
+	"Show logos beside entries": "Montri emblemojn apud elementoj",
+	"Remove logos": "Forigi emblemojn",
+	"Logos are removed when you click OK.": "La emblemoj estos forigitaj, kiam vi alklakos “Bone”.",
+	"Change icon": "Ŝanĝi bildsimbolon",
+	"Choose a picture…": "Elekti bildon…",
+	"Choose an imported logo…": "Elekti importitan emblemon…",
+	"Use the automatic icon": "Uzi la aŭtomatan bildsimbolon",
+	"Lockwren can't use “{0}” as an icon. Choose a PNG, JPEG, WebP, GIF or BMP picture of up to {1} MB.": "Lockwren ne povas uzi “{0}” kiel bildsimbolon. Elektu bildon PNG, JPEG, WebP, GIF aŭ BMP de maksimume {1} MB.",
+	"“{0}” couldn't be read: {1}": "Ne eblis legi “{0}”: {1}",
+	"Choose a logo": "Elekti emblemon",
+	"Search logos": "Serĉi emblemojn",
+	"No logos found.": "Neniuj emblemoj trovitaj.",
+	"Use logo": "Uzi emblemon",
+	"Icon": "Bildsimbolo",
+	"No logos imported yet.": "Ankoraŭ neniuj emblemoj importitaj.",
+	"{0} logos imported.": {
+		"one": "{0} emblemo importita.",
+		"other": "{0} emblemoj importitaj."
+	},
+	"{0} logos found. Click OK to keep them.": {
+		"one": "{0} emblemo trovita. Alklaku Bone por konservi ĝin.",
+		"other": "{0} emblemoj trovitaj. Alklaku Bone por konservi ilin."
+	},
+	"Lockwren found no logos it can use in {0}. Choose the ZIP file that “{1}” gets.": "Lockwren trovis neniujn uzeblajn emblemojn en {0}. Elektu la ZIP-dosieron, kiun elŝutas “{1}”."
 }

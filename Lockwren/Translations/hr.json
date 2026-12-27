@@ -798,5 +798,35 @@
 	"It opens beside {0}. Choose where to save it and pick its master password.": "Otvara se pokraj baze {0}. Odaberite gdje ćete je spremiti i odredite njezinu glavnu lozinku.",
 	"It opens beside {0}, and search covers it too. Enter its master password.": "Otvara se pokraj baze {0}, a pretraživanje obuhvaća i nju. Unesite njezinu glavnu lozinku.",
 	"Open it with {0} from now on": "Od sada je otvaraj s bazom {0}",
-	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Njezina glavna lozinka spremljena je u bazi {0}, pa svatko tko može otvoriti bazu {0} može otvoriti i ovu bazu podataka."
+	"Its master password is saved in {0}, so whoever can open {0} can open this database too.": "Njezina glavna lozinka spremljena je u bazi {0}, pa svatko tko može otvoriti bazu {0} može otvoriti i ovu bazu podataka.",
+	"Logos": "Logotipi",
+	"Lockwren can show brand logos from Simple Icons, a free collection. It doesn't include them or download them itself: get the file with your browser, then choose it here.": "Lockwren može prikazivati logotipe marki iz besplatne zbirke Simple Icons. Sam ih ne sadrži niti preuzima: preuzmite datoteku preglednikom, a zatim je odaberite ovdje.",
+	"Logos belong to their owners, who have no connection with Lockwren.": "Logotipi pripadaju svojim vlasnicima, koji nisu povezani s Lockwrenom.",
+	"Download in browser": "Preuzmi u pregledniku",
+	"Show logos beside entries": "Prikaži logotipe pokraj zapisa",
+	"Remove logos": "Ukloni logotipe",
+	"Logos are removed when you click OK.": "Logotipi će biti uklonjeni kada kliknete U redu.",
+	"Change icon": "Promijeni ikonu",
+	"Choose a picture…": "Odaberi sliku…",
+	"Choose an imported logo…": "Odaberi uvezeni logotip…",
+	"Use the automatic icon": "Koristi automatsku ikonu",
+	"Lockwren can't use “{0}” as an icon. Choose a PNG, JPEG, WebP, GIF or BMP picture of up to {1} MB.": "Lockwren ne može koristiti „{0}” kao ikonu. Odaberite sliku PNG, JPEG, WebP, GIF ili BMP veličine do {1} MB.",
+	"“{0}” couldn't be read: {1}": "„{0}” nije moguće pročitati: {1}",
+	"Choose a logo": "Odaberi logotip",
+	"Search logos": "Pretraži logotipe",
+	"No logos found.": "Nema pronađenih logotipa.",
+	"Use logo": "Koristi logotip",
+	"Icon": "Ikona",
+	"No logos imported yet.": "Još nema uvezenih logotipa.",
+	"{0} logos imported.": {
+		"one": "Uvezen je {0} logotip.",
+		"few": "Uvezena su {0} logotipa.",
+		"other": "Uvezeno je {0} logotipa."
+	},
+	"{0} logos found. Click OK to keep them.": {
+		"one": "Pronađen je {0} logotip. Kliknite U redu da biste ga zadržali.",
+		"few": "Pronađena su {0} logotipa. Kliknite U redu da biste ih zadržali.",
+		"other": "Pronađeno je {0} logotipa. Kliknite U redu da biste ih zadržali."
+	},
+	"Lockwren found no logos it can use in {0}. Choose the ZIP file that “{1}” gets.": "Lockwren u datoteci {0} nije pronašao logotipe koje može koristiti. Odaberite ZIP datoteku koju preuzima „{1}”."
 }
