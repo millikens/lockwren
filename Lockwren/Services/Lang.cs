@@ -1,7 +1,9 @@
 using System.Globalization;
 using System.Reflection;
 using System.Text.Json;
+#if !LOCKWREN_ANDROID // The phone app has Android's own controls
 using Avalonia;
+#endif
 
 namespace Lockwren.Services;
 
@@ -94,6 +96,7 @@ public static partial class Lang
 	public static string Keys(string strShortcut) => MacKeys ? strShortcut.Replace("Shift+", "⇧").Replace("Ctrl+", "⌘") :
 		System.Text.RegularExpressions.Regex.Replace(strShortcut, @"\b(Ctrl|Shift)\b", m => m.Value == "Ctrl" ? T("Ctrl") : T("Shift"));
 
+#if !LOCKWREN_ANDROID
 	/// <summary>The file picker's "All files" choice, in the user's language
 	/// (Avalonia's own says "All").</summary>
 	public static Avalonia.Platform.Storage.FilePickerFileType AllFiles => new(T("All files"))
@@ -102,6 +105,7 @@ public static partial class Lang
 		AppleUniformTypeIdentifiers = new[] { "public.item" },
 		MimeTypes = new[] { "*/*" }
 	};
+#endif
 
 	/// <summary>The language to use: the one chosen in Settings, else the
 	/// system's, else English.</summary>
@@ -153,7 +157,9 @@ public static partial class Lang
 		Code = strCode;
 
 		TranslateKeePassLib();
+#if !LOCKWREN_ANDROID
 		TranslateAvalonia();
+#endif
 	}
 
 	/// <summary>Reads a language file: "English": "translation", or for
@@ -206,6 +212,7 @@ public static partial class Lang
 	}
 	private static readonly Dictionary<string, string> g_dEnglishKLRes = new();
 
+#if !LOCKWREN_ANDROID
 	/// <summary>The few texts Avalonia's controls show by themselves, such
 	/// as a text box's Cut, Copy and Paste.</summary>
 	private static void TranslateAvalonia()
@@ -233,8 +240,10 @@ public static partial class Lang
 		("StringScrollBarScrollUp", "Scroll Up"),
 		("StringScrollBarScrollDown", "Scroll Down")
 	};
+#endif
 }
 
+#if !LOCKWREN_ANDROID
 /// <summary>Translated text in XAML: Text="{l:T 'Open a database'}". Quote
 /// the text, and write an apostrophe in it as \'.</summary>
 public sealed class TExtension : Avalonia.Markup.Xaml.MarkupExtension
@@ -255,3 +264,4 @@ public sealed class KeysExtension : Avalonia.Markup.Xaml.MarkupExtension
 
 	public override object ProvideValue(IServiceProvider sp) => Lang.Keys(Shortcut);
 }
+#endif

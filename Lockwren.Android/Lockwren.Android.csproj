@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="Shared.props" />
+  <!-- Lockwren for Android: a test version. The screens are Android's own
+       controls, so nothing comes from NuGet; KeePassLib and the services that
+       don't need a desktop are the same source files the desktop app uses. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0-android</TargetFramework>
+    <SupportedOSPlatformVersion>30</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Lockwren.Droid</RootNamespace>
+    <AssemblyName>Lockwren.Android</AssemblyName>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <ApplicationId>org.lockwren.app.test</ApplicationId>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>0.1-test</ApplicationDisplayVersion>
+    <RuntimeIdentifiers>android-arm64</RuntimeIdentifiers>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
+    <DefineConstants>$(DefineConstants);LOCKWREN_ANDROID</DefineConstants>
+    <NuGetAudit>false</NuGetAudit>
+    <!-- .NET's own libraries are cut down to what's used (compiling ahead
+         needs that), Lockwren's and KeePassLib aren't: they use reflection -->
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+    <UseSystemResourceKeys>false</UseSystemResourceKeys>
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+    <NoWarn>$(NoWarn);CA1416;CA1422;CS0618</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Reached by reflection from KeePassLib: keep them whole -->
+    <TrimmerRootAssembly Include="System.Private.Xml;System.Security.Cryptography;System.Text.Json;System.Runtime.InteropServices" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\KeePassLib\Lockwren.KeePassLib.csproj" />
+  </ItemGroup>
+</Project>

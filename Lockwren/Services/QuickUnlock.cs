@@ -93,8 +93,12 @@ internal static class QuickUnlock
 	private const byte KindPassword = 1, KindKeyFile = 2, KindOther = 3;
 
 	private static readonly Lazy<IQuickUnlockProtector?> g_lPlatform = new(() =>
+#if LOCKWREN_ANDROID
+		null); // The phone app sets Platform when it starts
+#else
 		OperatingSystem.IsWindows() ? new WinHello() :
 		OperatingSystem.IsMacOS() ? new MacTouchId() : null);
+#endif
 
 	private static IQuickUnlockProtector? g_pOverride;
 
@@ -142,6 +146,10 @@ internal static class QuickUnlock
 		if(r == null) return KeptState.None;
 		return IsExpired(r) ? KeptState.Expired : KeptState.Ready;
 	}
+
+	/// <summary>Days until the master password is needed again; null if no key is kept.</summary>
+	public static int? DaysLeft(string strDatabase) => Find(Load(), strDatabase) is Record r && !IsExpired(r)
+		? Math.Max(1, (int)Math.Ceiling(KeepDays - (UtcNow() - r.Kept).TotalDays)) : null;
 
 	/// <summary>Gets the system ready to keep keys, which may ask the user.</summary>
 	public static Task SetUpAsync(nint hWnd)

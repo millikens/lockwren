@@ -1,0 +1,17 @@
+<resources>
+  <color name="back">#FFFFFF</color><color name="suggestion_back">#FFFFFF</color><color name="suggestion_text">#1A1A1A</color><color name="suggestion_sub">#5F5F5F</color><color name="accent">#0F6CBD</color>
+  <style name="App" parent="@android:style/Theme.DeviceDefault.DayNight">
+    <item name="android:windowNoTitle">true</item><item name="android:windowActionBar">false</item>
+    <item name="android:windowBackground">@color/back</item><item name="android:colorAccent">@color/accent</item>
+    <item name="android:statusBarColor">@android:color/transparent</item><item name="android:navigationBarColor">@android:color/transparent</item>
+    <item name="android:windowLayoutInDisplayCutoutMode">always</item>
+  </style>
+  <style name="Clear" parent="App">
+    <item name="android:windowIsTranslucent">true</item><item name="android:windowBackground">@android:color/transparent</item><item name="android:windowAnimationStyle">@null</item>
+  </style>
+  <style name="Sheet" parent="App">
+    <item name="android:windowBackground">@android:color/transparent</item><item name="android:windowIsFloating">false</item><item name="android:windowIsTranslucent">true</item>
+    <item name="android:backgroundDimEnabled">true</item><item name="android:backgroundDimAmount">0.45</item>
+    <item name="android:windowAnimationStyle">@android:style/Animation.InputMethod</item><item name="android:windowCloseOnTouchOutside">true</item>
+  </style>
+</resources>

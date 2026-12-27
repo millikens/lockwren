@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Tests of the phone app's parts that don't need a phone. Run it: it
+       exits with 1 if anything fails. -->
+  <Import Project="..\Lockwren.Android\Shared.props" />
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Lockwren.Droid.Tests</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <DefineConstants>$(DefineConstants);LOCKWREN_ANDROID</DefineConstants>
+    <NuGetAudit>false</NuGetAudit>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\Lockwren.Android\Core\*.cs" LinkBase="Core" />
+    <ProjectReference Include="..\KeePassLib\Lockwren.KeePassLib.csproj" />
+  </ItemGroup>
+</Project>
