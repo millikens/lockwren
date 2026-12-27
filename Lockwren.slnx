@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/Tools/">
+    <Project Path="Tools/Lockwren.Logos/Lockwren.Logos.csproj" />
     <Project Path="Tools/Lockwren.SampleDb/Lockwren.SampleDb.csproj" />
     <Project Path="Tools/Lockwren.Strings/Lockwren.Strings.csproj" />
   </Folder>

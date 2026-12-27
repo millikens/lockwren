@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Dev tool: builds Lockwren/Data/brands.json from logos.txt and a copy of
+       Simple Icons, and checks them (see README.md beside this file) -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <NuGetAudit>false</NuGetAudit>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Which domains anyone can have a site under, from the app itself -->
+    <Compile Include="..\..\Lockwren\Services\PublicSuffix.cs" Link="PublicSuffix.cs" />
+    <EmbeddedResource Include="..\..\Lockwren\Data\public_suffix_list.dat" LogicalName="public_suffix_list.dat" />
+  </ItemGroup>
+</Project>

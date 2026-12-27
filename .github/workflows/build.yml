@@ -72,6 +72,8 @@ jobs:
           dotnet-version: ${{ env.DOTNET_VERSION }}
       - name: Check the translations
         run: dotnet run --project Tools/Lockwren.Strings -c Release -- --check
+      - name: Check the brand list
+        run: dotnet run --project Tools/Lockwren.Logos -c Release -- --check
       - name: Run the tests
         run: dotnet run --project Lockwren.Tests -c Release
 
