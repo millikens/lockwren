@@ -77,8 +77,8 @@ building it. I hope someone else finds it useful too.
 Lockwren 26.3.0 is built on **KeePass 2.62** by Dominik Reichl.
 
 - `KeePassLib/` is the KeePass 2.62 source, imported unmodified in the first
-  commit (`a113786`). Since then it has changed in 17 files, about 650 lines,
-  almost all of them additions. The changes:
+  commit (`0f0dbde`). Since then it has changed in 21 files: about 670 lines
+  added, and about 830 removed, nearly all of them network code. The changes:
   - Replace .NET Framework and Windows Forms pieces that don't exist on .NET 11.
   - Let a slow key derivation be cancelled, in place of `Thread.Abort`.
   - Make saving safer: write a new file, then swap it in. A save works on its
@@ -86,9 +86,11 @@ Lockwren 26.3.0 is built on **KeePass 2.62** by Dominik Reichl.
     else saved meanwhile, and on Linux and macOS keeps the file's permissions.
   - Fix findings from security reviews: a damaged or crafted file could make
     the reader set aside far more memory than the file holds.
+  - Remove the code that opened and saved databases over the network (HTTP,
+    WebDAV and FTP).
 
   The encryption ciphers, key derivation and file format code are KeePass's.
-  To see every line that changed, run `git diff a113786 -- "KeePassLib/*.cs"`.
+  To see every line that changed, run `git diff 0f0dbde -- "KeePassLib/*.cs"`.
 - Everything else from KeePass 2.62 (the classic app, its solutions, docs,
   build scripts and translations) is in [KeePass-2.62/](KeePass-2.62/README.md),
   kept for reference and comparison. Lockwren doesn't build or use it.

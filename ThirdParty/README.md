@@ -76,10 +76,14 @@ D-Bus. You can check this with a search for `HttpClient`, `TcpClient`,
 `WebRequest`, `Dns.` and `new Socket(`. The prebuilt native libraries do not
 import any Windows networking library (`ws2_32`, `winhttp`, `wininet`).
 
+KeePassLib, KeePass's own library, isn't part of the toolkit, but it could open
+and save databases over HTTP, WebDAV and FTP. That code has been removed too
+(`KeePassLib/Serialization/IOConnection.cs`), and web addresses are refused.
+The tests check that Lockwren, its browser helper and KeePassLib contain no
+network code.
+
 ### What can still reach a network
 
-* KeePassLib can open databases from a URL, as in classic KeePass. This isn't
-  part of the toolkit.
 * On Linux, the X11 display named by `DISPLAY` can be on another machine
   (for example with `ssh -X`). The window is then drawn there, and key presses
   come from there. That is how X11 works, so it has been left alone.

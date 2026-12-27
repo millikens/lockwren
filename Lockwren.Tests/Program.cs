@@ -155,6 +155,8 @@ internal static partial class Program
 		await Test("Plain icons: whole words of a title and real websites get one, nothing else does", PlainIconMatching);
 		await Test("Plain icons: shown when there's nothing better, never stored, and can be turned off", PlainIconsShown);
 		await Test("Input methods can't read a hidden password", InputMethods);
+		await Test("No network: web addresses are refused without connecting", WebAddressesRefused);
+		await Test("No network: the programs contain no network code", NoNetworkCode);
 		await Test("Toolkit: sizes, bus addresses and network paths are checked", Toolkit);
 		await Test("With one database open, the sidebar, saving and undo are as before", OneDatabaseAsBefore);
 		await Test("Databases: a second opens beside the first, each with its own password and file, and Lock all locks both", OpenSecondDatabase);
