@@ -265,13 +265,8 @@ public sealed class FillActivity : OverlayActivity
 
 	private void Choose(LoginForm form, OpenVault v, List<PwEntry> matches, string strFor)
 	{
-		List<PwEntry> all = v.Entries();
-		var remember = new CheckBox(this) { Text = form.Target.Url != null ? T("Remember for this website") : T("Remember for this app") };
-		remember.SetTextColor(U.Text); remember.SetTextSize(Android.Util.ComplexUnitType.Sp, 15);
-		remember.SetMinHeight(U.Dp(48));
-
-		var list = new ListView(this) { Divider = null };
-		var adapter = new Entries(this, U, pe => Run(async () =>
+		CheckBox remember = U.Check(form.Target.Url != null ? T("Remember for this website") : T("Remember for this app"), false);
+		(ListView list, View search) = EntryList(v, matches, pe => Run(async () =>
 		{
 			if(!matches.Contains(pe))
 			{
@@ -281,23 +276,10 @@ public sealed class FillActivity : OverlayActivity
 				if(remember.Checked) { v.Change(pe, p => LoginForm.Remember(p, form.Target)); await SaveAsync(v); }
 			}
 			Give(form, pe);
-		}), null) { Database = v.Database, Shown = matches.Count > 0 ? matches : all };
-		list.Adapter = adapter;
-		list.LayoutParameters = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, U.Dp(Math.Min(5, Math.Max(1, adapter.Shown.Count)) * 66));
-		list.NestedScrollingEnabled = true;
-
-		Ui.Input search = U.TextBox(T("Search all entries"));
-		search.Box.TextChanged += (_, _) =>
-		{
-			string str = search.Text.Trim();
-			adapter.Shown = str.Length > 0 ? all.Where(pe => OpenVault.Matches(pe, str)).ToList() : matches.Count > 0 ? matches : all;
-			adapter.NotifyDataSetChanged();
-		};
+		}));
 		LinearLayout l = U.Column(12, U.Pad(SheetHead(T("Fill in {0}", strFor), matches.Count > 0 ? T("Choose a login") : T("Nothing is saved for this yet. Choose a login to use here.")), 24, 10, 24, 0),
-			list, U.Pad(U.Column(6, search.View, remember), 24, 0, 24, 0));
-		Sheet s = ShowSheet(l, Finish);
-		// The panel scrolls too, and would take the list's own scrolling away
-		list.Touch += (_, a) => { list.Parent?.RequestDisallowInterceptTouchEvent(true); a.Handled = false; };
+			list, U.Pad(U.Column(6, search, remember), 24, 0, 24, 0));
+		ShowSheet(l, Finish);
 	}
 
 	private static async Task SaveAsync(OpenVault v)

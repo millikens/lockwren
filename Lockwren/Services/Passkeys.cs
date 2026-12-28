@@ -203,9 +203,13 @@ internal static class WebAuthn
 
 	/// <summary>Signs authenticatorData || SHA-256(clientDataJSON) with the
 	/// stored key: ECDSA as DER, RSA as PKCS#1 v1.5.</summary>
-	public static byte[] Sign(ReadOnlySpan<char> pem, byte[] pbAuthData, byte[] pbClientData)
+	public static byte[] Sign(ReadOnlySpan<char> pem, byte[] pbAuthData, byte[] pbClientData) =>
+		SignHash(pem, pbAuthData, SHA256.HashData(pbClientData));
+
+	/// <summary>The same, when only the client data's SHA-256 is known.</summary>
+	public static byte[] SignHash(ReadOnlySpan<char> pem, byte[] pbAuthData, byte[] pbClientDataHash)
 	{
-		byte[] pbSigned = pbAuthData.Concat(SHA256.HashData(pbClientData)).ToArray();
+		byte[] pbSigned = pbAuthData.Concat(pbClientDataHash).ToArray();
 		if(IsEcPem(pem))
 		{
 			using ECDsa ec = ECDsa.Create();

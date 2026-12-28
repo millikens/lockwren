@@ -3,9 +3,10 @@
        files, not copies. -->
   <PropertyGroup><DesktopServices>$(MSBuildThisFileDirectory)..\Lockwren\Services\</DesktopServices></PropertyGroup>
   <ItemGroup>
-    <Compile Include="$(DesktopServices)AppSettings.cs;$(DesktopServices)BrowserUrl.cs;$(DesktopServices)DatabaseFile.cs;$(DesktopServices)DatabaseImport.cs;$(DesktopServices)GenericIcons.cs;$(DesktopServices)KdfCost.cs;$(DesktopServices)Lang.cs;$(DesktopServices)Lang.Plurals.cs;$(DesktopServices)PasswordStrength.cs;$(DesktopServices)PublicSuffix.cs;$(DesktopServices)QuickUnlock.cs;$(DesktopServices)Secrets.cs;$(DesktopServices)Totp.cs" LinkBase="Services" />
+    <Compile Include="$(DesktopServices)AppSettings.cs;$(DesktopServices)AutoTypeSequence.cs;$(DesktopServices)BrandLogos.cs;$(DesktopServices)BrowserUrl.cs;$(DesktopServices)DatabaseFile.cs;$(DesktopServices)DatabaseImport.cs;$(DesktopServices)EntryHistory.cs;$(DesktopServices)GenericIcons.cs;$(DesktopServices)KdfCost.cs;$(DesktopServices)Lang.cs;$(DesktopServices)Lang.Plurals.cs;$(DesktopServices)MasterKeyChange.cs;$(DesktopServices)Passkeys.cs;$(DesktopServices)PasswordStrength.cs;$(DesktopServices)PublicSuffix.cs;$(DesktopServices)QuickUnlock.cs;$(DesktopServices)Secrets.cs;$(DesktopServices)Totp.cs" LinkBase="Services" />
     <EmbeddedResource Include="$(DesktopServices)..\Data\public_suffix_list.dat" LogicalName="public_suffix_list.dat" />
     <EmbeddedResource Include="$(DesktopServices)..\Data\icons.json" LogicalName="icons.json" />
+    <EmbeddedResource Include="$(DesktopServices)..\Data\brands.json" LogicalName="brands.json" />
     <EmbeddedResource Include="$(DesktopServices)..\Translations\*.json" Exclude="$(DesktopServices)..\Translations\en.json" LogicalName="Translations.%(Filename).json" />
   </ItemGroup>
 </Project>

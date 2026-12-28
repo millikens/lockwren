@@ -111,7 +111,11 @@ internal static class BrandLogos
 	{
 		if(!All.ContainsKey(b.Slug)) return null;
 		if(g_icons.TryGetValue(b.Slug, out EntryIcon? icon)) return icon;
+#if LOCKWREN_ANDROID
+		try { icon = EntryIcon.FromPath(All[b.Slug].Path, "#" + b.Hex); }
+#else
 		try { icon = EntryIcon.FromPath(All[b.Slug].Path, Avalonia.Media.Color.Parse("#" + b.Hex)); }
+#endif
 		catch(Exception) { } // It can't be drawn: the letter
 		return g_icons[b.Slug] = icon;
 	}

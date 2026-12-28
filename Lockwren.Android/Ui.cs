@@ -48,6 +48,11 @@ internal sealed class Ui
 		["folder"] = "M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2",
 		["ext"] = "M12 6h-6a2 2 0 0 0 -2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-6M11 13l9 -9M15 4h5v5", ["check"] = "M5 12l5 5l10 -10", ["x"] = "M18 6l-12 12M6 6l12 12",
 		["finger"] = "M18.9 7a8 8 0 0 1 1.1 5v1a6 6 0 0 0 .8 3M8 11a4 4 0 0 1 8 0v1a10 10 0 0 0 2 6M12 11v2a14 14 0 0 0 2.5 8M8 15a18 18 0 0 0 1.8 6M4.9 19a22 22 0 0 1 -.9 -7v-1a8 8 0 0 1 12 -6.95",
+		["download"] = "M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2M7 11l5 5l5 -5M12 4v12", ["undo"] = "M9 14l-4 -4l4 -4M5 10h11a4 4 0 1 1 0 8h-1",
+		["clip"] = "M15 7l-6.5 6.5a1.5 1.5 0 0 0 3 3l6.5 -6.5a3 3 0 0 0 -6 -6l-6.5 6.5a4.5 4.5 0 0 0 9 9l6.5 -6.5",
+		["history"] = "M12 8v4l2 2M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5", ["sort"] = "M3 9l4 -4l4 4m-4 -4v14M21 15l-4 4l-4 -4m4 4v-14",
+		["sliders"] = "M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M4 6h8M16 6h4M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M4 12h2M10 12h10M15 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M4 18h11M19 18h1",
+		["picture"] = "M15 8h.01M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3zM3 16l5 -5c.93 -.9 2.07 -.9 3 0l5 5M14 14l1 -1c.93 -.9 2.07 -.9 3 0l3 3",
 		["refresh"] = "M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4", ["right"] = "M9 6l6 6l-6 6",
 		["trash"] = "M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"
 	};
@@ -82,6 +87,14 @@ internal sealed class Ui
 		pt.SetStyle(Paint.Style.Stroke); pt.StrokeWidth = fWidth; pt.StrokeCap = Paint.Cap.Round; pt.StrokeJoin = Paint.Join.Round; pt.AntiAlias = true; pt.Color = color;
 		d.SetIntrinsicWidth(Dp(dSize)); d.SetIntrinsicHeight(Dp(dSize));
 		d.SetBounds(0, 0, Dp(dSize), Dp(dSize));
+		return d;
+	}
+
+	private Drawable Filled(APath p, double dSize, Color color)
+	{
+		var d = new ShapeDrawable(new PathShape(p, 24, 24));
+		d.Paint!.AntiAlias = true; d.Paint.Color = color;
+		d.SetIntrinsicWidth(Dp(dSize)); d.SetIntrinsicHeight(Dp(dSize));
 		return d;
 	}
 
@@ -123,10 +136,13 @@ internal sealed class Ui
 			f.AddView(t, new FrameLayout.LayoutParams(MatchParent, MatchParent));
 			return;
 		}
-		f.Background = Round(icon.Picture != null && !Dark ? Color.White : Disc, dSize / 2);
+		f.Background = Round(icon.Lines != null ? Disc : icon.Ground, dSize / 2);
 		var i = new ImageView(m_ctx);
-		if(icon.Lines != null) i.SetImageDrawable(Lines(icon.Lines, dSize * .55, IconColor, 1.75f)); else i.SetImageBitmap(icon.Picture);
-		int cx = Dp(dSize * (icon.Lines != null ? .55 : .7));
+		double dPart = icon.Picture != null ? .7 : .55;
+		if(icon.Lines != null) i.SetImageDrawable(Lines(icon.Lines, dSize * dPart, IconColor, 1.75f));
+		else if(icon.Fill != null) i.SetImageDrawable(Filled(icon.Fill, dSize * dPart, icon.FillColor));
+		else i.SetImageBitmap(icon.Picture);
+		int cx = Dp(dSize * dPart);
 		f.AddView(i, new FrameLayout.LayoutParams(cx, cx, GravityFlags.Center));
 	}
 
@@ -237,6 +253,38 @@ internal sealed class Ui
 		return l;
 	}
 
+	/// <summary>A line with a switch at its end.</summary>
+	public LinearLayout Toggle(string str, bool bOn, Action<bool> f, string? strNote = null)
+	{
+		var s = new Switch(m_ctx) { Checked = bOn, Clickable = false, Focusable = false, ImportantForAccessibility = ImportantForAccessibility.No };
+		TextView t = Label(str, 16);
+		LinearLayout l = Pad(Row(14, Wide<View>(strNote == null ? t : Column(2, t, Label(strNote, 14, Subtle))), s), 20, 8, 20, 8);
+		l.SetMinimumHeight(Dp(56));
+		l.Background = Press(null, 0);
+		l.Clickable = l.Focusable = true;
+		l.SetAccessibilityDelegate(new SwitchRole(() => s.Checked));
+		l.Click += (_, _) => { s.Checked = !s.Checked; f(s.Checked); };
+		return l;
+	}
+
+	private sealed class SwitchRole(Func<bool> f) : View.AccessibilityDelegate
+	{
+		public override void OnInitializeAccessibilityNodeInfo(View host, Android.Views.Accessibility.AccessibilityNodeInfo info)
+		{
+			base.OnInitializeAccessibilityNodeInfo(host, info);
+			info.ClassName = "android.widget.Switch"; info.Checkable = true; info.Checked = f();
+		}
+	}
+
+	public CheckBox Check(string str, bool bOn, Action<bool>? f = null)
+	{
+		var c = new CheckBox(m_ctx) { Text = str, Checked = bOn };
+		c.SetTextColor(Text); c.SetTextSize(Android.Util.ComplexUnitType.Sp, 15);
+		c.SetMinHeight(Dp(48));
+		if(f != null) c.CheckedChange += (_, a) => f(a.IsChecked);
+		return c;
+	}
+
 	public View Rule() => new(m_ctx) { LayoutParameters = new LinearLayout.LayoutParams(MatchParent, Math.Max(1, Dp(1))), Background = new ColorDrawable(Line) };
 
 	/// <summary>A bar that's partly full: a password's strength, or a code's time.</summary>
@@ -282,6 +330,7 @@ internal sealed class Ui
 		e.SetTextSize(Android.Util.ComplexUnitType.Sp, 17);
 		e.SetTextColor(Text);
 		e.Text = strValue;
+		e.TextChanged += (_, _) => Session.Used(); // Typing on the screen's keyboard doesn't count as a touch
 		e.SetPadding(0, Dp(12), 0, Dp(12));
 		LinearLayout box = Row(0, [Wide<View>(e), .. vAfter]);
 		Pad(box, 16, 0, 2, 0);
@@ -322,7 +371,7 @@ internal sealed class Sheet : Dialog
 	public Sheet(Activity a, Ui u, View content) : base(a, Resource.Style.Sheet)
 	{
 		Window w = Window!;
-		w.AddFlags(WindowManagerFlags.Secure);
+		if(Session.Settings.ProtectFromCapture) w.AddFlags(WindowManagerFlags.Secure);
 		var handle = new View(a) { Background = u.Round(u.Subtle, 2), LayoutParameters = new LinearLayout.LayoutParams(u.Dp(36), u.Dp(4)) { Gravity = GravityFlags.CenterHorizontal, TopMargin = u.Dp(10), BottomMargin = u.Dp(8) } };
 		LinearLayout l = u.Column(0, handle, content);
 		var scroll = new ScrollView(a);
@@ -348,6 +397,8 @@ internal sealed class Sheet : Dialog
 			l.SetPadding(0, 0, 0, u.Dp(16) + (ime > 0 ? 0 : bars.Bottom));
 		}));
 	}
+
+	public override bool DispatchTouchEvent(MotionEvent ev) { Session.Used(); return base.DispatchTouchEvent(ev); }
 
 	/// <summary>Tells how much the bars and the keyboard cover.</summary>
 	public sealed class Insets(Action<Android.Graphics.Insets, int> f) : Java.Lang.Object, View.IOnApplyWindowInsetsListener

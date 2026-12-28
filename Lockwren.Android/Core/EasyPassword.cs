@@ -23,11 +23,16 @@ internal static class EasyPassword
 		return $"{v[0]}-{v[1]}-{RandomNumberGenerator.GetInt32(10, 100)}-{v[2]}-{v[3]}";
 	}
 
-	public static string Random(uint uLength = 20)
+	/// <summary>What a random password is made of.</summary>
+	public sealed class Options { public int Length = 20; public bool Upper = true, Lower = true, Digits = true, Symbols = true, NoLookAlikes = true; }
+
+	public static string Random(Options? o = null)
 	{
+		o ??= new Options();
 		var cs = new PwCharSet();
-		foreach(string str in new[] { PwCharSet.UpperCase, PwCharSet.LowerCase, PwCharSet.Digits, PwCharSet.Special }) cs.Add(str);
-		var prof = new PwProfile { GeneratorType = PasswordGeneratorType.CharSet, Length = uLength, CharSet = cs, ExcludeLookAlike = true };
+		foreach((bool b, string str) in new[] { (o.Upper, PwCharSet.UpperCase), (o.Lower, PwCharSet.LowerCase), (o.Digits, PwCharSet.Digits), (o.Symbols, PwCharSet.Special) }) if(b) cs.Add(str);
+		if(cs.Size == 0) cs.Add(PwCharSet.LowerCase);
+		var prof = new PwProfile { GeneratorType = PasswordGeneratorType.CharSet, Length = (uint)o.Length, CharSet = cs, ExcludeLookAlike = o.NoLookAlikes };
 		if(PwGenerator.Generate(out ProtectedString ps, prof, null, null) != PwgError.Success) throw new InvalidOperationException("No password made.");
 		return Secrets.Read(ps);
 	}

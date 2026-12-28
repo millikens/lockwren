@@ -21,6 +21,8 @@ Android SDK (platform 37, build-tools 37):
 ## Before a release
 
 - Sign with a key of its own (this one is signed with a debug key), and use a final application ID.
-- Check browsers by who signed them, not only by name (`LoginTarget.IsBrowser`).
+- Bring the list of browsers and who signed them (`Core/Browsers.cs`) up to date.
 - Translate the phone's texts; `Tools/Lockwren.Strings` doesn't look here yet.
-- Brand logos, passkeys, attachments, history and moving groups aren't here yet.
+- Try the passkeys (`Passkeys.cs`) on phones from several makers. The names Android's
+  own library uses are written out there, since the library itself comes from NuGet.
+- Real-word passwords, CSV files and several databases open at once aren't here yet.

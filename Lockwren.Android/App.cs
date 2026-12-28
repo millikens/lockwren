@@ -1,5 +1,6 @@
 using Android.App;
 using Android.Content;
+using Android.Content.PM;
 using Android.OS;
 using Android.Provider;
 using Android.Runtime;
@@ -23,8 +24,31 @@ public sealed class App(IntPtr h, JniHandleOwnership o) : Application(h, o)
 		AppSettings.FilePath = Path.Combine(strDir, "settings.json");
 		QuickUnlock.FilePath = Path.Combine(strDir, "quick-unlock.json");
 		QuickUnlock.Platform = Fingerprint.Instance;
-		Lang.Load(Lang.Resolve(null, System.Globalization.CultureInfo.CurrentUICulture));
+		BrandLogos.FilePath = Path.Combine(strDir, "logos.json");
+		Browsers.Signers = Signers;
 		Session.Start(this, strDir);
+		UseSettings();
+	}
+
+	/// <summary>Puts the language and which pictures to show into effect.</summary>
+	internal static void UseSettings()
+	{
+		AppSettings s = Session.Settings;
+		Lang.Load(Lang.Resolve(s.Language, System.Globalization.CultureInfo.CurrentUICulture));
+		BrandLogos.Show = s.ShowLogos;
+		GenericIcons.Show = s.ShowGenericIcons;
+	}
+
+	/// <summary>Who signed an app: the certificates it was ever signed with,
+	/// which Android has checked. Empty if several signed it at once.</summary>
+	private static IReadOnlyList<string> Signers(string strApp)
+	{
+		try
+		{
+			SigningInfo? si = Context.PackageManager!.GetPackageInfo(strApp, PackageInfoFlags.SigningCertificates)!.SigningInfo;
+			return si == null || si.HasMultipleSigners ? [] : (si.GetSigningCertificateHistory() ?? []).Select(c => OpenVault.Hash(c.ToByteArray()!)).ToList();
+		}
+		catch(PackageManager.NameNotFoundException) { return []; }
 	}
 
 	/// <summary>Why it stopped, to show at the next start. It stays on the phone.</summary>
@@ -62,7 +86,7 @@ internal static class Session
 
 	private sealed class ScreenOff : BroadcastReceiver
 	{
-		public override void OnReceive(Context? context, Intent? intent) => Lock();
+		public override void OnReceive(Context? context, Intent? intent) { if(Settings.LockWithSystem) Lock(); }
 	}
 
 	/// <summary>The open database, or null if it's locked. Looks at the clock
@@ -76,14 +100,16 @@ internal static class Session
 		}
 	}
 
-	private static readonly Java.Lang.Runnable g_check = new(() => { _ = Vault; });
+	private static readonly Java.Lang.Runnable g_check = new(() => { if(Vault != null) Used(false); });
 
 	/// <summary>Starts the time until it locks again.</summary>
-	public static void Used()
+	public static void Used() => Used(true);
+
+	private static void Used(bool bNow)
 	{
-		g_msUsed = SystemClock.ElapsedRealtime();
+		if(bNow) g_msUsed = SystemClock.ElapsedRealtime();
 		g_handler.RemoveCallbacks(g_check);
-		if(g_vault != null && Settings.AutoLockMinutes > 0) g_handler.PostDelayed(g_check, Settings.AutoLockMinutes * 60_000L + 500);
+		if(g_vault != null && Settings.AutoLockMinutes > 0) g_handler.PostDelayed(g_check, Math.Max(1000, g_msUsed + Settings.AutoLockMinutes * 60_000L + 500 - SystemClock.ElapsedRealtime()));
 	}
 
 	public static void Lock()
@@ -141,7 +167,9 @@ internal sealed class PhoneFile(Context ctx, string strUri) : IRemoteFile
 	private const int MaxBytes = 256 * 1024 * 1024;
 	private readonly Android.Net.Uri m_uri = Android.Net.Uri.Parse(strUri)!;
 
-	public byte[] Read()
+	public byte[] Read() => Read(MaxBytes);
+
+	public byte[] Read(int nMost)
 	{
 		try
 		{
@@ -150,7 +178,7 @@ internal sealed class PhoneFile(Context ctx, string strUri) : IRemoteFile
 			byte[] pb = new byte[81920];
 			for(int cb; (cb = s.Read(pb, 0, pb.Length)) > 0; )
 			{
-				if(ms.Length + cb > MaxBytes) throw new IOException(T("The file is too large."));
+				if(ms.Length + cb > nMost) throw new IOException(T("The file is too large."));
 				ms.Write(pb, 0, cb);
 			}
 			return ms.ToArray();
@@ -176,6 +204,18 @@ internal sealed class PhoneFile(Context ctx, string strUri) : IRemoteFile
 		catch(Exception ex) when(ex is Java.Lang.IllegalArgumentException or Java.Lang.UnsupportedOperationException or Java.IO.FileNotFoundException or FileNotFoundException) { return null; }
 	}
 
+	public static string NameOf(Context ctx, Android.Net.Uri uri)
+	{
+		string strName = uri.LastPathSegment ?? "";
+		try
+		{
+			using Android.Database.ICursor? c = ctx.ContentResolver!.Query(uri, [IOpenableColumns.DisplayName], null, null, null);
+			if(c != null && c.MoveToFirst() && c.GetString(0) is { Length: > 0 } str) strName = str;
+		}
+		catch(Exception) { } // The name is only shown
+		return strName;
+	}
+
 	/// <summary>Keeps the right to open the file after a restart, and notes its
 	/// name and which app keeps it.</summary>
 	public static (string Name, string Place) Keep(Context ctx, Android.Net.Uri uri)
@@ -188,14 +228,7 @@ internal sealed class PhoneFile(Context ctx, string strUri) : IRemoteFile
 			catch(Java.Lang.SecurityException) { } // Works until the phone restarts
 		}
 
-		string strName = uri.LastPathSegment ?? "";
-		try
-		{
-			using Android.Database.ICursor? c = ctx.ContentResolver!.Query(uri, [IOpenableColumns.DisplayName], null, null, null);
-			if(c != null && c.MoveToFirst() && c.GetString(0) is { Length: > 0 } str) strName = str;
-		}
-		catch(Exception) { } // The name is only shown
-
+		string strName = NameOf(ctx, uri);
 		string strPlace = uri.Authority switch
 		{
 			"com.android.externalstorage.documents" or "com.android.providers.downloads.documents" or "com.android.providers.media.documents" => T("On this phone"),

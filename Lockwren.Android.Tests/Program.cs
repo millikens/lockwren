@@ -31,12 +31,12 @@ PwEntry Add(OpenVault v, string strTitle, string strPassword = "", string strUrl
 	return pe;
 }
 // What someone else does with the user's file
-byte[] ChangedElsewhere(byte[] pb, Action<PwDatabase> f)
+byte[] ChangedElsewhere(byte[] pb, Action<PwDatabase> f, CompositeKey? key = null)
 {
 	string str = Path.Combine(strDir, "other.kdbx");
 	File.WriteAllBytes(str, pb);
 	var pd = new PwDatabase();
-	pd.Open(IOConnectionInfo.FromPath(str), Key(), null);
+	pd.Open(IOConnectionInfo.FromPath(str), key ?? Key(), null);
 	f(pd); pd.Save(null); pd.Close();
 	return File.ReadAllBytes(str);
 }
@@ -151,6 +151,8 @@ await Test("recycle bin, reuse, search", async () =>
 await Test("sign-in forms", () =>
 {
 	const string Chrome = "com.android.chrome";
+	Browsers.Signers = str => str == Chrome ? ["F0FD6C5B410F25CB25C3B53346C8972FAE30F8EE7411DF910480AD6B2D60DB83"] : ["00"];
+	Check(Browsers.IsTrusted(Chrome) && !Browsers.IsTrusted("org.mozilla.firefox") && !Browsers.IsTrusted("com.example"), "a browser is known by its signature, not its name");
 	FormField F(string type, string name = "", string? dom = "shop.example.com", string? sch = "https", bool focus = false, string auto = "") => new() { Id = name, HtmlType = type, HtmlName = name, Domain = dom, Scheme = sch, IsFocused = focus, HtmlAutocomplete = auto };
 	LoginForm? f = LoginForm.Find([F("search", "q"), F("text", "who", focus: true), F("password", "pw")], Chrome);
 	Check(f?.Username?.HtmlName == "who" && f.Password?.HtmlName == "pw" && f.Target.Url == "https://shop.example.com", "a plain form");
@@ -200,6 +202,189 @@ await Test("icons", () =>
 	SvgPath.Read("M3 10a7 7 0 1014 0a7 7 0 10-14 0", c); // Flags without spaces: a circle around 10,10
 	Check(Math.Abs(c.X0 - 3) < .01 && Math.Abs(c.X1 - 17) < .01 && Math.Abs(c.Y0 - 3) < .01 && Math.Abs(c.Y1 - 17) < .01, $"a circle: {c.X0} {c.Y0} {c.X1} {c.Y1}");
 	return Task.CompletedTask;
+});
+
+await Test("editing every detail", async () =>
+{
+	var (v, l, r) = New();
+	PwGroup pgWork = v.Groups()[0].Group;
+	var d = new EntryDraft(null, v.Database.RootGroup) { Password = "first" };
+	Check(!d.IsChanged("first") && d.IsChanged("other"), "a password made for a new entry isn't a change by itself");
+	Check(d.Check() != null, "a new entry needs a name");
+	d.Title = " Bank "; d.User = "me"; d.Url = "https://bank.example"; d.Notes = "a\nb"; d.Tags = "one, two; ONE"; d.Expires = new DateTime(2030, 5, 6); d.AutoType = "{USERNAME}{ENTER}";
+	d.Fields.Add(new DraftField { Name = "PIN", Value = "1234", Hidden = true }); d.Fields.Add(new DraftField { Name = "Branch", Value = "Main" }); d.Fields.Add(new DraftField());
+	d.AddFile("a.txt", [1, 2, 3]); d.AddFile("a.txt", [4]);
+	d.SetCode(Totp.Parse("JBSWY3DPEHPK3PXP", out _));
+	d.Icon = EntryDraft.Change.Set; d.NewIcon = [1, 2, 3, 4];
+	Check(d.Check() == null, "can be saved: " + d.Check());
+	PwEntry pe = d.Save(v);
+	await v.SaveAsync(); await v.CloseAsync();
+	v = OpenVault.Open(l, l.Current!, r, Key());
+	pe = v.Entries().Single();
+	pgWork = v.Groups()[0].Group;
+	Check(OpenVault.Title(pe) == "Bank" && OpenVault.User(pe) == "me" && pe.Tags.SequenceEqual(["one", "two"]) && pe.AutoType.DefaultSequence == "{USERNAME}{ENTER}", "text is kept");
+	Check(pe.Expires && pe.ExpiryTime.ToLocalTime().Date == new DateTime(2030, 5, 6), "expiry is kept: " + pe.ExpiryTime.ToLocalTime());
+	Check(EntryDraft.CustomFields(pe).Select(kv => (kv.Key, kv.Value.ReadString(), kv.Value.IsProtected)).SequenceEqual([("Branch", "Main", false), ("PIN", "1234", true)]), "own fields are kept");
+	Check(pe.Binaries.UCount == 2 && pe.Binaries.Get("a.txt").ReadData().SequenceEqual(new byte[] { 1, 2, 3 }) && pe.Binaries.Get("a (2).txt").ReadData().SequenceEqual(new byte[] { 4 }), "attachments are kept");
+	Check(Totp.HasTotp(pe) && v.Database.GetCustomIconIndex(pe.CustomIconUuid) == 0, "code and icon are kept");
+	Check(v.KeepIcon([1, 2, 3, 4]).Equals(pe.CustomIconUuid) && v.Database.CustomIcons.Count == 1, "an icon is stored once");
+
+	d = new EntryDraft(pe, pe.ParentGroup!);
+	Check(!d.IsChanged(), "nothing changed yet");
+	d.Password = "second"; Check(d.IsChanged(), "a new password is a change"); d.Password = "first"; Check(!d.IsChanged(), "and back");
+	d.Fields[1].Name = "Code"; d.Files.RemoveAt(0); d.SetCode(null); d.Icon = EntryDraft.Change.Removed; d.Expires = null; d.Group = pgWork; d.Tags = "";
+	Check(d.Check() == null && d.IsChanged(), "changed");
+	d.Save(v);
+	Check(pe.ParentGroup == pgWork && !pe.Expires && !Totp.HasTotp(pe) && pe.CustomIconUuid.IsZero && pe.Tags.Count == 0 && pe.Binaries.UCount == 1, "everything can be taken away");
+	Check(pe.Strings.Get("PIN") == null && pe.Strings.GetSafe("Code").ReadString() == "1234", "a field can be renamed");
+	Check(pe.History.UCount == 1 && EntryHistory.Changes(pe, EntryHistory.Versions(pe)[1]).Count >= 5, "the version before is in the history");
+	EntryHistory.Restore(pe, EntryHistory.Versions(pe)[1], v.Database);
+	Check(pe.Strings.Get("PIN") != null && pe.Binaries.UCount == 2 && Totp.HasTotp(pe), "and comes back");
+
+	foreach(string str in new[] { "Password", "otp", "KPEX_PASSKEY_USERNAME", "", "Branch" })
+	{
+		d = new EntryDraft(pe, pgWork);
+		d.Fields.Add(new DraftField { Name = str, Value = "x" });
+		Check(d.Check() != null, "a field can't be called “" + str + "”");
+	}
+	d = new EntryDraft(pe, pgWork) { AutoType = "{NOPE" };
+	Check(d.Check() != null, "a wrong auto-type sequence is refused");
+});
+
+await Test("groups and the recycle bin", async () =>
+{
+	var (v, l, r) = New();
+	PwGroup a = v.AddGroup(v.Database.RootGroup, "A"), b = v.AddGroup(a, "B");
+	Check(!v.CanMove(a, b) && !v.CanMove(a, a) && !v.CanMove(v.Database.RootGroup, a) && v.CanMove(b, v.Database.RootGroup), "a group can't go into itself");
+	PwEntry pe = Add(v, "One"); v.Move(pe, b);
+	v.Delete(pe);
+	Check(v.IsRecycled(pe) && v.Entries().Count == 0 && v.Recycled().Count == 1, "to the bin");
+	Check(v.Restore(pe) == b && !v.IsRecycled(pe), "and back to where it was");
+	v.Delete(a);
+	Check(v.IsRecycled(pe) && v.Groups().All(g => g.Group != a) && v.Restore(pe) == v.Database.RootGroup, "a group takes its entries along; one alone goes to the top");
+	v.Delete(pe); v.EmptyBin();
+	Check(v.Recycled().Count == 0 && v.Database.DeletedObjects.Any(o => o.Uuid.Equals(pe.Uuid)) && v.Database.DeletedObjects.Any(o => o.Uuid.Equals(b.Uuid)), "emptied, and noted for other copies");
+	PwEntry pe2 = Add(v, "Two", "pw"); v.Rename(v.Groups()[0].Group, "New name");
+	PwEntry peCopy = v.Duplicate(pe2);
+	Check(!peCopy.Uuid.Equals(pe2.Uuid) && Secrets.ReadPassword(peCopy) == "pw" && v.Groups()[0].Group.Name == "New name", "copy and rename");
+	await v.SaveAsync();
+	Check(v.SaveError == null, "saved");
+});
+
+await Test("what changed on each side", async () =>
+{
+	var (v, l, r) = New();
+	PwEntry both = Add(v, "Both"), gone = Add(v, "Gone"), mine = Add(v, "Mine");
+	foreach(PwEntry pe in new[] { both, gone, mine }) pe.LastModificationTime = DateTime.UtcNow.AddDays(-1);
+	await v.SaveAsync();
+	r.Data = ChangedElsewhere(r.Data, pd =>
+	{
+		var pe = new PwEntry(true, true); pe.Strings.Set(PwDefs.TitleField, new ProtectedString(false, "New there")); pd.RootGroup.AddEntry(pe, true);
+		PwEntry peGone = pd.RootGroup.Entries.First(e => OpenVault.Title(e) == "Gone"); pd.RootGroup.Entries.Remove(peGone); pd.DeletedObjects.Add(new PwDeletedObject(peGone.Uuid, DateTime.UtcNow));
+		pd.RootGroup.Entries.First(e => OpenVault.Title(e) == "Both").Touch(true);
+	});
+	v.Change(mine, pe => v.Set(pe, PwDefs.UserNameField, "x")); Add(v, "New here");
+	await v.SaveAsync();
+	Check(v.Conflict, "both changed");
+	var (here, there) = await v.CompareAsync();
+	Check(here.Order().SequenceEqual(["Mine", "New here"]), "here: " + string.Join(",", here));
+	Check(there.Count == 3 && there.Contains("Both") && there.Contains("New there") && there.Any(s => s.StartsWith("Gone (")), "there: " + string.Join(",", there));
+	await v.MergeAsync();
+	Check(!v.Conflict && Titles(v).Order().SequenceEqual(["Both", "Mine", "New here", "New there"]), "merged: " + string.Join(",", Titles(v)));
+});
+
+await Test("a new master password", async () =>
+{
+	var (v, l, r) = New();
+	Add(v, "Mail");
+	Check(MasterKeyChange.IsCurrentPassword(v.Database.MasterKey, "test key") && !MasterKeyChange.IsCurrentPassword(v.Database.MasterKey, "no"), "asks for the current one");
+	await v.ChangeKeyAsync(Key("another"));
+	Check(v.SaveError == null, "saved");
+	await v.CloseAsync();
+	try { OpenVault.Open(l, l.Current!, r, Key()); Check(false, "the old one still opens it"); } catch(InvalidCompositeKeyException) { Check(true, ""); }
+	v = OpenVault.Open(l, l.Current!, r, Key("another"));
+	Check(Titles(v).Length == 1, "the new one opens it");
+	byte[] pbBefore = r.Data;
+	r.Data = ChangedElsewhere(pbBefore, pd => pd.RootGroup.AddEntry(new PwEntry(true, true), true), Key("another"));
+	await v.ChangeKeyAsync(Key("third"));
+	Check(v.Conflict && (await v.CompareAsync()).There.Count == 1, "changed elsewhere meanwhile, with the old key");
+	await v.MergeAsync();
+	Check(!v.Conflict && v.SaveError == null && v.Entries().Count == 2, "still merges: " + v.SaveError);
+});
+
+await Test("passkeys", async () =>
+{
+	var (v, l, r) = New();
+	string strChallenge = WebAuthn.B64Url(new byte[32]), strUser = WebAuthn.B64Url([1, 2, 3]);
+	string Create(string strRp, string strMore = "") => $$"""{"challenge":"{{strChallenge}}","rp":{"id":"{{strRp}}","name":"Example"},"user":{"id":"{{strUser}}","name":"me@example.com"},"pubKeyCredParams":[{"type":"public-key","alg":-8},{"type":"public-key","alg":-7}]{{strMore}}}""";
+	string Get(string strRp, string strMore = "") => $$"""{"challenge":"{{strChallenge}}","rpId":"{{strRp}}"{{strMore}}}""";
+	const string AppOrigin = "android:apk-key-hash:abc";
+	PasskeyRequest? Read(string? str, bool b, string? strOrigin = null, byte[]? pbHash = null) => PasskeyRequest.Read(str, b, strOrigin, AppOrigin, "com.example.app", pbHash);
+
+	Check(Read(Create("example.com"), true, "https://evil.test") == null && Read(Get("com"), false) == null && Read(Get(""), false) == null && Read("{", false) == null && Read(null, true) == null, "refuses another site's, everyone's, and nonsense");
+	Check(Read(Get("example.com"), false, "http://example.com") == null && Read(Get("example.com").Replace(strChallenge, "AAAA"), false) == null, "refuses an unencrypted page and a short challenge");
+	Check(Read(Create("example.com").Replace("-7", "-8"), true)!.CanCreate == false, "refuses an algorithm it can't do");
+
+	PwEntry peLogin = Add(v, "Example", "pw", "https://example.com"); v.Set(peLogin, PwDefs.UserNameField, "me@example.com");
+	PasskeyRequest q = Read(Create("example.com", ""","extensions":{"credProps":true}"""), true, "https://login.example.com")!;
+	Check(q.CanCreate && !q.IsExcluded(v) && q.Homes(v).SequenceEqual([peLogin]), "offers the login it belongs to");
+	var o = System.Text.Json.Nodes.JsonNode.Parse(q.Create(v, peLogin))!;
+	Check(Passkey.HasPasskey(peLogin) && Secrets.ReadPassword(peLogin) == "pw" && peLogin.History.UCount == 1, "goes into it");
+	byte[] pbSpki = WebAuthn.FromB64Url((string?)o["response"]!["publicKey"])!;
+	string strId = (string)o["id"]!;
+	Check(Read(Create("example.com", $$""","excludeCredentials":[{"type":"public-key","id":"{{strId}}"}]"""), true)!.IsExcluded(v), "the site knows it already");
+
+	bool Verify(string strAnswer, byte[]? pbHash)
+	{
+		var a = System.Text.Json.Nodes.JsonNode.Parse(strAnswer)!["response"]!;
+		byte[] F(string str) => WebAuthn.FromB64Url((string?)a[str])!;
+		using var ec = System.Security.Cryptography.ECDsa.Create(); ec.ImportSubjectPublicKeyInfo(pbSpki, out _);
+		byte[] pbSigned = [.. F("authenticatorData"), .. pbHash ?? System.Security.Cryptography.SHA256.HashData(F("clientDataJSON"))];
+		return ec.VerifyData(pbSigned, F("signature"), System.Security.Cryptography.HashAlgorithmName.SHA256, System.Security.Cryptography.DSASignatureFormat.Rfc3279DerSequence);
+	}
+	q = Read(Get("example.com"), false)!;
+	Passkey k = q.Find(v).Single();
+	string strApp = q.Sign(k);
+	Check(Verify(strApp, null) && System.Text.Encoding.UTF8.GetString(WebAuthn.FromB64Url((string?)System.Text.Json.Nodes.JsonNode.Parse(strApp)!["response"]!["clientDataJSON"])!).Contains(AppOrigin), "signs in to an app, which is named in what's signed");
+	byte[] pbBrowser = Enumerable.Range(0, 32).Select(i => (byte)i).ToArray();
+	Check(Verify(Read(Get("example.com"), false, "https://example.com", pbBrowser)!.Sign(k), pbBrowser), "signs in to a website, for the browser's own data");
+	Check(Verify(Read(Get("example.com"), false, null, pbBrowser)!.Sign(k), null), "an app can't have just anything signed");
+	Check(Read(Get("example.org"), false)!.Find(v).Count == 0 && Read(Get("example.com", ""","allowCredentials":[{"type":"public-key","id":"AAAA"}]"""), false)!.Find(v).Count == 0 &&
+		Read(Get("example.com", $$""","allowCredentials":[{"type":"public-key","id":"{{strId}}"}]"""), false)!.Find(v).Count == 1, "only the site's own, and those it asks for");
+	Read(Create("other.example"), true)!.Create(v, null);
+	Check(v.Entries().Count == 2 && Passkey.HasPasskey(v.Entries()[1]), "or into a new entry");
+	await v.SaveAsync(); await v.CloseAsync();
+	v = OpenVault.Open(l, l.Current!, r, Key());
+	Check(Verify(Read(Get("example.com"), false)!.Sign(Read(Get("example.com"), false)!.Find(v).Single()), null), "still works after opening the file again");
+	Check(v.Duplicate(v.Entries()[0]) is var peCopy && !Passkey.HasPasskey(peCopy), "a copy leaves the passkey out");
+});
+
+await Test("who a one-time code is for", async () =>
+{
+	await Task.CompletedTask;
+	Check(OtpAddress.Names("otpauth://totp/GitHub:me%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=GitHub") == ("GitHub", "me@example.com"), "both");
+	Check(OtpAddress.Names("otpauth://totp/Big%20Bank%3Ame+shop@example.com?secret=A") == ("Big Bank", "me+shop@example.com"), "in the label only: " + OtpAddress.Names("otpauth://totp/Big%20Bank%3Ame+shop@example.com?secret=A"));
+	Check(OtpAddress.Names("otpauth://totp/me?issuer=Big+Bank&secret=A") == ("Big Bank", "me"), "in the query");
+	Check(OtpAddress.Names("otpauth://totp/?secret=A") == ("", "") && OtpAddress.Names("nonsense") == ("", ""), "nobody");
+	Check(!OtpAddress.Names("otpauth://totp/a%E2%80%AEb?secret=A").User.Contains('\u202e'), "nothing that turns text around");
+});
+
+await Test("password options", async () =>
+{
+	await Task.CompletedTask;
+	var o = new EasyPassword.Options { Length = 40, Upper = false, Symbols = false };
+	string str = EasyPassword.Random(o);
+	Check(str.Length == 40 && str.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c)), "only what's asked for");
+	Check(EasyPassword.Random(new EasyPassword.Options { Length = 8, Upper = false, Lower = false, Digits = false, Symbols = false }).Length == 8, "nothing chosen: letters");
+	// The bytes of an attachment are wiped after it's added, shown or saved
+	var d = new EntryDraft(null, new PwGroup(true, true));
+	byte[] pb = [1, 2, 3];
+	d.AddFile("x", pb); Array.Clear(pb);
+	byte[] pbOut = d.Files[0].Data.ReadData(); Array.Clear(pbOut);
+	Check(d.Files[0].Data.ReadData().SequenceEqual(new byte[] { 1, 2, 3 }), "an attachment keeps its own bytes");
+	var pbPlain = new ProtectedBinary(false, new byte[] { 4, 5 });
+	Array.Clear(pbPlain.ReadData());
+	Check(pbPlain.ReadData().SequenceEqual(new byte[] { 4, 5 }), "one that isn't protected in memory, too");
 });
 
 await Test("quick unlock", async () =>
@@ -257,5 +442,5 @@ sealed class Bounds : SvgPath.ISink
 namespace Lockwren.Services
 {
 	/// <summary>In place of the phone's drawing.</summary>
-	public sealed class EntryIcon { internal static EntryIcon FromLines(string strPath) => new(); }
+	public sealed class EntryIcon { internal static EntryIcon FromLines(string strPath) => new(); internal static EntryIcon FromPath(string strPath, string strColor) => new(); }
 }

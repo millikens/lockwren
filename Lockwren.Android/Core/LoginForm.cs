@@ -23,20 +23,6 @@ internal sealed record LoginTarget(string App, string? Url)
 	/// <summary>How KeePass apps on Android write down which app an entry is for.</summary>
 	public string Address => Url ?? "androidapp://" + App;
 	public string Name => Url != null ? BrowserUrl.Host(Url) ?? Url : App;
-
-	/// <summary>Any app can claim to show any website, and would then be
-	/// offered its login. So that's believed only of browsers. (This goes by
-	/// the app's name; a release should check who signed it too.)</summary>
-	private static readonly HashSet<string> g_browsers = new(StringComparer.Ordinal)
-	{
-		"com.android.chrome", "com.chrome.beta", "com.chrome.dev", "com.chrome.canary", "org.chromium.chrome",
-		"org.mozilla.firefox", "org.mozilla.firefox_beta", "org.mozilla.fenix", "org.mozilla.focus", "org.mozilla.klar",
-		"com.microsoft.emmx", "com.brave.browser", "com.brave.browser_beta", "com.sec.android.app.sbrowser", "com.sec.android.app.sbrowser.beta",
-		"com.opera.browser", "com.opera.mini.native", "com.opera.gx", "com.vivaldi.browser", "com.duckduckgo.mobile.android",
-		"com.kiwibrowser.browser", "org.torproject.torbrowser", "org.cromite.cromite", "app.vanadium.browser", "com.ecosia.android"
-	};
-
-	public static bool IsBrowser(string strApp) => g_browsers.Contains(strApp);
 }
 
 /// <summary>The sign-in fields among those on a screen.</summary>
@@ -66,12 +52,12 @@ internal sealed class LoginForm
 		string? strUrl = null;
 		if(!string.IsNullOrEmpty(f.Domain))
 		{
-			if(!LoginTarget.IsBrowser(strApp)) return null; // An app showing a website: neither can be trusted to say which
+			if(!Browsers.IsTrusted(strApp)) return null; // An app showing a website: neither can be trusted to say which
 			// Not every browser says whether the page is encrypted; those that do are believed
 			strUrl = (f.Scheme is "http" ? "http://" : "https://") + f.Domain;
 			if(BrowserUrl.Host(strUrl) == null) return null;
 		}
-		else if(LoginTarget.IsBrowser(strApp)) return null; // Its own address bar and settings
+		else if(Browsers.HasName(strApp)) return null; // Its own address bar and settings
 		return new LoginForm { Username = user, Password = pass, Target = new LoginTarget(strApp, strUrl) };
 	}
 

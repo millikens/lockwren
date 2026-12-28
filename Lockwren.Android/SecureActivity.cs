@@ -20,9 +20,12 @@ public abstract class SecureActivity : Activity
 	protected override void OnCreate(Bundle? savedInstanceState)
 	{
 		base.OnCreate(savedInstanceState);
-		Window!.AddFlags(WindowManagerFlags.Secure);
+		Protect();
 		U = new Ui(this);
 	}
+
+	/// <summary>Keeps this window out of screenshots, unless the user allows them.</summary>
+	protected void Protect() => Window!.SetFlags(Session.Settings.ProtectFromCapture ? WindowManagerFlags.Secure : 0, WindowManagerFlags.Secure);
 
 	public override void OnUserInteraction() { base.OnUserInteraction(); Session.Used(); }
 
@@ -164,10 +167,10 @@ public abstract class SecureActivity : Activity
 		catch(Exception) { } // The master password works all the same
 	}
 
-	private protected async Task WaitingAsync(Func<Task> f)
+	private protected async Task WaitingAsync(Func<Task> f, string? strText = null)
 	{
 		var bar = new ProgressBar(this) { Indeterminate = true };
-		LinearLayout l = U.Pad(U.Row(16, bar, U.Label(T("Unlocking…"), 17)), 24, 14, 24, 10);
+		LinearLayout l = U.Pad(U.Row(16, bar, U.Label(strText ?? T("Unlocking…"), 17)), 24, 14, 24, 10);
 		Sheet s = ShowSheet(l);
 		s.SetCancelable(false);
 		try { await f(); }
@@ -192,10 +195,39 @@ public abstract class SecureActivity : Activity
 
 	// ---- Lists --------------------------------------------------------------
 
+	/// <summary>A list to choose an entry from, with a search box below it.</summary>
+	/// <param name="first">Shown before anything is typed, if there are any.</param>
+	private protected (ListView List, View Search) EntryList(OpenVault v, List<PwEntry> first, Action<PwEntry> f)
+	{
+		List<PwEntry> all = v.Entries();
+		var list = new ListView(this) { Divider = null };
+		var adapter = new Entries(this, U, f, null) { Database = v.Database, Shown = first.Count > 0 ? first : all };
+		list.Adapter = adapter;
+		list.LayoutParameters = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, U.Dp(Math.Min(5, Math.Max(1, adapter.Shown.Count)) * 66));
+		KeepScrolling(list);
+		Ui.Input search = U.TextBox(T("Search all entries"));
+		search.Box.TextChanged += (_, _) =>
+		{
+			string str = search.Text.Trim();
+			adapter.Shown = str.Length > 0 ? all.Where(pe => OpenVault.Matches(pe, str)).ToList() : first.Count > 0 ? first : all;
+			adapter.NotifyDataSetChanged();
+		};
+		return (list, search.View);
+	}
+
+	/// <summary>A panel scrolls too, and would take a list's own scrolling away.</summary>
+	private protected static void KeepScrolling(AbsListView l)
+	{
+		l.NestedScrollingEnabled = true;
+		l.Touch += (_, a) => { l.Parent?.RequestDisallowInterceptTouchEvent(true); a.Handled = false; };
+	}
+
 	private protected sealed class Entries(Activity a, Ui u, Action<PwEntry> fOpen, Action<PwEntry>? fCopy) : BaseAdapter<PwEntry>
 	{
 		public PwDatabase? Database;
 		public List<PwEntry> Shown = new();
+		/// <summary>The one that's open beside the list.</summary>
+		public PwEntry? Current;
 		public override PwEntry this[int position] => Shown[position];
 		public override int Count => Shown.Count;
 		public override long GetItemId(int position) => position;
@@ -228,6 +260,7 @@ public abstract class SecureActivity : Activity
 				convertView = l;
 			}
 			r.Entry = pe;
+			convertView!.Background = pe == Current ? new Android.Graphics.Drawables.ColorDrawable(u.Info) : null;
 			string strTitle = OpenVault.Title(pe), strUser = OpenVault.User(pe);
 			if(strTitle.Length == 0) strTitle = T("(no name)");
 			r.Title.Text = strTitle;

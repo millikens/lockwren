@@ -40,6 +40,8 @@ internal sealed class VaultInfo
 internal sealed class VaultList
 {
 	public List<VaultInfo> Files { get; set; } = new();
+	/// <summary>The list shows what was changed last first.</summary>
+	public bool SortByDate { get; set; }
 	private string m_strDir = "";
 
 	public static VaultList Load(string strDir)
@@ -76,7 +78,7 @@ internal sealed class VaultList
 /// is offline, or that fails halfway, can't lose a change: it's still here
 /// and is sent the next time.
 /// </summary>
-internal sealed class OpenVault
+internal sealed partial class OpenVault
 {
 	public PwDatabase Database { get; }
 	public VaultInfo Info { get; }
@@ -243,7 +245,7 @@ internal sealed class OpenVault
 			{
 				byte[] pb = m_remote.Read();
 				WriteWhole(strTemp, pb);
-				pdOther.Open(IOConnectionInfo.FromPath(strTemp), Database.MasterKey, null);
+				OpenOther(pdOther, strTemp);
 				DatabaseImport.CheckDepth(pdOther.RootGroup);
 				return Hash(pb);
 			});
@@ -283,6 +285,7 @@ internal sealed class OpenVault
 	public static bool IsIn(PwEntry pe, PwGroup? pg) => pg != null && (pe.ParentGroup == pg || pe.ParentGroup?.IsContainedIn(pg) == true);
 
 	/// <summary>All entries but those in the recycle bin, by title.</summary>
+	/// <remarks>The list can show them by date instead; see VaultList.SortByDate.</remarks>
 	public List<PwEntry> Entries()
 	{
 		PwGroup? pgBin = Bin(Database);
@@ -327,7 +330,7 @@ internal sealed class OpenVault
 
 	public static bool Matches(PwEntry pe, string strSearch)
 	{
-		string str = $"{Title(pe)}\n{User(pe)}\n{Url(pe)}\n{pe.ParentGroup?.Name}\n{string.Join(' ', pe.Tags)}";
+		string str = $"{Title(pe)}\n{User(pe)}\n{Url(pe)}\n{pe.Strings.ReadSafe(PwDefs.NotesField)}\n{pe.ParentGroup?.GetFullPath(" ", false)}\n{string.Join(' ', pe.Tags)}";
 		return strSearch.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(s => str.Contains(s, StringComparison.CurrentCultureIgnoreCase));
 	}
 
@@ -341,21 +344,4 @@ internal sealed class OpenVault
 
 	public void Set(PwEntry pe, string strField, string strValue) =>
 		pe.Strings.Set(strField, Secrets.Protect(Database.MemoryProtection.GetProtection(strField), strValue));
-
-	/// <summary>Moves an entry to the recycle bin, or deletes it if there's none.</summary>
-	public void Delete(PwEntry pe)
-	{
-		pe.ParentGroup?.Entries.Remove(pe);
-		if(!Database.RecycleBinEnabled) { Database.DeletedObjects.Add(new PwDeletedObject(pe.Uuid, DateTime.UtcNow)); return; }
-		PwGroup? pg = Bin(Database);
-		if(pg == null)
-		{
-			pg = new PwGroup(true, true, T("Recycle Bin"), PwIcon.TrashBin) { EnableAutoType = false, EnableSearching = false, IsExpanded = false };
-			Database.RootGroup.AddGroup(pg, true);
-			Database.RecycleBinUuid = pg.Uuid;
-			Database.RecycleBinChanged = DateTime.UtcNow;
-		}
-		pg.AddEntry(pe, true, true);
-		pe.Touch(false);
-	}
 }
