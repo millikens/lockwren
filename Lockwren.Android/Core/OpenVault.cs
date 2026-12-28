@@ -34,6 +34,9 @@ internal sealed class VaultInfo
 	/// <summary>The copy here has changes the user's file doesn't have yet.</summary>
 	public bool Unsaved { get; set; }
 	public DateTime Opened { get; set; }
+	/// <summary>The databases opened beside this one last time, by ID. Never
+	/// changed in place: a save on another thread may be reading it.</summary>
+	public List<string> Beside { get; set; } = new();
 }
 
 /// <summary>The databases used on this phone, the last one first.</summary>
@@ -43,6 +46,7 @@ internal sealed class VaultList
 	/// <summary>The list shows what was changed last first.</summary>
 	public bool SortByDate { get; set; }
 	private string m_strDir = "";
+	private readonly object m_oLock = new(); // Several databases save at once
 
 	public static VaultList Load(string strDir)
 	{
@@ -55,19 +59,26 @@ internal sealed class VaultList
 		return l;
 	}
 
-	public void Save() => OpenVault.WriteWhole(Path.Combine(m_strDir, "files.json"), JsonSerializer.SerializeToUtf8Bytes(this));
+	public void Save() { lock(m_oLock) OpenVault.WriteWhole(Path.Combine(m_strDir, "files.json"), JsonSerializer.SerializeToUtf8Bytes(this)); }
 
 	/// <summary>The copy kept in the app's own folder: encrypted, like the file itself.</summary>
 	public string CopyOf(VaultInfo f) => Path.Combine(m_strDir, f.Id + ".kdbx");
 
 	public VaultInfo? Current => Files.FirstOrDefault();
 
-	public void MakeCurrent(VaultInfo f) { Files.Remove(f); Files.Insert(0, f); Save(); }
+	public void MakeCurrent(VaultInfo f) { lock(m_oLock) { Files.Remove(f); Files.Insert(0, f); Save(); } }
+
+	/// <summary>Notes a database opened beside the current one, which stays first.</summary>
+	public void AddBeside(VaultInfo f) { lock(m_oLock) { if(!Files.Contains(f)) Files.Insert(Math.Min(1, Files.Count), f); Save(); } }
 
 	public void Forget(VaultInfo f)
 	{
-		Files.Remove(f);
-		Save();
+		lock(m_oLock)
+		{
+			Files.Remove(f);
+			foreach(VaultInfo x in Files) if(x.Beside.Contains(f.Id)) x.Beside = x.Beside.Where(s => s != f.Id).ToList();
+			Save();
+		}
 		foreach(string str in new[] { CopyOf(f), CopyOf(f) + ".prev" }) try { File.Delete(str); } catch(IOException) { }
 	}
 }
@@ -133,7 +144,8 @@ internal sealed partial class OpenVault
 	/// <summary>Opens the database. Slow; not for the UI's thread.</summary>
 	/// <param name="fAllow">Asked, with how hard the file is to unlock, before
 	/// that begins: it can't be stopped after.</param>
-	public static OpenVault Open(VaultList l, VaultInfo f, IRemoteFile r, CompositeKey key, Func<KdfCost.Cost, bool>? fAllow = null)
+	/// <param name="bBeside">Opened beside the current one, rather than in its place.</param>
+	public static OpenVault Open(VaultList l, VaultInfo f, IRemoteFile r, CompositeKey key, Func<KdfCost.Cost, bool>? fAllow = null, bool bBeside = false)
 	{
 		(bool bRead, bool bConflict) = Fetch(l, f, r);
 		string strCopy = l.CopyOf(f);
@@ -152,12 +164,12 @@ internal sealed partial class OpenVault
 		}
 		DatabaseFile.UseSafeSaves(pd);
 		f.Opened = DateTime.UtcNow;
-		l.MakeCurrent(f);
+		if(bBeside) l.AddBeside(f); else l.MakeCurrent(f);
 		return new OpenVault(pd, f, l, r) { FromCopy = !bRead || bOldCopy, Conflict = bConflict, m_pbCopyHash = DatabaseFile.HashAtOpen(pd) };
 	}
 
 	/// <summary>Makes a new database in a file just created. Slow.</summary>
-	public static OpenVault Create(VaultList l, VaultInfo f, IRemoteFile r, CompositeKey key)
+	public static OpenVault Create(VaultList l, VaultInfo f, IRemoteFile r, CompositeKey key, bool bBeside = false)
 	{
 		f.BaseHash = Hash(r.Read());
 		var pd = new PwDatabase();
@@ -171,7 +183,7 @@ internal sealed partial class OpenVault
 		pd.Save(null);
 		f.Unsaved = true;
 		f.Opened = DateTime.UtcNow;
-		l.MakeCurrent(f);
+		if(bBeside) l.AddBeside(f); else l.MakeCurrent(f);
 		var v = new OpenVault(pd, f, l, r) { m_pbCopyHash = pd.HashOfFileOnDisk };
 		v.Send();
 		return v;
@@ -283,6 +295,9 @@ internal sealed partial class OpenVault
 
 	public static PwGroup? Bin(PwDatabase pd) => pd.RecycleBinEnabled ? pd.RootGroup.FindGroup(pd.RecycleBinUuid, true) : null;
 	public static bool IsIn(PwEntry pe, PwGroup? pg) => pg != null && (pe.ParentGroup == pg || pe.ParentGroup?.IsContainedIn(pg) == true);
+
+	/// <summary>What to call it: its own name, or its file's.</summary>
+	public string Name => Database.Name.Length > 0 ? Database.Name : Path.GetFileNameWithoutExtension(Info.Name);
 
 	/// <summary>All entries but those in the recycle bin, by title.</summary>
 	/// <remarks>The list can show them by date instead; see VaultList.SortByDate.</remarks>

@@ -23,6 +23,18 @@ internal static class EasyPassword
 		return $"{v[0]}-{v[1]}-{RandomNumberGenerator.GetInt32(10, 100)}-{v[2]}-{v[3]}";
 	}
 
+	public const int FewestWords = 5, MostWords = 12;
+
+	/// <summary>Real words, such as "Harbor-violin-47-cactus-…". Each adds
+	/// more than 10 bits, and the number 6.</summary>
+	public static string RealWords(int nWords)
+	{
+		var l = Enumerable.Range(0, Math.Clamp(nWords, FewestWords, MostWords)).Select(_ => WordList.All[RandomNumberGenerator.GetInt32(WordList.All.Length)]).ToList();
+		l[0] = char.ToUpperInvariant(l[0][0]) + l[0][1..];
+		l.Insert(2, RandomNumberGenerator.GetInt32(10, 100).ToString(System.Globalization.CultureInfo.InvariantCulture));
+		return string.Join('-', l);
+	}
+
 	/// <summary>What a random password is made of.</summary>
 	public sealed class Options { public int Length = 20; public bool Upper = true, Lower = true, Digits = true, Symbols = true, NoLookAlikes = true; }
 

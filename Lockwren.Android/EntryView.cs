@@ -20,7 +20,7 @@ public sealed partial class MainActivity
 
 	private void ShowEntry(PwEntry pe)
 	{
-		if(Session.Vault is not OpenVault v) return;
+		if(Session.VaultOf(pe) is not OpenVault v) return;
 		Fresh();
 		m_entry = pe; m_fChanged = null;
 		if(IsWide && m_entries != null) { m_entries.Current = pe; m_entries.NotifyDataSetChanged(); }
@@ -182,14 +182,12 @@ public sealed partial class MainActivity
 		// ---- The top, and the card partly over it
 		string strWhere = pe.ParentGroup?.GetFullPath(" · ", false) ?? "";
 		if(strWhere.Length == 0) strWhere = TitleOf(v.Database.RootGroup);
+		else if(Session.Vaults.Count > 1) strWhere = v.Name + " · " + strWhere;
 		TextView name = U.Heading(strTitle.Length > 0 ? strTitle : T("(no name)"), 27);
 		name.SetTextColor(Color.White);
 		const int Over = 84;
 		LinearLayout hero = U.Pad(U.Row(18, U.Badge(icon, strTitle, 72, head), Ui.Wide(U.Column(2, name, U.Label(strWhere, 15, Color.White)))), 24, 10, 24, Over + 24);
-		var back = new Android.Graphics.Drawables.GradientDrawable();
-		float r = U.Dp(36);
-		back.SetColor(head); back.SetCornerRadii([0, 0, 0, 0, r, r, r, r]);
-		hero.Background = back;
+		hero.Background = Ui.Hero(head, U.Dp(36));
 		LinearLayout body = U.Column(0, hero);
 		body.AddView(card, new LinearLayout.LayoutParams(MatchParent, WrapContent) { TopMargin = -U.Dp(Over), LeftMargin = U.Dp(16), RightMargin = U.Dp(16) });
 		Add(body, rest);
@@ -251,7 +249,21 @@ public sealed partial class MainActivity
 				SaveThen(v, () => { RefreshList(); ShowEntry(peNew); });
 				Say(Passkey.HasPasskey(pe) ? T("This is the copy. The passkey stays with the first one.") : T("This is the copy."));
 			});
-			Add("folder", T("Move to another group"), () => PickGroup(v, pe.ParentGroup, pg => { v.Move(pe, pg); SaveThen(v, () => { RefreshList(); ShowEntry(pe); }); }));
+			Add("folder", T("Move to another group"), () => PickGroup([v], pe.ParentGroup, pg =>
+			{
+				if(pg == pe.ParentGroup) return;
+				v.Move(pe, pg);
+				SaveThen(v, () => { RefreshList(); ShowEntry(pe); });
+				SayUndo(v, T("Moved “{0}” to {1}.", LockwrenAutofill.Title(pe), TitleOf(pg)));
+			}));
+			List<OpenVault> others = Session.Vaults.Where(x => x != v).ToList();
+			if(others.Count > 0) Add("database", T("Copy to another database"), () => PickGroup(others, null, pg =>
+			{
+				if(Session.VaultOf(pg) is not OpenVault to || !Session.IsOpen(v)) return;
+				PwEntry peNew = v.CopyTo(pe, to, pg);
+				SaveThen(to, () => { RefreshList(); ShowEntry(peNew); });
+				SayUndo(to, T("Copied “{0}” to {1}.", LockwrenAutofill.Title(pe), pg == to.Database.RootGroup ? to.Name : T("{0} in {1}", TitleOf(pg), to.Name)));
+			}, null, T("Copy to another database")));
 		}
 		Add("history", T("History"), () => ShowHistory(v, pe));
 		Add("trash", v.IsDeletePermanent(pe) ? T("Delete for good") : T("Delete"), () => DeleteEntry(v, pe));
@@ -262,16 +274,17 @@ public sealed partial class MainActivity
 	{
 		bool bGone = v.IsDeletePermanent(pe);
 		string strText = !bGone ? T("It goes to the recycle bin.") : v.IsRecycled(pe) ? T("That can’t be undone.") : T("This file has no recycle bin, so it can’t be brought back.");
-		if(await AskAsync(T("Delete {0}?", LockwrenAutofill.Title(pe)), strText, bGone ? T("Delete for good") : T("Delete"), T("Cancel")) != 0 || v != Session.Vault) return;
+		if(await AskAsync(T("Delete {0}?", LockwrenAutofill.Title(pe)), strText, bGone ? T("Delete for good") : T("Delete"), T("Cancel")) != 0 || !Session.IsOpen(v)) return;
 		v.Delete(pe);
 		SaveThen(v, ShowMain);
+		SayUndo(v, bGone ? T("Deleted “{0}”.", LockwrenAutofill.Title(pe)) : T("Moved “{0}” to the recycle bin.", LockwrenAutofill.Title(pe)));
 	});
 
 	private void RestoreEntry(OpenVault v, PwEntry pe)
 	{
 		PwGroup pg = v.Restore(pe);
 		SaveThen(v, () => { RefreshList(); ShowEntry(pe); });
-		Say(T("Restored to {0}", TitleOf(pg)));
+		SayUndo(v, T("Restored to {0}", TitleOf(pg)));
 	}
 
 	// ---- Attachments -------------------------------------------------------------
@@ -322,7 +335,7 @@ public sealed partial class MainActivity
 	private void SaveFile(OpenVault v, string strName, ProtectedBinary pb) => Run(async () =>
 	{
 		if(await AskAsync(T("Save a copy"), T("The copy isn’t encrypted: other apps and people with this phone can read it."), T("Choose where to keep it"), T("Cancel")) != 0) return;
-		if(await PickAsync(Intent.ActionCreateDocument, SafeFileName(strName)) is not Android.Net.Uri uri || v != Session.Vault) return;
+		if(await PickAsync(Intent.ActionCreateDocument, SafeFileName(strName)) is not Android.Net.Uri uri || !Session.IsOpen(v)) return;
 		byte[] pbData = pb.ReadData();
 		try { await Task.Run(() => new PhoneFile(this, uri.ToString()!).Write(pbData)); }
 		finally { Array.Clear(pbData); }

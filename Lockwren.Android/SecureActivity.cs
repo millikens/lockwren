@@ -17,6 +17,14 @@ public abstract class SecureActivity : Activity
 	private protected Ui U = null!;
 	private protected Sheet? m_sheet;
 
+	protected override void AttachBaseContext(Context? @base)
+	{
+		base.AttachBaseContext(@base);
+		// From Android 12 on, the phone does this for the whole app
+		if(OperatingSystem.IsAndroidVersionAtLeast(31) || Session.Settings.Theme is not ("Light" or "Dark")) return;
+		ApplyOverrideConfiguration(new Android.Content.Res.Configuration { UiMode = Session.Settings.Theme == "Dark" ? Android.Content.Res.UiMode.NightYes : Android.Content.Res.UiMode.NightNo });
+	}
+
 	protected override void OnCreate(Bundle? savedInstanceState)
 	{
 		base.OnCreate(savedInstanceState);
@@ -85,8 +93,10 @@ public abstract class SecureActivity : Activity
 	/// <summary>Unlocks the current database, by fingerprint if that's set up
 	/// and otherwise by the master password. False if the user gave up.</summary>
 	/// <param name="strFor">What for, such as a website, or null.</param>
-	private protected async Task<bool> UnlockAsync(VaultInfo f, bool bFingerprint = true, string? strFor = null)
+	/// <param name="bBeside">Beside those that are open, rather than in their place.</param>
+	private protected async Task<bool> UnlockAsync(VaultInfo f, bool bFingerprint = true, string? strFor = null, bool bBeside = false)
 	{
+		Task Open(Func<CompositeKey> fKey) => bBeside ? Session.OpenBesideAsync(f, fKey, Allow) : Session.OpenAsync(f, fKey, Allow);
 		if(bFingerprint && Session.CanUseFingerprint(f))
 		{
 			try
@@ -94,7 +104,7 @@ public abstract class SecureActivity : Activity
 				Fingerprint.Host = this;
 				Fingerprint.Purpose = strFor != null ? T("To fill in {0}", strFor) : f.Name;
 				CompositeKey key = await QuickUnlock.UnlockAsync(Session.Files.CopyOf(f), 0);
-				await WaitingAsync(() => Session.OpenAsync(f, () => key, Allow));
+				await WaitingAsync(() => Open(() => key));
 				return true;
 			}
 			catch(QuickUnlockCancelledException) { } // On to the master password
@@ -102,10 +112,10 @@ public abstract class SecureActivity : Activity
 			catch(InvalidCompositeKeyException) { QuickUnlock.Forget(Session.Files.CopyOf(f)); Say(T("The master password was changed somewhere else. Enter the new one.")); }
 			finally { Fingerprint.Host = null; }
 		}
-		return await AskPasswordAsync(f, strFor);
+		return await AskPasswordAsync(f, strFor, bBeside, Open);
 	}
 
-	private Task<bool> AskPasswordAsync(VaultInfo f, string? strFor)
+	private Task<bool> AskPasswordAsync(VaultInfo f, string? strFor, bool bBeside, Func<Func<CompositeKey>, Task> fOpen)
 	{
 		var tcs = new TaskCompletionSource<bool>();
 		Ui.Input box = U.PasswordBox(T("Master password"));
@@ -114,6 +124,11 @@ public abstract class SecureActivity : Activity
 		error.AccessibilityLiveRegion = AccessibilityLiveRegion.Polite;
 		TextView button = null!;
 		bool bBusy = false;
+		// Beside another one: whether that one is to open it from now on, or
+		// already does and may have an old password
+		OpenVault? home = bBeside ? Session.Vault : null;
+		OpensWith.Target? target = home != null ? Session.Targets().FirstOrDefault(t => t.File == f) : null;
+		CheckBox? with = home != null && target == null && OpensWith.CanAdd(home, f, Session.Files.Files) ? U.Check(T("Open it with {0} from now on", home.Name), false) : null;
 		async void Try()
 		{
 			if(bBusy) return;
@@ -124,10 +139,14 @@ public abstract class SecureActivity : Activity
 			try
 			{
 				CompositeKey? key = null;
-				await Session.OpenAsync(f, () => key = Session.MakeKey(strPassword, f), Allow);
+				await fOpen(() => key = Session.MakeKey(strPassword, f));
 				CloseSheet();
-				Remember(f, key!);
+				if(key != null) Remember(f, key);
 				tcs.TrySetResult(true);
+				if(home == null || !Session.IsOpen(home) || strPassword.Length == 0) return;
+				try { await KeepAsync(home, f, target, strPassword, with?.Checked == true); }
+				catch(Exception ex) { Say(ex.Message); }
+				return;
 			}
 			catch(System.OperationCanceledException) { tcs.TrySetResult(false); }
 			catch(Exception ex)
@@ -142,7 +161,10 @@ public abstract class SecureActivity : Activity
 		button = U.Button(T("Unlock"), Ui.Kind.Primary, Try);
 		box.Box.ImeOptions = (Android.Views.InputMethods.ImeAction)((int)Android.Views.InputMethods.ImeAction.Done | (int)Android.Views.InputMethods.ImeFlags.NoPersonalizedLearning);
 		box.Box.EditorAction += (_, a) => { a.Handled = true; Try(); };
-		LinearLayout l = U.Column(14, SheetHead(T("Unlock Lockwren"), strFor != null ? T("To fill in {0}", strFor) : f.Name), box.View, error, button);
+		View head = home == null ? SheetHead(T("Unlock Lockwren"), strFor != null ? T("To fill in {0}", strFor) : f.Name) :
+			SheetHead(T("Unlock {0}", f.Name), Session.Problems.GetValueOrDefault(f) ?? T("It's locked. Enter its master password to open it beside {0}.", home.Name));
+		LinearLayout l = U.Column(14, head, box.View, error, button);
+		if(with != null) l.AddView(U.Column(0, with, U.Label(T("Its master password is then kept in {0}, for this phone. Whoever opens {0} here gets into both.", home!.Name), 14, U.Subtle)), 3);
 		if(this is MainActivity main)
 		{
 			TextView key = null!;
@@ -158,6 +180,19 @@ public abstract class SecureActivity : Activity
 		ShowSheet(U.Pad(l, 24, 10, 24, 0), () => tcs.TrySetResult(false));
 		U.ShowKeyboard(box.Box);
 		return tcs.Task;
+	}
+
+	/// <summary>Writes into the first database how to open another one with it.</summary>
+	private protected static async Task KeepAsync(OpenVault home, VaultInfo f, OpensWith.Target? target, string strPassword, bool bAdd)
+	{
+		if(target != null)
+		{
+			if(Secrets.ReadPassword(target.Entry) == strPassword) return;
+			home.Change(target.Entry, pe => home.Set(pe, PwDefs.PasswordField, strPassword));
+		}
+		else if(bAdd) OpensWith.Add(home, f, Session.VaultFor(f)?.Name ?? f.Name, strPassword, Session.Device);
+		else return;
+		await home.SaveAsync();
 	}
 
 	/// <summary>Keeps the key for next time, if fingerprint unlock is on.</summary>
@@ -179,11 +214,9 @@ public abstract class SecureActivity : Activity
 
 	/// <summary>A file can ask for more memory or time than a phone has, and
 	/// unlocking can't be stopped once it's begun. Called off the UI's thread.</summary>
-	private bool Allow(KdfCost.Cost c)
+	private protected bool Allow(KdfCost.Cost c)
 	{
-		var mi = new ActivityManager.MemoryInfo();
-		((ActivityManager)GetSystemService(ActivityService)!).GetMemoryInfo(mi);
-		if(c.Memory < (ulong)mi.TotalMem / 4 && c.Work < 100) return true;
+		if(Session.IsUsual(c)) return true;
 		var tcs = new TaskCompletionSource<bool>();
 		RunOnUiThread(() => new AlertDialog.Builder(this).SetTitle(T("This could take a long time"))!
 			.SetMessage(c.Memory > 0 ? T("This file asks for {0:N0} MB of memory to check the key, which may be more than this phone can give. Lockwren may close by itself.", c.Memory / (1024 * 1024))
@@ -197,13 +230,13 @@ public abstract class SecureActivity : Activity
 
 	/// <summary>A list to choose an entry from, with a search box below it.</summary>
 	/// <param name="first">Shown before anything is typed, if there are any.</param>
-	private protected (ListView List, View Search) EntryList(OpenVault v, List<PwEntry> first, Action<PwEntry> f)
+	private protected (ListView List, View Search) EntryList(List<PwEntry> first, Action<PwEntry> f)
 	{
-		List<PwEntry> all = v.Entries();
+		List<PwEntry> all = Session.Entries();
 		var list = new ListView(this) { Divider = null };
-		var adapter = new Entries(this, U, f, null) { Database = v.Database, Shown = first.Count > 0 ? first : all };
+		var adapter = new Entries(this, U, f, null) { Shown = first.Count > 0 ? first : all };
 		list.Adapter = adapter;
-		list.LayoutParameters = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, U.Dp(Math.Min(5, Math.Max(1, adapter.Shown.Count)) * 66));
+		list.LayoutParameters = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, U.Dp(Math.Min(5, Math.Max(1, adapter.Shown.Count)) * 72));
 		KeepScrolling(list);
 		Ui.Input search = U.TextBox(T("Search all entries"));
 		search.Box.TextChanged += (_, _) =>
@@ -224,7 +257,7 @@ public abstract class SecureActivity : Activity
 
 	private protected sealed class Entries(Activity a, Ui u, Action<PwEntry> fOpen, Action<PwEntry>? fCopy) : BaseAdapter<PwEntry>
 	{
-		public PwDatabase? Database;
+		private const double Picture = 48;
 		public List<PwEntry> Shown = new();
 		/// <summary>The one that's open beside the list.</summary>
 		public PwEntry? Current;
@@ -234,7 +267,7 @@ public abstract class SecureActivity : Activity
 
 		private sealed class Row : Java.Lang.Object
 		{
-			public required FrameLayout Avatar; public required TextView Title, User; public ImageView? Key; public PwEntry? Entry;
+			public required FrameLayout Avatar; public required TextView Title, User; public required View Main; public ImageView? Key; public PwEntry? Entry; public bool On;
 		}
 
 		public override View GetView(int position, View? convertView, ViewGroup? parent)
@@ -242,40 +275,38 @@ public abstract class SecureActivity : Activity
 			PwEntry pe = Shown[position];
 			if(convertView?.Tag is not Row r)
 			{
-				TextView t = u.Label("", 16, null, true), s = u.Label("", 14, u.Subtle);
+				TextView t = u.Label("", 17, null, true), s = u.Label("", 14, u.Subtle);
 				foreach(TextView v in new[] { t, s }) { v.SetMaxLines(1); v.Ellipsize = Android.Text.TextUtils.TruncateAt.End; }
-				var f = new FrameLayout(a) { ImportantForAccessibility = ImportantForAccessibility.NoHideDescendants, LayoutParameters = new LinearLayout.LayoutParams(u.Dp(40), u.Dp(40)) };
-				r = new Row { Avatar = f, Title = t, User = s };
-				LinearLayout main = u.Pad(u.Row(14, f, Ui.Wide(u.Column(0, t, s))), 20, 10, 8, 10);
-				main.SetMinimumHeight(u.Dp(64));
-				main.Clickable = main.Focusable = true;
-				var tv = new Android.Util.TypedValue();
-				a.Theme!.ResolveAttribute(Android.Resource.Attribute.SelectableItemBackground, tv, true);
-				main.SetBackgroundResource(tv.ResourceId);
+				var f = new FrameLayout(a) { ImportantForAccessibility = ImportantForAccessibility.NoHideDescendants, LayoutParameters = new LinearLayout.LayoutParams(u.Dp(Picture), u.Dp(Picture)) };
+				LinearLayout main = u.Pad(u.Row(14, f, Ui.Wide(u.Column(1, t, s))), 10, 9, 6, 9);
+				main.SetMinimumHeight(u.Dp(68));
+				r = new Row { Avatar = f, Title = t, User = s, Main = main };
 				Row rr = r;
-				main.Click += (_, _) => fOpen(rr.Entry!);
-				LinearLayout l = u.Pad(u.Row(0, Ui.Wide(main)), 0, 0, 8, 0);
+				u.Tap(main, Android.Graphics.Color.Transparent, 20, () => fOpen(rr.Entry!));
+				LinearLayout l = u.Pad(u.Row(0, Ui.Wide(main)), 8, 2, 8, 2);
 				if(fCopy != null) l.AddView(r.Key = u.IconButton("key", "", () => fCopy(rr.Entry!), u.Subtle));
 				l.Tag = r;
 				convertView = l;
 			}
 			r.Entry = pe;
-			convertView!.Background = pe == Current ? new Android.Graphics.Drawables.ColorDrawable(u.Info) : null;
+			if(r.On != (pe == Current)) { r.On = !r.On; u.Recolor(r.Main, r.On ? u.Info : Android.Graphics.Color.Transparent, 20); }
+			OpenVault? vault = Session.VaultOf(pe);
 			string strTitle = OpenVault.Title(pe), strUser = OpenVault.User(pe);
-			if(strTitle.Length == 0) strTitle = T("(no name)");
-			r.Title.Text = strTitle;
+			r.Title.Text = strTitle.Length > 0 ? strTitle : T("(no name)");
 			string? strWarn = !pe.Expires ? null : pe.ExpiryTime <= DateTime.UtcNow ? T("Expired") : OpenVault.IsExpiring(pe) ? N(Math.Max(1, (int)Math.Ceiling((pe.ExpiryTime - DateTime.UtcNow).TotalDays)), "Expires in {0} day", "Expires in {0} days") : null;
 			var sb = new Android.Text.SpannableStringBuilder(strUser.Length > 0 ? strUser : strWarn == null ? T("No username") : "");
-			if(strWarn != null)
+			void Append(string str, Android.Graphics.Color c)
 			{
 				if(sb.Length() > 0) sb.Append(" · ");
 				int i = sb.Length();
-				sb.Append(strWarn);
-				sb.SetSpan(new Android.Text.Style.ForegroundColorSpan(u.Warn), i, sb.Length(), Android.Text.SpanTypes.ExclusiveExclusive);
+				sb.Append(str);
+				sb.SetSpan(new Android.Text.Style.ForegroundColorSpan(c), i, sb.Length(), Android.Text.SpanTypes.ExclusiveExclusive);
 			}
+			if(strWarn != null) Append(strWarn, u.Warn);
+			if(vault != null && Session.HasSeveral) Append(vault.Name, u.Link);
 			r.User.TextFormatted = sb;
-			u.FillAvatar(r.Avatar, Database != null ? EntryIcon.For(Database, pe) : null, strTitle, 40);
-			if(r.Key != null) r.Key.ContentDescription = T("Copy password for {0}", strTitle);
+			u.FillAvatar(r.Avatar, vault != null ? EntryIcon.For(vault.Database, pe) : null, strTitle, Picture);
+			if(r.Key != null) r.Key.ContentDescription = T("Copy password for {0}", r.Title.Text);
 			return convertView!;
 		}
 	}

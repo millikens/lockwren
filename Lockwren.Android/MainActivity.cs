@@ -1,6 +1,7 @@
 using Android.App;
 using Android.Content;
 using Android.Content.PM;
+using UiMode = Android.Content.Res.UiMode;
 using Android.Graphics;
 using Android.OS;
 using Android.Text;
@@ -28,13 +29,17 @@ public sealed partial class MainActivity : SecureActivity
 	private FrameLayout m_root = null!, m_left = null!, m_right = null!;
 	private LinearLayout m_two = null!;
 	private View m_line = null!;
-	private View? m_whole, m_bottom, m_top;
-	private int m_nBottom, m_nTop;
+	private View? m_whole, m_bottom;
+	private int m_nBottom;
 	private bool m_bDarkTop, m_bDetail;
+	/// <summary>The colored part at the top of a screen, which reaches under
+	/// the status bar, and its own padding there.</summary>
+	private (View? View, int Pad) m_topWhole, m_topDetail, m_topList;
 	private Action? m_fBack, m_fListBack;
 	private Action? m_fAgain; // Makes the whole screen again, in other colors
 	private Android.Graphics.Insets m_bars = Android.Graphics.Insets.None!;
 	private int m_nIme;
+	private UiMode m_night;
 
 	private Show m_show;
 	private PwGroup? m_group;
@@ -48,6 +53,7 @@ public sealed partial class MainActivity : SecureActivity
 	protected override void OnCreate(Bundle? savedInstanceState)
 	{
 		base.OnCreate(savedInstanceState);
+		m_night = Resources!.Configuration!.UiMode & UiMode.NightMask;
 		m_root = new FrameLayout(this); m_left = new FrameLayout(this); m_right = new FrameLayout(this); m_line = new View(this);
 		m_two = new LinearLayout(this) { Orientation = Orientation.Horizontal };
 		foreach(View v in new[] { m_left, m_line, m_right }) m_two.AddView(v);
@@ -56,10 +62,11 @@ public sealed partial class MainActivity : SecureActivity
 		SetContentView(m_root);
 		Window!.SetDecorFitsSystemWindows(false);
 		Session.Changed += OnSessionChanged;
+		Session.Listed += OnListed;
 		if(savedInstanceState == null) TakeCode(Intent);
 		ShowStart();
 		if(File.Exists(App.CrashFile)) { m_root.Post(() => Run(ShowCrashAsync)); return; }
-		if(Session.Vault == null && Session.Files.Current is VaultInfo f && Session.CanUseFingerprint(f)) m_root.Post(() => Run(() => UnlockAsync(f)));
+		if(Session.Vault == null && Session.Files.Current is VaultInfo f && Session.CanUseFingerprint(f)) m_root.Post(() => Run(async () => { if(await UnlockAsync(f)) await AfterFirstUnlockAsync(f); }));
 	}
 
 	private async Task ShowCrashAsync()
@@ -69,15 +76,23 @@ public sealed partial class MainActivity : SecureActivity
 		if(await AskAsync(T("Lockwren stopped last time"), str.Length > 1500 ? str[..1500] + "…" : str, T("Copy the details"), T("Close")) == 0) Copy(str, T("Details"));
 	}
 
-	protected override void OnDestroy() { Session.Changed -= OnSessionChanged; m_timer.RemoveCallbacksAndMessages(null); base.OnDestroy(); }
+	protected override void OnDestroy() { Session.Changed -= OnSessionChanged; Session.Listed -= OnListed; m_snack.RemoveCallbacksAndMessages(null); m_timer.RemoveCallbacksAndMessages(null); base.OnDestroy(); }
 
 	protected override void OnResume()
 	{
 		base.OnResume();
-		if(Session.Vault is OpenVault v && v.Info.Unsaved && !v.Conflict) Run(async () => { await v.SendAsync(); if(v == Session.Vault) AfterSave(v); });
+		foreach(OpenVault v in Session.Vaults) if(v.Info.Unsaved && !v.Conflict) Run(async () => { await v.SendAsync(); if(Session.IsOpen(v)) AfterSave(v); });
 	}
 
-	private void OnSessionChanged() => RunOnUiThread(() => { if(IsDestroyed) return; if(Session.Vault == null) CloseSheet(); ShowStart(); });
+	/// <summary>Another database is open beside the first, or was closed.</summary>
+	private void OnListed() => RunOnUiThread(() =>
+	{
+		if(IsDestroyed || Session.Vault == null || m_whole != null) return;
+		if(m_entry is PwEntry pe && Session.VaultOf(pe) == null) { ShowMain(); return; } // It was in that one
+		if(m_strSearch.Length > 0 && m_fFill != null) m_fFill(true); else RefreshList(); // A search goes on
+	});
+
+	private void OnSessionChanged() => RunOnUiThread(() => { if(IsDestroyed) return; if(Session.Vault == null) { CloseSheet(); HideUndo(); } ShowStart(); });
 
 	private void ShowStart()
 	{
@@ -99,12 +114,13 @@ public sealed partial class MainActivity : SecureActivity
 
 	/// <summary>Puts one screen up instead of the list and details. Its bottom
 	/// part, if named, reaches under the navigation bar.</summary>
-	private void SetWhole(View v, Action? fBack, Action fAgain, View? bottom = null, bool bDarkTop = false)
+	private void SetWhole(View v, Action? fBack, Action fAgain, View? bottom = null, bool bDarkTop = false, View? top = null)
 	{
+		HideUndo();
 		CloseDetail();
-		Put(m_left, null); m_list = null;
+		Put(m_left, null); m_list = null; m_topList = default;
 		if(m_whole != null) m_root.RemoveView(m_whole);
-		m_whole = v; m_bottom = bottom; m_nBottom = bottom?.PaddingBottom ?? 0; m_bDarkTop = bDarkTop;
+		m_whole = v; m_bottom = bottom; m_nBottom = bottom?.PaddingBottom ?? 0; m_bDarkTop = bDarkTop; m_topWhole = (top, top?.PaddingTop ?? 0);
 		m_fBack = fBack; m_fListBack = null; m_fAgain = fAgain;
 		m_root.AddView(v, new FrameLayout.LayoutParams(MatchParent, MatchParent));
 		LayOut();
@@ -115,7 +131,7 @@ public sealed partial class MainActivity : SecureActivity
 	{
 		m_timer.RemoveCallbacksAndMessages(null);
 		RemoveWhole();
-		m_bDetail = true; m_fBack = fBack; m_top = top; m_nTop = top?.PaddingTop ?? 0;
+		m_bDetail = true; m_fBack = fBack; m_topDetail = (top, top?.PaddingTop ?? 0);
 		Put(m_right, v);
 		LayOut();
 	}
@@ -123,14 +139,14 @@ public sealed partial class MainActivity : SecureActivity
 	private void CloseDetail()
 	{
 		m_timer.RemoveCallbacksAndMessages(null);
-		m_entry = null; m_fChanged = null; m_bDetail = false; m_fBack = null; m_top = null;
+		m_entry = null; m_fChanged = null; m_bDetail = false; m_fBack = null; m_topDetail = default;
 		Put(m_right, null);
 	}
 
 	private void RemoveWhole()
 	{
 		if(m_whole != null) m_root.RemoveView(m_whole);
-		m_whole = m_bottom = null; m_fAgain = null; m_bDarkTop = false;
+		m_whole = m_bottom = null; m_fAgain = null; m_bDarkTop = false; m_topWhole = default;
 	}
 
 	private void LayOut()
@@ -153,14 +169,15 @@ public sealed partial class MainActivity : SecureActivity
 			Put(m_right, t);
 		}
 		int nLight = (int)WindowInsetsControllerAppearance.LightStatusBars, nNav = (int)WindowInsetsControllerAppearance.LightNavigationBars;
-		Window!.InsetsController?.SetSystemBarsAppearance((U.Dark || m_bDarkTop || IsTopUnder ? 0 : nLight) | (U.Dark ? 0 : nNav), nLight | nNav);
+		Window!.InsetsController?.SetSystemBarsAppearance((U.Dark || m_bDarkTop || IsTopColored ? 0 : nLight) | (U.Dark ? 0 : nNav), nLight | nNav);
 		(GetSystemService(InputMethodService) as Android.Views.InputMethods.InputMethodManager)?.HideSoftInputFromWindow(m_root.WindowToken, 0);
 		Inset();
 		m_root.RequestApplyInsets();
 	}
 
-	// Beside the list, the status bar is over both, so nothing goes under it
-	private bool IsTopUnder => m_top != null && !IsWide;
+	// Where the list and an entry are beside each other the status bar is over
+	// both, so nothing goes under it
+	private bool IsTopColored => m_whole != null ? m_topWhole.View != null : !IsWide && (m_bDetail ? m_topDetail : m_topList).View != null;
 
 	/// <summary>Keeps everything clear of the phone's bars and the keyboard.</summary>
 	private void Inset()
@@ -168,20 +185,29 @@ public sealed partial class MainActivity : SecureActivity
 		int nBottom = m_nIme > 0 ? m_nIme : m_bars.Bottom;
 		if(m_whole != null)
 		{
-			m_whole.SetPadding(m_bars.Left, m_bars.Top, m_bars.Right, m_nIme > 0 ? m_nIme : m_bottom == null ? m_bars.Bottom : 0);
+			m_whole.SetPadding(m_bars.Left, m_topWhole.View != null ? 0 : m_bars.Top, m_bars.Right, m_nIme > 0 ? m_nIme : m_bottom == null ? m_bars.Bottom : 0);
 			m_bottom?.SetPadding(m_bottom.PaddingLeft, m_bottom.PaddingTop, m_bottom.PaddingRight, m_nBottom + (m_nIme > 0 ? 0 : m_bars.Bottom));
 		}
+		int Under((View? View, int Pad) top, bool bUnder)
+		{
+			top.View?.SetPadding(top.View.PaddingLeft, top.Pad + (bUnder ? m_bars.Top : 0), top.View.PaddingRight, top.View.PaddingBottom);
+			return top.View != null && bUnder ? 0 : m_bars.Top;
+		}
+		Under(m_topWhole, true);
 		// The list is at the right in a language written from there
 		bool bWide = IsWide, bMirrored = Resources!.Configuration!.LayoutDirection == Android.Views.LayoutDirection.Rtl;
-		m_left.SetPadding(bWide && bMirrored ? 0 : m_bars.Left, m_bars.Top, bWide && !bMirrored ? 0 : m_bars.Right, nBottom);
-		m_top?.SetPadding(m_top.PaddingLeft, m_nTop + (IsTopUnder ? m_bars.Top : 0), m_top.PaddingRight, m_top.PaddingBottom);
-		m_right.SetPadding(bWide && !bMirrored ? 0 : m_bars.Left, IsTopUnder ? 0 : m_bars.Top, bWide && bMirrored ? 0 : m_bars.Right, nBottom);
+		m_left.SetPadding(bWide && bMirrored ? 0 : m_bars.Left, Under(m_topList, !bWide), bWide && !bMirrored ? 0 : m_bars.Right, nBottom);
+		m_right.SetPadding(bWide && !bMirrored ? 0 : m_bars.Left, Under(m_topDetail, !bWide), bWide && bMirrored ? 0 : m_bars.Right, nBottom);
 	}
 
 	public override void OnConfigurationChanged(Android.Content.Res.Configuration newConfig)
 	{
 		base.OnConfigurationChanged(newConfig);
-		if(!Editing && new Ui(this).Dark != U.Dark) { Repaint(); return; } // What's being typed stays, in the old colors
+		// The phone's own controls, such as switches, have the colors they were made with
+		UiMode night = newConfig.UiMode & UiMode.NightMask;
+		bool bNight = night != m_night;
+		m_night = night;
+		if(!Editing && (bNight || new Ui(this).Dark != U.Dark)) { Repaint(); return; } // What's being typed stays, in the old colors
 		if(m_whole == null) RefreshList();
 		LayOut();
 	}
@@ -274,10 +300,22 @@ public sealed partial class MainActivity : SecureActivity
 
 	private void OpenFile() => Run(async () =>
 	{
-		if(await PickAsync(Intent.ActionOpenDocument) is not Android.Net.Uri uri) return;
-		VaultInfo f = Info(uri);
-		if(await UnlockAsync(f)) await AfterFirstUnlockAsync(f);
+		if(await PickAsync(Intent.ActionOpenDocument) is Android.Net.Uri uri) await OpenAsync(Info(uri));
 	});
+
+	/// <summary>Opens a database: beside those that are open, if any are.</summary>
+	private async Task OpenAsync(VaultInfo f)
+	{
+		bool bBeside = Session.Vault != null;
+		if(Session.VaultFor(f) != null) { Say(T("{0} is open already.", f.Name)); return; }
+		if(!await UnlockAsync(f, bBeside: bBeside)) return;
+		if(bBeside)
+		{
+			if(m_whole != null) ShowStart();
+			Say(T("{0} is open. Search and Needs attention now cover every open database.", Session.VaultFor(f)?.Name ?? f.Name));
+		}
+		await AfterFirstUnlockAsync(f);
+	}
 
 	private VaultInfo Info(Android.Net.Uri uri)
 	{
@@ -305,7 +343,8 @@ public sealed partial class MainActivity : SecureActivity
 					if(await PickAsync(Intent.ActionCreateDocument, strName) is not Android.Net.Uri uri) return;
 					VaultInfo f = Info(uri);
 					await WaitingAsync(() => Session.CreateAsync(f, strPassword), T("Making your file…"));
-					AfterSave(Session.Vault!);
+					if(m_whole != null) ShowStart(); // Beside another one
+					if(Session.VaultFor(f) is OpenVault vNew) AfterSave(vNew);
 					await AfterFirstUnlockAsync(f);
 				});
 			})), 24, 10, 24, 0));
@@ -315,16 +354,33 @@ public sealed partial class MainActivity : SecureActivity
 	private async Task AfterFirstUnlockAsync(VaultInfo f)
 	{
 		if(m_strOtp != null || m_sheet != null) return; // Something else is being asked; next time will do
-		if(QuickUnlock.IsAvailable && !Session.Settings.QuickUnlock && Session.Vault is OpenVault v)
+		if(QuickUnlock.IsAvailable && !Session.Settings.QuickUnlock && Session.Vault != null)
 		{
-			if(await AskAsync(T("Unlock with your fingerprint next time?"), T("Lockwren still asks for the master password every two weeks, so you don’t forget it."), T("Turn on"), T("Not now")) == 0) TurnOnFingerprint(v);
+			if(await AskAsync(T("Unlock with your fingerprint next time?"), T("Lockwren still asks for the master password every two weeks, so you don’t forget it."), T("Turn on"), T("Not now")) == 0) TurnOnFingerprint();
+			return;
 		}
+		if(Session.VaultFor(f) is OpenVault vNew) await OfferStrengthenAsync(vNew);
 	}
 
-	private void TurnOnFingerprint(OpenVault v)
+	/// <summary>Offers to raise key settings that make guessing the master
+	/// password too cheap, as the desktop app does.</summary>
+	private async Task OfferStrengthenAsync(OpenVault v)
+	{
+		if(!Session.Settings.WarnWeakKeySettings || !v.IsKeyWeak || v.Conflict) return;
+		int n = await AskAsync(T("Strengthen this database?"),
+			T("Its settings make it easier than it should be to guess the master password if someone gets hold of the file. Lockwren can switch it to the current recommended settings. Your master password stays the same; other apps that open this file need to support KDBX 4 (KeePass 2.35 or later)."),
+			T("Strengthen"), T("Not now"), T("Don't ask again"));
+		if(n == 2) { Session.Settings.WarnWeakKeySettings = false; Session.Settings.Save(); }
+		if(n != 0 || !Session.IsOpen(v)) return;
+		v.Strengthen();
+		await WaitingAsync(v.SaveAsync, T("Saving…"));
+		if(v.SaveError != null || v.Conflict) AfterSave(v); else Say(T("Key settings strengthened."));
+	}
+
+	private void TurnOnFingerprint()
 	{
 		Fingerprint.Instance.SetUp(0);
-		QuickUnlock.Remember(Session.Files.CopyOf(v.Info), v.Database.MasterKey);
+		foreach(OpenVault v in Session.Vaults) QuickUnlock.Remember(Session.Files.CopyOf(v.Info), v.Database.MasterKey);
 		Session.Settings.QuickUnlock = true;
 		Session.Settings.Save();
 		Say(T("Fingerprint unlock is on"));
@@ -378,23 +434,62 @@ public sealed partial class MainActivity : SecureActivity
 		SetWhole(all, null, ShowUnlock, panel, true);
 	}
 
+	/// <summary>The files known here: which are open, and what can be done with each.</summary>
 	private void PickDatabase()
 	{
 		LinearLayout l = U.Column(4, U.Pad(U.Heading(T("Your files"), 21), 12, 0, 12, 8));
-		VaultInfo fNow = Session.Files.Current!;
+		void Add(View w) => l.AddView(w, new LinearLayout.LayoutParams(MatchParent, WrapContent));
+		bool bLocked = Session.Vault == null;
 		foreach(VaultInfo f in Session.Files.Files.ToList())
-			l.AddView(U.Item("file-text", f.Name, () => { CloseSheet(); if(f == fNow) return; Session.Lock(); Session.Files.MakeCurrent(f); ShowStart(); }, bOn: f == fNow, strNote: f.Place), new LinearLayout.LayoutParams(MatchParent, WrapContent));
-		l.AddView(U.Item("plus", T("Open another file"), () => { CloseSheet(); ShowFiles(); }), new LinearLayout.LayoutParams(MatchParent, WrapContent));
-		l.AddView(U.Item("x", T("Remove {0} from this list", fNow.Name), () => Run(async () =>
 		{
-			CloseSheet();
-			string strText = fNow.Unsaved ? T("It has changes that were never saved to your file. They would be lost.") : T("The file itself stays where it is.");
-			if(await AskAsync(T("Remove {0} from this list?", fNow.Name), strText, T("Remove"), T("Cancel")) != 0) return;
-			Session.Lock();
-			QuickUnlock.Forget(Session.Files.CopyOf(fNow));
-			Session.Files.Forget(fNow);
-			ShowStart();
-		})), new LinearLayout.LayoutParams(MatchParent, WrapContent));
+			bool bOpen = Session.VaultFor(f) != null, bOn = bLocked ? f == Session.Files.Current : bOpen;
+			Add(U.Row(0, Ui.Wide(U.Item("file-text", f.Name, () =>
+			{
+				CloseSheet();
+				if(bLocked) { Session.Files.MakeCurrent(f); ShowStart(); }
+				else if(!bOpen) Leave(() => { if(Editing) ShowMain(); Run(() => OpenAsync(f)); });
+			}, bLocked ? null : bOpen ? T("Open now") : T("Locked"), bOn: bOn, strNote: f.Place)), U.IconButton("dots", T("More for {0}", f.Name), () => FileMenu(f), U.Subtle)));
+		}
+		Add(U.Item("plus", T("Open another file"), () => { CloseSheet(); Leave(ShowFiles); }));
+		if(!bLocked) Add(U.Pad(U.Label(T("Another file opens beside this one. All of them lock together."), 14, U.Subtle), 12, 6, 12, 0));
+		ShowSheet(U.Pad(l, 12, 10, 12, 0));
+	}
+
+	/// <summary>What can be done with a file, open or not.</summary>
+	private void FileMenu(VaultInfo f)
+	{
+		LinearLayout l = U.Column(2, U.Pad(U.Column(2, U.Heading(f.Name, 21), U.Label(f.Place, 14, U.Subtle)), 12, 0, 12, 8));
+		void Add(string strIcon, string str, Action a, string? strNote = null) => l.AddView(U.Item(strIcon, str, () => { CloseSheet(); a(); }, strNote: strNote), new LinearLayout.LayoutParams(MatchParent, WrapContent));
+		OpenVault? home = Session.Vault, v = Session.VaultFor(f);
+		if(v != null)
+		{
+			Add("plus", T("New group"), () => NameGroup(v, null, v.Database.RootGroup));
+			if(v.CanSort(v.Database.RootGroup)) Add("sort", T("Sort groups A–Z"), () => SortGroups(v, v.Database.RootGroup));
+			Add("download", T("Import or export"), () => TransferMenu(v));
+		}
+		if(home != null && Session.Targets().FirstOrDefault(t => t.File == f) is OpensWith.Target target)
+			Add("x", T("Stop opening with {0}", home.Name), () => Leave(() =>
+			{
+				if(Editing) ShowMain();
+				home.Delete(target.Entry);
+				SaveThen(home, ShowMain);
+				SayUndo(home, T("{0} won't open with {1} any more.", f.Name, home.Name));
+			}), home.IsDeletePermanent(target.Entry) ? null : T("Its saved master password goes to the recycle bin."));
+		if(home != null && f != home.Info && (v != null || home.Info.Beside.Contains(f.Id)))
+			Add("lock", v != null ? T("Close {0}", v.Name) : T("Don’t show it beside {0}", home.Name), () => Leave(() => { if(Editing) ShowMain(); Session.Close(f, true); }));
+		Add("trash", T("Remove {0} from this list", f.Name), () => Run(async () =>
+		{
+			string strText = f.Unsaved ? T("It has changes that were never saved to your file. They would be lost.") : T("The file itself stays where it is.");
+			if(await AskAsync(T("Remove {0} from this list?", f.Name), strText, T("Remove"), T("Cancel")) != 0) return;
+			Leave(() =>
+			{
+				if(Editing) ShowMain();
+				if(Session.Vault?.Info == f) Session.Lock(); else Session.Close(f, true);
+				QuickUnlock.Forget(Session.Files.CopyOf(f));
+				Session.Files.Forget(f);
+				if(Session.Vault == null) ShowStart();
+			});
+		}));
 		ShowSheet(U.Pad(l, 12, 10, 12, 0));
 	}
 
@@ -412,6 +507,8 @@ public sealed partial class MainActivity : SecureActivity
 	private int m_nPosition;
 	private ListView? m_list;
 	private Entries? m_entries;
+	private Action<bool>? m_fFill; // Fills the list again; true: from the databases, too
+	private int m_xChips;
 
 	/// <summary>Shows the list, and no entry beside it.</summary>
 	private void ShowMain()
@@ -426,47 +523,59 @@ public sealed partial class MainActivity : SecureActivity
 
 	private void ShowAll(Show s, PwGroup? pg = null) { m_show = s; m_group = pg; m_strSearch = ""; m_list = null; m_nPosition = 0; ShowMain(); }
 
-	private string TitleOf(PwGroup pg) => pg.Name.Length > 0 ? pg.Name : T("(no name)");
+	private static string TitleOf(PwGroup pg) => pg.ParentGroup == null && Session.Vaults.Count > 1 && Session.VaultOf(pg) is OpenVault v ? v.Name : pg.Name.Length > 0 ? pg.Name : T("(no name)");
 
 	private void RefreshList()
 	{
-		if(Session.Vault is not OpenVault v) return;
+		List<OpenVault> vaults = Session.Vaults;
+		if(vaults.Count == 0) return;
 		if(m_list != null) m_nPosition = m_list.FirstVisiblePosition;
-		// It may have been deleted, here or by a merge
-		if(m_show == Show.Group && (m_group == null || v.Groups().All(g => g.Group != m_group))) { m_show = Show.All; m_group = null; }
+		// It may have been deleted, here or by a merge, or its database closed
+		if(m_show == Show.Group && (m_group == null || Session.VaultOf(m_group) is not OpenVault vGroup || (m_group != vGroup.Database.RootGroup && vGroup.Groups().All(g => g.Group != m_group)))) { m_show = Show.All; m_group = null; }
 		string strTitle = m_show switch { Show.Group => TitleOf(m_group!), Show.Bin => T("Recycle Bin"), Show.Expiring => T("Expiring soon"), Show.Weak => T("Weak passwords"), Show.Reused => T("Reused passwords"), _ => T("All entries") };
-		TextView title = U.Heading(strTitle, 26);
-		title.SetCompoundDrawablesRelative(null, null, U.Icon("chev", 24, U.Link), null);
+
+		// ---- The colored top: where this is, and the groups to go to
+		TextView title = U.Heading(strTitle, 27);
+		title.SetTextColor(Color.White);
+		title.SetCompoundDrawablesRelative(null, null, U.Icon("chev", 24, Color.White), null);
 		title.CompoundDrawablePadding = U.Dp(6);
 		title.SetMaxLines(1); title.Ellipsize = TextUtils.TruncateAt.End;
-		title.SetMinHeight(U.Dp(44)); title.Gravity = GravityFlags.CenterVertical;
-		title.Clickable = title.Focusable = true;
-		title.ContentDescription = T("{0}. Choose a group.", strTitle);
-		title.Click += (_, _) => ShowGroups();
+		title.SetMinHeight(U.Dp(48)); title.Gravity = GravityFlags.CenterVertical;
 		title.LayoutParameters = new LinearLayout.LayoutParams(WrapContent, WrapContent);
-		TextView sub = U.Label("", 14, U.Subtle);
-		LinearLayout head = U.Pad(U.Row(0, Ui.Wide(U.Column(0, title, sub)), U.IconButton("lock", T("Lock"), () => Leave(Session.Lock)), U.IconButton("dots", T("More"), ShowMore)), 20, 10, 8, 6);
+		U.Tap(title, Color.Transparent, 12, ShowGroups);
+		title.ContentDescription = T("{0}. Choose a group.", strTitle);
+		TextView sub = U.Label("", 15, Color.White);
+		LinearLayout head = U.Pad(U.Column(0, U.Pad(U.Row(0, Ui.Wide(U.Column(0, title, sub)), U.IconButton("lock", vaults.Count > 1 ? T("Lock all") : T("Lock"), () => Leave(Session.Lock), Color.White), U.IconButton("dots", T("More"), ShowMore, Color.White)), 24, 6, 8, 0)), 0, 0, 0, 16);
+		head.Background = Ui.Hero(U.Head, IsWide ? 0 : U.Dp(32));
+		if(Chips(vaults) is View chips) head.AddView(chips, new LinearLayout.LayoutParams(MatchParent, WrapContent) { TopMargin = U.Dp(10) });
 
 		var list = new ListView(this) { Divider = null, FastScrollEnabled = true };
-		var adapter = new Entries(this, U, pe => Leave(() => { if(!IsWide) m_nPosition = list.FirstVisiblePosition; ShowEntry(pe); }), CopyPassword) { Database = v.Database, Current = IsWide ? m_entry : null };
+		list.SetClipToPadding(false);
+		list.SetPadding(0, U.Dp(8), 0, U.Dp(8));
+		var adapter = new Entries(this, U, pe => Leave(() => { if(!IsWide) m_nPosition = list.FirstVisiblePosition; ShowEntry(pe); }), CopyPassword) { Current = IsWide ? m_entry : null };
 		TextView none = U.Pad(U.Label("", 16, U.Subtle), 24, 40, 24, 24);
 		none.Gravity = GravityFlags.CenterHorizontal;
-		List<PwEntry> all = m_show == Show.Bin ? v.Recycled() : v.Entries();
-		if(Session.Files.SortByDate) all = all.OrderByDescending(pe => pe.LastModificationTime).ToList();
-		List<PwEntry> selected = Selected(all).ToList();
-		void Fill()
+		List<PwEntry> all = new(), selected = new();
+		void Read()
 		{
+			all = m_show == Show.Bin ? Session.Recycled() : Session.Entries();
+			if(Session.Files.SortByDate) all = all.OrderByDescending(pe => pe.LastModificationTime).ToList();
+			selected = Selected(all).ToList();
+		}
+		void Fill(bool bRead)
+		{
+			if(bRead) Read();
 			string str = m_strSearch.Trim();
 			adapter.Shown = str.Length > 0 ? all.Where(pe => OpenVault.Matches(pe, str)).ToList() : selected; // Searches everything, but for the bin
 			adapter.NotifyDataSetChanged();
-			sub.Text = v.Database.Name + (v.Database.Name.Length > 0 ? " · " : "") + N(adapter.Shown.Count, "{0} item", "{0} items");
+			sub.Text = (Session.Vaults is [OpenVault one] && one.Database.Name.Length > 0 ? one.Name + " · " : "") + N(adapter.Shown.Count, "{0} item", "{0} items");
 			none.Visibility = adapter.Shown.Count == 0 ? ViewStates.Visible : ViewStates.Gone;
 			none.Text = str.Length > 0 ? T("Nothing found for “{0}”.", str) : m_show == Show.Bin ? T("The recycle bin is empty.") : T("Nothing here yet.");
 		}
 		list.Adapter = adapter;
-		Fill();
+		Fill(true);
 		list.SetSelection(m_nPosition);
-		m_list = list; m_entries = adapter;
+		m_list = list; m_entries = adapter; m_fFill = Fill;
 
 		var search = new EditText(this) { Hint = T("Search"), Background = null, Text = m_strSearch, ContentDescription = T("Search all entries"), ImportantForAutofill = ImportantForAutofill.NoExcludeDescendants };
 		search.InputType = InputTypes.ClassText | InputTypes.TextFlagNoSuggestions;
@@ -475,30 +584,60 @@ public sealed partial class MainActivity : SecureActivity
 		search.SetCompoundDrawablesRelative(U.Icon("search", 22, U.Subtle), null, null, null);
 		search.CompoundDrawablePadding = U.Dp(12);
 		U.Pad(search, 18, 0, 18, 0);
-		search.Background = U.Round(U.Panel, 28);
-		search.LayoutParameters = new LinearLayout.LayoutParams(0, U.Dp(56), 1);
-		search.TextChanged += (_, _) => { Session.Used(); m_strSearch = search.Text ?? ""; m_fListBack = m_show != Show.All || m_strSearch.Length > 0 ? () => ShowAll(Show.All) : null; Fill(); };
+		search.Background = U.Round(U.Panel, 29);
+		search.LayoutParameters = new LinearLayout.LayoutParams(0, U.Dp(58), 1);
+		search.TextChanged += (_, _) => { Session.Used(); m_strSearch = search.Text ?? ""; m_fListBack = m_show != Show.All || m_strSearch.Length > 0 ? () => ShowAll(Show.All) : null; Fill(false); };
 		ImageView add = U.IconButton("plus", T("New entry"), () => Leave(() => ShowEdit(null)), U.OnBrand);
-		add.Background = U.Round(U.Brand, 18);
-		add.LayoutParameters = new LinearLayout.LayoutParams(U.Dp(56), U.Dp(56));
-		LinearLayout bottom = U.Pad(U.Row(12, search, add), 16, 12, 16, 12);
+		U.Recolor(add, U.Brand, 20);
+		add.LayoutParameters = new LinearLayout.LayoutParams(U.Dp(58), U.Dp(58));
+		LinearLayout bottom = U.Pad(U.Row(12, search, add), 16, 8, 16, 14);
 		bottom.SetBackgroundColor(U.Back);
 
 		LinearLayout all2 = U.Column(0, head);
-		if(Banner(v) is View banner) all2.AddView(banner, new LinearLayout.LayoutParams(MatchParent, WrapContent) { LeftMargin = U.Dp(16), RightMargin = U.Dp(16), BottomMargin = U.Dp(8) });
-		if(m_show == Show.Bin && selected.Count > 0)
+		if(vaults.Select(Banner).FirstOrDefault(w => w != null) is View banner) all2.AddView(banner, new LinearLayout.LayoutParams(MatchParent, WrapContent) { LeftMargin = U.Dp(16), RightMargin = U.Dp(16), TopMargin = U.Dp(12) });
+		List<OpenVault> full = m_show == Show.Bin ? vaults.Where(v => OpenVault.Bin(v.Database) is PwGroup pg && (pg.Entries.UCount > 0 || pg.Groups.UCount > 0)).ToList() : new();
+		if(full.Count > 0)
 			all2.AddView(U.Pad(U.Row(0, U.Button(T("Empty the recycle bin"), Ui.Kind.Text, () => Run(async () =>
 			{
-				if(await AskAsync(T("Empty the recycle bin?"), T("Everything in it is deleted for good. That can’t be undone."), T("Delete for good"), T("Cancel")) != 0 || v != Session.Vault) return;
-				v.EmptyBin();
-				SaveThen(v, ShowMain);
-			}), "trash", 44)), 8, 0, 8, 0));
+				string strText = T("Everything in it is deleted for good. That can’t be undone.");
+				if(full.Count > 1) strText += "\n\n" + T("This empties the recycle bins of {0}.", List(full.Select(v => v.Name).ToList()));
+				if(await AskAsync(T("Empty the recycle bin?"), strText, T("Delete for good"), T("Cancel")) != 0) return;
+				foreach(OpenVault v in full.Where(Session.IsOpen)) { v.EmptyBin(); SaveThen(v, ShowMain); }
+			}), "trash", 44)), 8, 8, 8, 0));
 		all2.AddView(none);
 		all2.AddView(Ui.Tall(list));
-		all2.AddView(U.Rule());
 		all2.AddView(bottom);
 		m_fListBack = m_show != Show.All || m_strSearch.Length > 0 ? () => ShowAll(Show.All) : null;
 		Put(m_left, all2);
+		m_topList = (head, head.PaddingTop);
+		Inset();
+	}
+
+	/// <summary>The top groups as a row to tap, or the databases if several
+	/// are open. Null if there's nothing to choose from.</summary>
+	private View? Chips(List<OpenVault> vaults)
+	{
+		var l = new List<(string Name, PwGroup? Group)> { (T("All"), null) };
+		if(vaults.Count > 1) l.AddRange(vaults.Select(v => (v.Name, (PwGroup?)v.Database.RootGroup)));
+		else l.AddRange(vaults[0].Groups().Where(g => g.Depth == 0).Select(g => (TitleOf(g.Group), (PwGroup?)g.Group)));
+		if(l.Count == 1) return null;
+		LinearLayout row = U.Pad(U.Row(8), 24, 0, 24, 0);
+		foreach((string strName, PwGroup? pg) in l)
+		{
+			// Also on while a group further down is shown
+			bool bOn = pg == null ? m_show == Show.All : m_show == Show.Group && m_group != null && (m_group == pg || m_group.IsContainedIn(pg));
+			TextView t = U.Pad(U.Label(strName, 15, bOn ? U.Head : Color.White, bOn), 16, 0, 16, 0);
+			t.Gravity = GravityFlags.Center;
+			t.SetSingleLine(true); t.SetMaxWidth(U.Dp(220)); t.Ellipsize = TextUtils.TruncateAt.End;
+			t.Selected = bOn;
+			row.AddView(U.Tap(t, bOn ? Color.White : Color.Argb(56, 0, 0, 0), 24, () => Leave(() => ShowAll(pg == null ? Show.All : Show.Group, pg))), new LinearLayout.LayoutParams(WrapContent, U.Dp(48)));
+		}
+		var s = new HorizontalScrollView(this) { HorizontalScrollBarEnabled = false };
+		s.AddView(row);
+		s.ScrollChange += (_, a) => m_xChips = a.ScrollX;
+		int x = m_xChips;
+		if(x > 0) s.Post(() => s.ScrollTo(x, 0));
+		return s;
 	}
 
 	/// <summary>What the user should know about their file, or null.</summary>
@@ -508,43 +647,78 @@ public sealed partial class MainActivity : SecureActivity
 			v.SaveError != null ? T("Your changes are safe on this phone, but not in your file yet: {0} Tap to try again.", v.SaveError) :
 			v.FromCopy ? T("Your file couldn’t be reached, so this is the copy from last time.") : null;
 		if(str == null) return null;
+		if(Session.Vaults.Count > 1) str = v.Name + ": " + str;
 		TextView t = U.Pad(U.Label(str, 15, U.InfoText), 16, 12, 16, 12);
 		t.Background = U.Round(U.Info, 12);
 		t.Clickable = t.Focusable = true;
 		Ui.AsButton(t);
-		t.Click += (_, _) => { if(v.Conflict) Leave(() => { if(Editing) ShowMain(); ShowConflict(v); }); else if(v.SaveError != null) Run(async () => { await v.SendAsync(); AfterSave(v); }); };
+		t.Click += (_, _) => { if(v.Conflict) Leave(() => { if(Editing) ShowMain(); ShowConflict(v); }); else if(v.SaveError != null) Run(async () => { await v.SendAsync(); if(Session.IsOpen(v)) AfterSave(v); }); };
 		return t;
 	}
 
 	private void ShowGroups()
 	{
-		if(Session.Vault is not OpenVault v) return;
-		List<PwEntry> all = v.Entries();
+		List<OpenVault> vaults = Session.Vaults;
+		if(vaults.Count == 0) return;
+		bool bSeveral = vaults.Count > 1;
+		List<PwEntry> all = Session.Entries();
 		LinearLayout l = U.Column(0);
 		void Add(View w) => l.AddView(w, new LinearLayout.LayoutParams(MatchParent, WrapContent));
 		void Go(Show s, PwGroup? pg) { CloseSheet(); Leave(() => ShowAll(s, pg)); }
 		TextView H(string str) { TextView t = U.Pad(U.Label(str, 14, U.Subtle, true), 12, 14, 12, 4); t.AccessibilityHeading = true; return t; }
 		Add(U.Item("app-window", T("All entries"), () => Go(Show.All, null), all.Count.ToString(), bOn: m_show == Show.All));
-		Add(H(v.Database.RootGroup.Name));
-		foreach((PwGroup pg, int nDepth) in v.Groups())
-			Add(U.Row(0, Ui.Wide(U.Item("folder", TitleOf(pg), () => Go(Show.Group, pg), all.Count(pe => OpenVault.IsIn(pe, pg)).ToString(), bOn: m_show == Show.Group && m_group == pg, dIndent: Math.Min(nDepth, 6) * 18)),
-				U.IconButton("dots", T("More for {0}", TitleOf(pg)), () => GroupMenu(v, pg), U.Subtle)));
+		foreach(OpenVault v in vaults)
+		{
+			PwGroup pgRoot = v.Database.RootGroup;
+			View name = bSeveral ? U.Item("database", v.Name, () => Go(Show.Group, pgRoot), all.Count(pe => OpenVault.IsIn(pe, pgRoot)).ToString(), bOn: m_show == Show.Group && m_group == pgRoot) : H(TitleOf(pgRoot));
+			Add(U.Rule());
+			Add(U.Row(0, Ui.Wide(name), U.IconButton("dots", T("More for {0}", v.Name), () => FileMenu(v.Info), U.Subtle)));
+			foreach((PwGroup pg, int nDepth) in v.Groups())
+				Add(U.Row(0, Ui.Wide(U.Item("folder", TitleOf(pg), () => Go(Show.Group, pg), all.Count(pe => OpenVault.IsIn(pe, pg)).ToString(), bOn: m_show == Show.Group && m_group == pg, dIndent: Math.Min(nDepth + (bSeveral ? 1 : 0), 6) * 18)),
+					U.IconButton("dots", T("More for {0}", TitleOf(pg)), () => GroupMenu(v, pg), U.Subtle)));
+		}
+		List<VaultInfo> waiting = Session.Waiting();
+		if(waiting.Count > 0)
+		{
+			Add(U.Rule());
+			foreach(VaultInfo f in waiting)
+			{
+				bool bFailed = Session.Problems.ContainsKey(f), bNow = Session.IsOpening(f);
+				Add(U.Row(0, Ui.Wide(U.Item("lock", f.Name, () => { CloseSheet(); if(!bNow) Leave(() => { if(Editing) ShowMain(); Run(() => OpenWaitingAsync(f)); }); },
+					bNow ? T("Opening…") : bFailed ? T("Didn't open") : T("Locked"), bFailed ? U.Warn : null, strNote: f.Place)), U.IconButton("dots", T("More for {0}", f.Name), () => FileMenu(f), U.Subtle)));
+			}
+		}
 		int nExp = all.Count(OpenVault.IsExpiring), nWeak = all.Count(OpenVault.IsWeak), nReused = OpenVault.Reused(all).Count;
-		if(nExp + nWeak + nReused > 0) Add(H(T("Needs attention")));
+		if(nExp + nWeak + nReused > 0) { Add(U.Rule()); Add(H(T("Needs attention"))); }
 		if(nExp > 0) Add(U.Item("clock", T("Expiring soon"), () => Go(Show.Expiring, null), nExp.ToString(), U.Warn, m_show == Show.Expiring));
 		if(nWeak > 0) Add(U.Item("shield-lock", T("Weak passwords"), () => Go(Show.Weak, null), nWeak.ToString(), U.Warn, m_show == Show.Weak));
 		if(nReused > 0) Add(U.Item("copy", T("Reused passwords"), () => Go(Show.Reused, null), nReused.ToString(), U.Warn, m_show == Show.Reused));
 		Add(U.Rule());
-		Add(U.Item("plus", T("New group"), () => NameGroup(v, null, m_show == Show.Group && m_group != null ? m_group : v.Database.RootGroup)));
-		if(v.Recycled().Count > 0 || m_show == Show.Bin) Add(U.Item("trash", T("Recycle Bin"), () => Go(Show.Bin, null), v.Recycled().Count.ToString(), bOn: m_show == Show.Bin));
+		PwGroup pgIn = m_show == Show.Group && m_group != null ? m_group : vaults[0].Database.RootGroup;
+		Add(U.Item("plus", T("New group"), () => { if(Session.VaultOf(pgIn) is OpenVault v) NameGroup(v, null, pgIn); }));
+		int nBin = Session.Recycled().Count;
+		if(nBin > 0 || m_show == Show.Bin) Add(U.Item("trash", T("Recycle Bin"), () => Go(Show.Bin, null), nBin.ToString(), bOn: m_show == Show.Bin));
 		ShowSheet(U.Pad(l, 12, 0, 12, 0));
+	}
+
+	/// <summary>Opens one that's locked beside the first: with the password
+	/// kept there, if that works, or else by asking.</summary>
+	private async Task OpenWaitingAsync(VaultInfo f)
+	{
+		if(Session.Vault is not OpenVault home) return;
+		if(Session.Targets().FirstOrDefault(t => t.File == f) is OpensWith.Target target && !Session.Problems.ContainsKey(f))
+		{
+			try { await WaitingAsync(() => Session.OpenTargetAsync(target)); return; }
+			catch(Exception ex) { if(Session.Vault != home) return; Session.Problems[f] = Session.ProblemText(ex, home); }
+		}
+		await OpenAsync(f);
 	}
 
 	/// <summary>Names a new group in pgParent, or gives pg another name.</summary>
 	private void NameGroup(OpenVault v, PwGroup? pg, PwGroup pgParent)
 	{
 		Ui.Input name = U.TextBox(T("Name"), pg?.Name ?? "", InputTypes.ClassText | InputTypes.TextFlagCapSentences);
-		string strWhere = pg == null && pgParent != v.Database.RootGroup ? T("Inside {0}", TitleOf(pgParent)) : "";
+		string strWhere = pg == null && (pgParent != v.Database.RootGroup || Session.Vaults.Count > 1) ? T("Inside {0}", TitleOf(pgParent)) : "";
 		LinearLayout l = U.Column(14, U.Heading(pg == null ? T("New group") : T("Rename group"), 21), name.View, U.Button(T("Save"), Ui.Kind.Primary, () =>
 		{
 			string str = name.Text.Trim();
@@ -562,22 +736,39 @@ public sealed partial class MainActivity : SecureActivity
 	private void GroupMenu(OpenVault v, PwGroup pg)
 	{
 		int n = (int)pg.GetEntriesCount(true);
-		ShowSheet(U.Pad(U.Column(2, U.Pad(U.Column(2, U.Heading(TitleOf(pg), 21), U.Label(N(n, "{0} item", "{0} items"), 14, U.Subtle)), 12, 0, 12, 8),
+		void Order(int nBy) { if(v.MoveBy(pg, nBy)) { CloseSheet(); SaveThen(v, RefreshList); SayUndo(v, nBy < 0 ? T("Moved group “{0}” up.", TitleOf(pg)) : T("Moved group “{0}” down.", TitleOf(pg))); } }
+		var order = new List<View>();
+		if(v.CanMoveBy(pg, -1)) order.Add(U.Item("up", T("Move up"), () => Order(-1)));
+		if(v.CanMoveBy(pg, 1)) order.Add(U.Item("down", T("Move down"), () => Order(1)));
+		if(v.CanSort(pg)) order.Add(U.Item("sort", T("Sort subgroups A–Z"), () => { CloseSheet(); SortGroups(v, pg); }));
+		ShowSheet(U.Pad(U.Column(2, [ U.Pad(U.Column(2, U.Heading(TitleOf(pg), 21), U.Label(N(n, "{0} item", "{0} items"), 14, U.Subtle)), 12, 0, 12, 8),
 			U.Item("pencil", T("Rename"), () => NameGroup(v, pg, pg)),
 			U.Item("plus", T("New group inside"), () => NameGroup(v, null, pg)),
-			U.Item("folder", T("Move to another group"), () => PickGroup(v, pg.ParentGroup, pgTo =>
+			U.Item("folder", T("Move to another group"), () => PickGroup([v], pg.ParentGroup, pgTo =>
 			{
-				if(!v.Move(pg, pgTo)) Say(T("It can’t go there: the groups would be too deep.")); else SaveThen(v, RefreshList);
+				if(!v.Move(pg, pgTo)) { Say(T("It can’t go there: the groups would be too deep.")); return; }
+				SaveThen(v, RefreshList);
+				SayUndo(v, T("Moved group “{0}” into {1}.", TitleOf(pg), TitleOf(pgTo)));
 			}, pgTo => v.CanMove(pg, pgTo))),
+			.. order,
 			U.Item("trash", T("Delete"), () => Run(async () =>
 			{
 				CloseSheet();
 				if(Editing) { Say(T("Save or cancel what you’re editing first.")); return; } // It could be in this group
-				string strText = v.IsDeletePermanent(pg) ? T("This file has no recycle bin, so it can’t be brought back.") : T("It goes to the recycle bin with all that’s in it.");
-				if(await AskAsync(T("Delete {0}?", TitleOf(pg)), strText, T("Delete"), T("Cancel")) != 0 || v != Session.Vault) return;
+				bool bGone = v.IsDeletePermanent(pg);
+				string strText = bGone ? T("This file has no recycle bin, so it can’t be brought back.") : T("It goes to the recycle bin with all that’s in it.");
+				if(await AskAsync(T("Delete {0}?", TitleOf(pg)), strText, T("Delete"), T("Cancel")) != 0 || !Session.IsOpen(v)) return;
 				v.Delete(pg);
 				SaveThen(v, ShowMain);
-			}))), 12, 0, 12, 0));
+				SayUndo(v, bGone ? T("Deleted “{0}”.", TitleOf(pg)) : T("Moved group “{0}” to the recycle bin.", TitleOf(pg)));
+			}))]), 12, 0, 12, 0));
+	}
+
+	private void SortGroups(OpenVault v, PwGroup pg)
+	{
+		v.Sort(pg);
+		SaveThen(v, RefreshList);
+		SayUndo(v, T("Sorted the groups in {0}.", TitleOf(pg)));
 	}
 
 	private void ShowMore()
@@ -589,8 +780,9 @@ public sealed partial class MainActivity : SecureActivity
 		Add(U.Item("sort", T("Sort the list"), () => { CloseSheet(); Session.Files.SortByDate = !bDate; Session.Files.Save(); m_list = null; m_nPosition = 0; RefreshList(); }, bDate ? T("Last changed first") : T("By name")));
 		bool bFill = CanFill;
 		Add(U.Item("app-window", T("Fill in passwords in other apps"), () => { CloseSheet(); TurnOnAutofill(bFill); }, bFill ? T("On") : T("Off"), strNote: T("Lockwren suggests logins above the keyboard")));
-		Add(U.Item("file-text", T("Your files"), PickDatabase, strNote: v.Info.Name + " · " + v.Info.Place));
-		Add(U.Item("trash", T("Recycle Bin"), () => { CloseSheet(); Leave(() => ShowAll(Show.Bin)); }, v.Recycled().Count.ToString()));
+		Add(U.Item("file-text", T("Your files"), PickDatabase, strNote: Session.Vaults.Count > 1 ? List(Session.Vaults.Select(x => x.Name).ToList()) : v.Info.Name + " · " + v.Info.Place));
+		Add(U.Item("download", T("Import or export"), () => PickVault(T("Import or export"), TransferMenu)));
+		Add(U.Item("trash", T("Recycle Bin"), () => { CloseSheet(); Leave(() => ShowAll(Show.Bin)); }, Session.Recycled().Count.ToString()));
 		Add(U.Item("sliders", T("Settings"), () => { CloseSheet(); Leave(ShowSettings); }));
 		ShowSheet(U.Pad(l, 12, 0, 12, 0));
 	}
@@ -609,7 +801,51 @@ public sealed partial class MainActivity : SecureActivity
 	private void SaveThen(OpenVault v, Action f)
 	{
 		f();
-		Run(async () => { try { await v.SaveAsync(); } finally { if(v == Session.Vault) AfterSave(v); } });
+		Run(async () => { try { await v.SaveAsync(); } finally { if(Session.IsOpen(v)) AfterSave(v); } });
+	}
+
+	// ---- Undo -------------------------------------------------------------------------
+
+	private readonly Handler m_snack = new(Looper.MainLooper!);
+	private View? m_undo;
+
+	private void HideUndo()
+	{
+		m_snack.RemoveCallbacksAndMessages(null);
+		if(m_undo != null) m_root.RemoveView(m_undo);
+		m_undo = null;
+	}
+
+	/// <summary>Says what was done, with a button that takes it back.</summary>
+	private void SayUndo(OpenVault v, string str)
+	{
+		HideUndo();
+		if(v.TakeUndo() is not Func<bool> f) { Say(str); return; }
+		// The other way round from the screen, so it's seen on either
+		Color back = Color.ParseColor(U.Dark ? "#F0F0F0" : "#2B2B2B"), text = U.Dark ? Color.Black : Color.White, link = Color.ParseColor(U.Dark ? "#0C5A9E" : "#8CCBFF");
+		TextView undo = U.Label(T("Undo"), 16, link, true);
+		undo.Gravity = GravityFlags.Center;
+		undo.SetMinHeight(U.Dp(48));
+		U.Tap(U.Pad(undo, 16, 0, 16, 0), Color.Transparent, 12, () => Leave(() =>
+		{
+			HideUndo();
+			if(!Session.IsOpen(v)) return;
+			PwEntry? pe = m_entry;
+			if(!f()) { Say(T("That can’t be undone any more.")); return; }
+			SaveThen(v, () => { ShowMain(); if(pe != null && Session.VaultOf(pe) != null && pe.ParentGroup.Entries.IndexOf(pe) >= 0) ShowEntry(pe); });
+			Say(T("Undone."));
+		}));
+		LinearLayout l = U.Pad(U.Row(4, Ui.Wide(U.Label(str, 15, text)), undo), 18, 6, 6, 6);
+		l.Background = U.Round(back, 16);
+		l.Elevation = U.Dp(6);
+		l.Clickable = true; // Not through to what's behind it
+		l.AccessibilityLiveRegion = AccessibilityLiveRegion.Polite;
+		m_root.AddView(l, new FrameLayout.LayoutParams(MatchParent, WrapContent, GravityFlags.Bottom)
+			{ LeftMargin = m_bars.Left + U.Dp(12), RightMargin = m_bars.Right + U.Dp(12), BottomMargin = Math.Max(m_bars.Bottom, m_nIme) + U.Dp(92) });
+		m_undo = l;
+		int ms = 8000;
+		if(GetSystemService(AccessibilityService) is Android.Views.Accessibility.AccessibilityManager am) ms = am.GetRecommendedTimeoutMillis(ms, Android.Views.Accessibility.ContentMode.Text | Android.Views.Accessibility.ContentMode.Controls);
+		m_snack.PostDelayed(HideUndo, ms);
 	}
 
 	private void AfterSave(OpenVault v)
@@ -625,10 +861,10 @@ public sealed partial class MainActivity : SecureActivity
 	{
 		var check = new ImageView(this);
 		check.SetImageDrawable(U.Icon("check", 22, U.Good));
-		async Task Do(Func<Task> f) { CloseSheet(); try { await WaitingAsync(f, T("Saving…")); } finally { if(v == Session.Vault && !Editing && m_whole == null) ShowMain(); } if(v.SaveError != null) AfterSave(v); else Say(T("Saved")); }
+		async Task Do(Func<Task> f) { CloseSheet(); try { await WaitingAsync(f, T("Saving…")); } finally { if(Session.IsOpen(v) && !Editing && m_whole == null) ShowMain(); } if(v.SaveError != null) AfterSave(v); else Say(T("Saved")); }
 		TextView what = U.Label(T("Looking at what changed…"), 15);
 		Compare(v, what);
-		ShowSheet(U.Pad(U.Column(10, U.Heading(T("This file was changed somewhere else"), 22), U.Label(T("Merging keeps the changes from both."), 16, U.Subtle), what,
+		ShowSheet(U.Pad(U.Column(10, U.Heading(T("This file was changed somewhere else"), 22), U.Label((Session.Vaults.Count > 1 ? v.Name + "\n" : "") + T("Merging keeps the changes from both."), 16, U.Subtle), what,
 			U.Row(10, check, Ui.Wide(U.Label(T("Your changes are safe on this phone until you choose."), 15, U.Good))),
 			U.Button(T("Merge"), Ui.Kind.Primary, () => Run(() => Do(v.MergeAsync))),
 			U.Button(T("Overwrite the other changes"), Ui.Kind.Plain, () => Run(async () =>
@@ -665,16 +901,29 @@ public sealed partial class MainActivity : SecureActivity
 	private void Copy(string str, string strWhat, bool bSecret = false) { ClipboardCleaner.Copy(this, str, bSecret); Say(T("{0} copied", strWhat)); }
 
 	/// <param name="fCan">Which groups will do, or null for all.</param>
-	private void PickGroup(OpenVault v, PwGroup? pgNow, Action<PwGroup> f, Func<PwGroup, bool>? fCan = null)
+	private void PickGroup(IReadOnlyList<OpenVault> vaults, PwGroup? pgNow, Action<PwGroup> f, Func<PwGroup, bool>? fCan = null, string? strTitle = null)
 	{
-		LinearLayout l = U.Column(0, U.Pad(U.Heading(T("Group"), 21), 12, 0, 12, 8));
-		void Add(PwGroup pg, int n)
+		LinearLayout l = U.Column(0, U.Pad(U.Heading(strTitle ?? T("Group"), 21), 12, 0, 12, 8));
+		foreach(OpenVault v in vaults)
 		{
-			if(fCan?.Invoke(pg) == false) return;
-			l.AddView(U.Item("folder", TitleOf(pg), () => { CloseSheet(); f(pg); }, bOn: pg == pgNow, dIndent: Math.Min(n, 6) * 18), new LinearLayout.LayoutParams(MatchParent, WrapContent));
+			void Add(PwGroup pg, int n)
+			{
+				if(fCan?.Invoke(pg) == false) return;
+				l.AddView(U.Item(n == 0 && vaults.Count > 1 ? "database" : "folder", TitleOf(pg), () => { CloseSheet(); f(pg); }, bOn: pg == pgNow, dIndent: Math.Min(n, 6) * 18), new LinearLayout.LayoutParams(MatchParent, WrapContent));
+			}
+			Add(v.Database.RootGroup, 0);
+			foreach((PwGroup pg, int n) in v.Groups()) Add(pg, n + 1);
 		}
-		Add(v.Database.RootGroup, 0);
-		foreach((PwGroup pg, int n) in v.Groups()) Add(pg, n + 1);
+		ShowSheet(U.Pad(l, 12, 10, 12, 0));
+	}
+
+	/// <summary>Goes on with the open database, or asks which if there are several.</summary>
+	private void PickVault(string strTitle, Action<OpenVault> f)
+	{
+		List<OpenVault> vaults = Session.Vaults;
+		if(vaults.Count == 1) { CloseSheet(); f(vaults[0]); return; }
+		LinearLayout l = U.Column(0, U.Pad(U.Heading(strTitle, 21), 12, 0, 12, 8));
+		foreach(OpenVault v in vaults) l.AddView(U.Item("database", v.Name, () => { CloseSheet(); f(v); }, strNote: v.Info.Place), new LinearLayout.LayoutParams(MatchParent, WrapContent));
 		ShowSheet(U.Pad(l, 12, 10, 12, 0));
 	}
 }

@@ -25,4 +25,5 @@ Android SDK (platform 37, build-tools 37):
 - Translate the phone's texts; `Tools/Lockwren.Strings` doesn't look here yet.
 - Try the passkeys (`Passkeys.cs`) on phones from several makers. The names Android's
   own library uses are written out there, since the library itself comes from NuGet.
-- Real-word passwords, CSV files and several databases open at once aren't here yet.
+- A database's *AutoOpen* entries are followed by file name, among the files already
+  opened on the phone: Android has no paths to look for them by.

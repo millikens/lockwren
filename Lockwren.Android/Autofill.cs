@@ -69,9 +69,9 @@ public sealed class LockwrenAutofill : AutofillService
 			++n;
 		}
 
-		if(Session.Vault is OpenVault v)
+		if(Session.Vault != null)
 		{
-			foreach(PwEntry pe in LoginForm.Entries(v.Database, form.Target).Take(Math.Min(MaxSuggestions, Math.Max(1, nMost - 1))))
+			foreach(PwEntry pe in Matches(form.Target).Take(Math.Min(MaxSuggestions, Math.Max(1, nMost - 1))))
 				Add(Title(pe), OpenVault.User(pe), pe, false);
 			Add("Lockwren", T("Choose a login"), null, true);
 		}
@@ -88,6 +88,9 @@ public sealed class LockwrenAutofill : AutofillService
 		}
 		return r.Build();
 	}
+
+	/// <summary>The entries saved for whoever is asking, from every open database.</summary>
+	internal static List<PwEntry> Matches(LoginTarget t) => Session.Vaults.SelectMany(v => LoginForm.Entries(v.Database, t)).ToList();
 
 	internal static string Title(PwEntry pe) => OpenVault.Title(pe) is { Length: > 0 } str ? str : T("(no name)");
 
@@ -211,6 +214,17 @@ public abstract class OverlayActivity : SecureActivity
 	}
 
 	protected override void AfterError() => Finish();
+
+	/// <summary>Unlocks if need be, and gives those that open with the first
+	/// database a moment to be there too. False if the user gave up.</summary>
+	private protected async Task<bool> ReadyAsync(string? strFor)
+	{
+		if(Session.Vault == null && !await UnlockAsync(Session.Files.Current!, true, strFor)) return false;
+		if(!Session.Following.IsCompleted) await WaitingAsync(() => Task.WhenAny(Session.Following, Task.Delay(10_000)));
+		if(Session.Vault == null) return false;
+		Session.Used();
+		return true;
+	}
 }
 
 /// <summary>Opens over another app when a suggestion is tapped: unlocks if
@@ -239,13 +253,11 @@ public sealed class FillActivity : OverlayActivity
 		try
 		{
 			string strFor = Screen.Name(this, form.Target);
-			if(Session.Vault == null && !await UnlockAsync(Session.Files.Current!, true, strFor)) { Finish(); return; }
-			if(Session.Vault is not OpenVault v) { Finish(); return; }
-			Session.Used();
-			List<PwEntry> l = LoginForm.Entries(v.Database, form.Target);
+			if(!await ReadyAsync(strFor)) { Finish(); return; }
+			List<PwEntry> l = LockwrenAutofill.Matches(form.Target);
 			// The one that was tapped, if it does belong here
 			if(Intent?.GetStringExtra(EntryExtra) is string strId && l.FirstOrDefault(pe => pe.Uuid.ToHexString() == strId) is PwEntry peTapped) { Give(form, peTapped); return; }
-			Choose(form, v, l, strFor);
+			Choose(form, l, strFor);
 		}
 		catch(Exception ex) { Say(ex.Message); Finish(); }
 	}
@@ -263,17 +275,17 @@ public sealed class FillActivity : OverlayActivity
 		Finish();
 	}
 
-	private void Choose(LoginForm form, OpenVault v, List<PwEntry> matches, string strFor)
+	private void Choose(LoginForm form, List<PwEntry> matches, string strFor)
 	{
 		CheckBox remember = U.Check(form.Target.Url != null ? T("Remember for this website") : T("Remember for this app"), false);
-		(ListView list, View search) = EntryList(v, matches, pe => Run(async () =>
+		(ListView list, View search) = EntryList(matches, pe => Run(async () =>
 		{
 			if(!matches.Contains(pe))
 			{
 				// The moment a fake site is hoping for: say what's about to happen
 				string strOwn = OpenVault.Url(pe);
-				if(strOwn.Length > 0 && await AskAsync(T("Fill this in here?"), T("“{0}” is saved for {1}, not for {2}. Only go on if you’re sure this is the right place.", LockwrenAutofill.Title(pe), strOwn, strFor), T("Fill in"), T("Cancel")) != 0) { Choose(form, v, matches, strFor); return; }
-				if(remember.Checked) { v.Change(pe, p => LoginForm.Remember(p, form.Target)); await SaveAsync(v); }
+				if(strOwn.Length > 0 && await AskAsync(T("Fill this in here?"), T("“{0}” is saved for {1}, not for {2}. Only go on if you’re sure this is the right place.", LockwrenAutofill.Title(pe), strOwn, strFor), T("Fill in"), T("Cancel")) != 0) { Choose(form, matches, strFor); return; }
+				if(remember.Checked && Session.VaultOf(pe) is OpenVault v) { v.Change(pe, p => LoginForm.Remember(p, form.Target)); await SaveAsync(v); }
 			}
 			Give(form, pe);
 		}));
@@ -315,19 +327,18 @@ public sealed class SaveActivity : OverlayActivity
 		try
 		{
 			string strFor = Screen.Name(this, t);
-			if(Session.Vault == null && !await UnlockAsync(Session.Files.Current!, true)) { Finish(); return; }
-			if(Session.Vault is not OpenVault v) { Finish(); return; }
-			Session.Used();
-			Show(v, t, strFor, strUser, strPassword);
+			if(!await ReadyAsync(null)) { Finish(); return; }
+			Show(t, strFor, strUser, strPassword);
 		}
 		catch(Exception ex) { Say(ex.Message); Finish(); }
 	}
 
-	private void Show(OpenVault v, LoginTarget t, string strFor, string strUser, string strPassword)
+	private void Show(LoginTarget t, string strFor, string strUser, string strPassword)
 	{
 		// The same username there already: a new password for it
-		PwEntry? peOld = LoginForm.Entries(v.Database, t).FirstOrDefault(pe => string.Equals(OpenVault.User(pe), strUser, StringComparison.OrdinalIgnoreCase));
+		PwEntry? peOld = LockwrenAutofill.Matches(t).FirstOrDefault(pe => string.Equals(OpenVault.User(pe), strUser, StringComparison.OrdinalIgnoreCase));
 		if(peOld != null && Secrets.ReadPassword(peOld) == strPassword) { Finish(); return; }
+		if((peOld != null ? Session.VaultOf(peOld) : Session.Vault) is not OpenVault v) { Finish(); return; }
 
 		Ui.Input name = U.TextBox(T("Name"), peOld != null ? OpenVault.Title(peOld) : strFor), user = U.TextBox(T("Username"), strUser), pass = U.PasswordBox(T("Password"), strPassword);
 		TextView save = U.Button(peOld != null ? T("Update") : T("Save"), Ui.Kind.Primary, () => { CloseSheet(); _ = KeepAsync(); });

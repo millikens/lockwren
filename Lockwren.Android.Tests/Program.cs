@@ -423,6 +423,163 @@ await Test("quick unlock", async () =>
 	Check(QuickUnlock.DaysLeft(strCopy) == null && QuickUnlock.State(strCopy) == QuickUnlock.KeptState.Expired, "asks for the master password after two weeks");
 });
 
+await Test("undo", async () =>
+{
+	var (v, l, r) = New();
+	PwGroup root = v.Database.RootGroup, a = root.Groups.GetAt(0), b = root.Groups.GetAt(1), c = root.Groups.GetAt(2);
+	string Order() => string.Join(",", root.Groups.Where(g => g != OpenVault.Bin(v.Database)).Select(g => g.Name));
+	PwEntry p1 = Add(v, "One"), p2 = Add(v, "Two"), p3 = Add(v, "Three");
+	v.Delete(p2);
+	Check(v.IsRecycled(p2) && v.TakeUndo() is Func<bool> f1 && f1() && root.Entries.IndexOf(p2) == 1, "a deleted entry is back in its place");
+	v.TakeUndo();
+	v.Move(p1, a);
+	await v.SaveAsync();
+	Check(v.TakeUndo() is Func<bool> f2 && f2() && p1.ParentGroup == root && root.Entries.IndexOf(p1) == 0, "a moved one too, also after a save");
+	v.Move(p1, a);
+	Func<bool> late = v.TakeUndo()!;
+	v.Move(p1, a);
+	Check(v.TakeUndo() == null, "nothing to undo where nothing moved");
+	v.Delete(p1); v.Delete(p1);
+	Check(!late() && v.TakeUndo() == null, "one deleted for good stays gone");
+
+	string strOrder = Order();
+	Check(!v.CanMoveBy(a, -1) && v.CanMoveBy(a, 1) && !v.CanMoveBy(root, 1), "the first can't go up");
+	Check(v.MoveBy(a, 1) && root.Groups.IndexOf(a) == 1 && root.Groups.IndexOf(b) == 0, "down: " + Order());
+	Check(v.MoveBy(c, -1) && root.Groups.IndexOf(c) == 1, "up: " + Order());
+	Check(v.TakeUndo()!() && root.Groups.IndexOf(c) == 2, "and back");
+	Check(v.MoveBy(a, -1) && Order() == strOrder, "as before: " + Order());
+	PwGroup last = root.Groups.Last(g => g != OpenVault.Bin(v.Database));
+	Check(!v.CanMoveBy(last, 1), "the bin isn't one to go below");
+	v.Sort(root);
+	Check(Order() == string.Join(",", root.Groups.Where(g => g != OpenVault.Bin(v.Database)).Select(g => g.Name).Order(StringComparer.CurrentCultureIgnoreCase)), "sorted: " + Order());
+	PwGroup late2 = v.AddGroup(root, "Added since");
+	Check(v.TakeUndo()!() && Order() == strOrder + ",Added since", "sorting undone, what was added since is kept: " + Order());
+	v.Delete(b);
+	Check(b.IsContainedIn(OpenVault.Bin(v.Database)) && v.TakeUndo()!() && b.ParentGroup == root && root.Groups.IndexOf(b) == 1, "a deleted group is back");
+	v.Delete(p3);
+	Func<bool> gone = v.TakeUndo()!;
+	v.EmptyBin();
+	Check(!gone(), "not once the bin is emptied");
+	await v.SaveAsync();
+	Check(v.SaveError == null, "saves: " + v.SaveError);
+});
+
+await Test("a copy in another database", () =>
+{
+	var (v, _, _) = New(); var (w, _, _) = New();
+	PwEntry pe = Add(v, "Shop", "one");
+	pe.CustomIconUuid = v.KeepIcon([1, 2, 3]);
+	v.Change(pe, p => v.Set(p, PwDefs.PasswordField, "two"));
+	PwEntry pc = v.CopyTo(pe, w, w.Database.RootGroup);
+	Check(pc.ParentGroup == w.Database.RootGroup && !pc.Uuid.Equals(pe.Uuid) && Secrets.ReadPassword(pc) == "two" && pc.History.UCount == 1 && pe.ParentGroup == v.Database.RootGroup, "copied, with its history");
+	Check(w.Database.GetCustomIconIndex(pc.CustomIconUuid) >= 0 && w.Database.CustomIcons.Count == 1 && pc.History.GetAt(0).CustomIconUuid.Equals(pc.CustomIconUuid), "and its icon, once");
+	Check(w.TakeUndo()!() && w.Entries().Count == 0 && w.Database.DeletedObjects.Any(d => d.Uuid.Equals(pc.Uuid)), "undone, for other devices too");
+	return Task.CompletedTask;
+});
+
+await Test("CSV in and out", () =>
+{
+	var (v, _, _) = New(); var (w, _, _) = New();
+	PwEntry pe = Add(v, "Bank, \"mine\"", " p,w\"\n ", "https://bank.example");
+	v.Move(pe, v.Database.RootGroup.Groups.GetAt(2));
+	Add(v, "Gone"); v.Delete(v.Entries().First(e => OpenVault.Title(e) == "Gone"));
+	(byte[] csv, int n) = v.WriteCsv();
+	Check(n == 1, "without the recycle bin");
+	List<string[]> rows = OpenVault.ReadCsv(csv.ToArray(), out bool bOld);
+	CsvImportResult r = CsvTransfer.Import(w.Database, rows, OpenVault.ImportName("KeePassXC"));
+	PwEntry pi = w.Entries().Single();
+	Check(!bOld && r.Entries == 1 && OpenVault.Title(pi) == "Bank, \"mine\"" && Secrets.ReadPassword(pi) == " p,w\"\n " && OpenVault.IsIn(pi, r.Group) && pi.ParentGroup.Name == v.Database.RootGroup.Groups.GetAt(2).Name, "comes back the same");
+	CsvTransfer.Import(w.Database, OpenVault.ReadCsv("url,username,password\nhttps://www.shop.example/a,me,x\n"u8.ToArray(), out _), "Second");
+	Check(w.Entries().Any(e => OpenVault.Title(e) == "shop.example"), "named after its website");
+	bool bThrew = false;
+	try { OpenVault.ReadCsv("a,b\n1,2\n"u8.ToArray(), out _); } catch(InvalidDataException) { bThrew = true; }
+	Check(bThrew, "refuses a file without passwords");
+	return Task.CompletedTask;
+});
+
+await Test("another database brought in", () =>
+{
+	var (v, l, r) = New(); var (w, _, _) = New();
+	Add(v, "Theirs");
+	string str = Path.Combine(strDir, "import.kdbx");
+	File.WriteAllBytes(str, ChangedElsewhere(r.Data, pd => { var e = new PwEntry(true, true); e.Strings.Set(PwDefs.TitleField, new ProtectedString(false, "Theirs")); pd.RootGroup.AddEntry(e, true); }));
+	bool bThrew = false;
+	try { OpenVault.OpenOther(str, Key("wrong")); } catch(InvalidCompositeKeyException) { bThrew = true; }
+	Check(bThrew, "needs its key");
+	PwDatabase other = OpenVault.OpenOther(str, Key());
+	Check(!DatabaseImport.IsSameDatabase(w.Database, other) && DatabaseImport.IsSameDatabase(v.Database, other), "knows its own copy");
+	(PwGroup pg, int n) = DatabaseImport.AddCopyOf(w.Database, other, "Imported");
+	other.Close();
+	Check(n == 1 && w.Entries().Select(OpenVault.Title).SequenceEqual(["Theirs"]) && pg.ParentGroup == w.Database.RootGroup, "copied into a group");
+	return Task.CompletedTask;
+});
+
+await Test("weak key settings", async () =>
+{
+	var (v, l, r) = New();
+	Check(!v.IsKeyWeak, "a new file's are fine");
+	KeePassLib.Cryptography.KeyDerivation.KdfParameters p = new KeePassLib.Cryptography.KeyDerivation.AesKdf().GetDefaultParameters();
+	p.SetUInt64(KeePassLib.Cryptography.KeyDerivation.AesKdf.ParamRounds, 6000);
+	v.Database.KdfParameters = p;
+	Check(v.IsKeyWeak, "6000 rounds aren't");
+	v.Strengthen();
+	await v.SaveAsync();
+	Check(!v.IsKeyWeak && v.SaveError == null && !OpenVault.Open(l, v.Info, r, Key()).IsKeyWeak, "stronger, and it still opens");
+});
+
+await Test("databases opened together", async () =>
+{
+	VaultList l = VaultList.Load(Path.Combine(strDir, "together"));
+	FakeFile r1 = new(), r2 = new();
+	VaultInfo i1 = new() { Name = "Mine.kdbx", Uri = "1" }, i2 = new() { Name = "Team.kdbx", Uri = "2" }, i3 = new() { Name = "Other.kdbx", Uri = "3" };
+	await OpenVault.Create(l, i2, r2, Key("team key")).CloseAsync();
+	OpenVault home = OpenVault.Create(l, i1, r1, Key());
+	l.AddBeside(i3);
+	Check(l.Current == i1 && l.Files.Count == 3, "the first stays the current one");
+	OpenVault team = OpenVault.Open(l, i2, r2, Key("team key"), null, true);
+	Check(l.Current == i1 && team.Name == "Team", "also after opening another beside it");
+	string strPhone = OpensWith.DeviceName("Phone, 9");
+	Check(OpensWith.Find(home, l.Files, strPhone).Count == 0, "none to begin with");
+	OpensWith.Add(home, i2, team.Name, "team key", strPhone);
+	var found = OpensWith.Find(home, l.Files, strPhone);
+	Check(found.Count == 1 && found[0].File == i2 && !found[0].WaitForClick && Secrets.ReadPassword(found[0].Entry) == "team key", "found by its name");
+	Check(OpensWith.Find(home, l.Files, "Desktop").Count == 0 && AutoOpen.Find(home.Database, Path.Combine(strDir, "Mine.kdbx"), "Desktop").Count == 0, "only on this phone");
+	PwEntry pe = found[0].Entry;
+	pe.Strings.Remove("IfDevice");
+	foreach(string str in new[] { "kdbx://{DB_DIR}/Team.kdbx", "kdbx://{DB_DIR}team.kdbx", @"C:\Users\me\Team.kdbx", "../shared/Team.kdbx", "file:///home/me/Team.kdbx" })
+	{
+		home.Set(pe, PwDefs.UrlField, str);
+		Check(OpensWith.Find(home, l.Files, strPhone).Count == 1, "finds " + str);
+	}
+	home.Set(pe, PwDefs.UrlField, "Mine.kdbx");
+	Check(OpensWith.Find(home, l.Files, strPhone).Count == 0, "never itself");
+	home.Set(pe, PwDefs.UrlField, "Team.kdbx");
+	pe.CustomData.Set(AutoOpen.ModeKey, AutoOpen.WaitForClickValue);
+	Check(OpensWith.Find(home, l.Files, strPhone) is [{ WaitForClick: true }], "waits for a tap");
+	var same = new VaultInfo { Name = "team.KDBX", Uri = "4" };
+	Check(OpensWith.CanAdd(home, i2, l.Files) && !OpensWith.CanAdd(home, same, l.Files) && OpensWith.Find(home, l.Files.Append(same), strPhone).Count == 0, "not if two have the name");
+	i1.Beside = [i2.Id, i3.Id];
+	l.Save();
+	Check(VaultList.Load(Path.Combine(strDir, "together")).Current!.Beside.Count == 2, "remembers what was open beside it");
+	l.Forget(i3);
+	Check(i1.Beside.SequenceEqual([i2.Id]), "but not one taken off the list");
+	// Both saving at once, over and over, as after a merge
+	await Task.WhenAll(Enumerable.Range(0, 6).Select(i => (i % 2 == 0 ? home : team).SaveAsync()));
+	Check(home.SaveError == null && team.SaveError == null && !i1.Unsaved && !i2.Unsaved, "both save: " + home.SaveError + team.SaveError);
+});
+
+await Test("passwords of real words", () =>
+{
+	Check(WordList.All.Length >= 1500 && WordList.All.Distinct().Count() == WordList.All.Length && WordList.All.All(s => s.Length is >= 3 and <= 8 && s.All(char.IsAsciiLetterLower)), "the words are fit for it");
+	for(int n = 1; n < 15; ++n)
+	{
+		string[] v = EasyPassword.RealWords(n).Split('-');
+		Check(v.Length == Math.Clamp(n, EasyPassword.FewestWords, EasyPassword.MostWords) + 1 && v.Count(s => int.TryParse(s, out _)) == 1 && char.IsAsciiLetterUpper(v[0][0]), "made of words: " + v.Length);
+	}
+	Check(PasswordStrength.Level(PasswordStrength.EstimateBits(EasyPassword.RealWords(6))) >= StrengthLevel.Strong, "strong");
+	return Task.CompletedTask;
+});
+
 try { Directory.Delete(strDir, true); } catch(IOException) { }
 Console.WriteLine($"{nPassed} checks passed, {nFailed} failed");
 return nFailed == 0 ? 0 : 1;

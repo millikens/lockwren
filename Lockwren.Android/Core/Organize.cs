@@ -32,6 +32,7 @@ internal sealed partial class OpenVault
 	/// <summary>Moves an entry to the recycle bin, or deletes it for good.</summary>
 	public void Delete(PwEntry pe)
 	{
+		m_undo = null;
 		if(IsDeletePermanent(pe))
 		{
 			pe.ParentGroup?.Entries.Remove(pe);
@@ -44,10 +45,13 @@ internal sealed partial class OpenVault
 
 	public void Move(PwEntry pe, PwGroup pg)
 	{
+		m_undo = null;
 		if(pe.ParentGroup == pg) return;
 		PwGroup? pgOld = pe.ParentGroup;
+		int i = pgOld?.Entries.IndexOf(pe) ?? 0;
 		pgOld?.Entries.Remove(pe);
 		pg.AddEntry(pe, true, true);
+		if(pgOld != null) m_undo = () => PutBack(pe, pgOld, i);
 		// Only a file that's in KeePass's newest format already has room for it
 		if(pgOld != null && !IsBinOrInIt(pgOld)) m_from[pe.Uuid.ToHexString()] = pgOld.Uuid;
 	}
@@ -99,18 +103,102 @@ internal sealed partial class OpenVault
 
 	public bool Move(PwGroup pg, PwGroup pgTo)
 	{
+		m_undo = null;
 		if(!CanMove(pg, pgTo)) return false;
+		return pg.ParentGroup == pgTo || Put(pg, pgTo, -1);
+	}
+
+	/// <summary>Moves a group to a place among the others there (-1: the end),
+	/// and notes how to take that back.</summary>
+	private bool Put(PwGroup pg, PwGroup pgTo, int iTo)
+	{
 		PwGroup pgOld = pg.ParentGroup;
-		if(pgOld == pgTo) return true;
 		int i = pgOld.Groups.IndexOf(pg);
 		pgOld.Groups.Remove(pg);
-		try { pgTo.AddGroup(pg, true, true); return true; }
+		try { pgTo.AddGroup(pg, true, true); }
 		catch(Exception) { pgOld.Groups.Insert((uint)Math.Max(0, i), pg); return false; } // Too deep
+		Place(pgTo.Groups, pg, iTo);
+		m_undo = () => IsHere(pg) && IsHere(pgOld) && CanMove(pg, pgOld) && Put(pg, pgOld, i);
+		return true;
+	}
+
+	private static void Place<T>(KeePassLib.Collections.PwObjectList<T> l, T o, int i) where T : class, IDeepCloneable<T>
+	{
+		if(i < 0 || i + 1 >= l.UCount) return; // It's at the end already
+		l.Remove(o);
+		l.Insert((uint)i, o);
+	}
+
+	// ---- The order of the groups ------------------------------------------
+
+	private int Beside(PwGroup pg, int nBy)
+	{
+		if(pg.ParentGroup is not PwGroup pgParent || !CanMove(pg, pgParent)) return -1;
+		PwGroup? pgBin = Bin(Database); // Not shown among the others
+		for(int i = pgParent.Groups.IndexOf(pg) + nBy; i >= 0 && i < pgParent.Groups.UCount; i += nBy)
+			if(pgParent.Groups.GetAt((uint)i) != pgBin) return i;
+		return -1;
+	}
+
+	/// <param name="nBy">-1 for up, 1 for down.</param>
+	public bool CanMoveBy(PwGroup pg, int nBy) => Beside(pg, nBy) >= 0;
+	public bool MoveBy(PwGroup pg, int nBy) => Beside(pg, nBy) is int i and >= 0 && Put(pg, pg.ParentGroup, i);
+
+	public bool CanSort(PwGroup pg) => pg.Groups.Count(g => g != Bin(Database)) > 1;
+
+	/// <summary>Sorts the groups right inside this one by name.</summary>
+	public void Sort(PwGroup pg)
+	{
+		List<PwGroup> old = pg.Groups.ToList();
+		pg.SortSubGroups(false);
+		m_undo = () =>
+		{
+			// What was added since stays, at the end
+			List<PwGroup> now = pg.Groups.ToList();
+			pg.Groups.Clear();
+			foreach(PwGroup g in old.Where(now.Contains).Concat(now.Where(g => !old.Contains(g)))) pg.Groups.Add(g);
+			return true;
+		};
+	}
+
+	// ---- Taking it back ----------------------------------------------------
+
+	private Func<bool>? m_undo;
+
+	/// <summary>Takes back the last move or deletion, or null if that can't be
+	/// done. It gives false if the place is gone since.</summary>
+	public Func<bool>? TakeUndo() { Func<bool>? f = m_undo; m_undo = null; return f; }
+
+	private bool IsHere(PwGroup? pg) => pg != null && (pg == Database.RootGroup || Database.RootGroup.FindGroup(pg.Uuid, true) == pg);
+
+	private bool PutBack(PwEntry pe, PwGroup pg, int i)
+	{
+		if(!IsHere(pg) || !IsHere(pe.ParentGroup) || pe.ParentGroup.Entries.IndexOf(pe) < 0) return false;
+		Move(pe, pg);
+		Place(pg.Entries, pe, i);
+		return true;
+	}
+
+	/// <summary>Puts a copy into another database, with its history, attachments and icon.</summary>
+	public PwEntry CopyTo(PwEntry pe, OpenVault to, PwGroup pg)
+	{
+		PwEntry peNew = pe.Duplicate();
+		foreach(PwEntry p in peNew.History.Append(peNew))
+			if(!p.CustomIconUuid.IsZero) p.CustomIconUuid = Database.GetCustomIconIndex(p.CustomIconUuid) is int i and >= 0 ? to.KeepIcon(Database.CustomIcons[i].ImageDataPng) : PwUuid.Zero;
+		pg.AddEntry(peNew, true, true);
+		to.m_undo = () =>
+		{
+			if(!to.IsHere(peNew.ParentGroup) || !peNew.ParentGroup.Entries.Remove(peNew)) return false;
+			to.Database.DeletedObjects.Add(new PwDeletedObject(peNew.Uuid, DateTime.UtcNow)); // It may have been saved
+			return true;
+		};
+		return peNew;
 	}
 
 	/// <summary>Moves a group with all that's in it to the recycle bin, or deletes it for good.</summary>
 	public void Delete(PwGroup pg)
 	{
+		m_undo = null;
 		if(pg == Database.RootGroup || pg.ParentGroup is not PwGroup pgParent) return;
 		if(!IsDeletePermanent(pg)) { if(Move(pg, EnsureBin())) pg.Touch(false); return; }
 		var l = new List<PwUuid>();

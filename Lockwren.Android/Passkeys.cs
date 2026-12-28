@@ -87,7 +87,7 @@ public sealed class PasskeyService : CredentialProviderService
 		foreach(BeginGetCredentialOption o in request.BeginGetCredentialOptions.Where(o => o.Type == Names.Type))
 		{
 			if(Read(o.CandidateQueryData, request.CallingAppInfo, false) is not PasskeyRequest q) continue;
-			if(Session.Vault is not OpenVault v)
+			if(Session.Vault == null)
 			{
 				var s = new Slice.Builder(Android.Net.Uri.Empty!, new SliceSpec("AuthenticationAction", 0));
 				Tap(ctx, s, PasskeyActivity.Unlock, Names.Unlock + "PENDING_INTENT", null);
@@ -95,7 +95,7 @@ public sealed class PasskeyService : CredentialProviderService
 				b.AddAuthenticationAction(new CredentialAction(s.Build()!));
 				return b.Build();
 			}
-			foreach(Passkey k in q.Find(v)) b.AddCredentialEntry(new CredentialEntry(o, Suggestion(ctx, o, k)));
+			foreach(Passkey k in Session.Vaults.SelectMany(q.Find)) b.AddCredentialEntry(new CredentialEntry(o, Suggestion(ctx, o, k)));
 		}
 		return b.Build();
 	}
@@ -166,15 +166,13 @@ public sealed class PasskeyActivity : OverlayActivity
 			}
 			if(strWhat != Unlock && q == null) { Say(T("Lockwren can’t use this passkey request.")); Finish(); return; }
 
-			if(Session.Vault == null && !await UnlockAsync(Session.Files.Current!, true, q?.RpId)) { Finish(); return; }
-			if(Session.Vault is not OpenVault v) { Finish(); return; }
-			Session.Used();
+			if(!await ReadyAsync(q?.RpId) || Session.Vault is not OpenVault v) { Finish(); return; }
 			if(strWhat == Unlock)
 			{
 				if(Extra<BeginGetCredentialRequest>(CredentialProviderService.ExtraBeginGetCredentialRequest) is BeginGetCredentialRequest b) Give(CredentialProviderService.ExtraBeginGetCredentialResponse, PasskeyService.Offer(this, b));
 				Finish();
 			}
-			else if(strWhat == SignIn) GiveSignIn(v, q!);
+			else if(strWhat == SignIn) GiveSignIn(q!);
 			else Ask(v, q!, strPackage);
 		}
 		catch(Exception ex) { Say(ex.Message); Finish(); }
@@ -182,11 +180,11 @@ public sealed class PasskeyActivity : OverlayActivity
 
 	private void Give(string strName, IParcelable p) => SetResult(Result.Ok, new Intent().PutExtra(strName, p));
 
-	private void GiveSignIn(OpenVault v, PasskeyRequest q)
+	private void GiveSignIn(PasskeyRequest q)
 	{
 		string? strEntry = Intent?.GetStringExtra(EntryId), strPasskey = Intent?.GetStringExtra(PasskeyId);
 		// Still there, and still this site's
-		if(q.Find(v).FirstOrDefault(k => k.Entry.Uuid.ToHexString() == strEntry && k.CredentialId == strPasskey) is Passkey k)
+		if(Session.Vaults.SelectMany(q.Find).FirstOrDefault(k => k.Entry.Uuid.ToHexString() == strEntry && k.CredentialId == strPasskey) is Passkey k)
 		{
 			var data = new Bundle();
 			data.PutString(Names.SignInJson, q.Sign(k));
@@ -198,7 +196,7 @@ public sealed class PasskeyActivity : OverlayActivity
 
 	private void Ask(OpenVault v, PasskeyRequest q, string strPackage)
 	{
-		if(q.IsExcluded(v))
+		if(Session.Vaults.Any(q.IsExcluded))
 		{
 			Run(async () =>
 			{
@@ -212,8 +210,8 @@ public sealed class PasskeyActivity : OverlayActivity
 		if(q.App != null) strFor += "\n" + T("Asked for by {0}", LabelOf(strPackage));
 		LinearLayout l = U.Column(4, U.Pad(SheetHead(T("Keep a passkey for this?"), strFor), 12, 0, 12, 10));
 		void Add(View w) => l.AddView(w, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent));
-		foreach(PwEntry pe in q.Homes(v).Take(5))
-			Add(U.Item("key", T("Add it to {0}", LockwrenAutofill.Title(pe)), () => Run(() => KeepAsync(v, q, pe)), strNote: Passkey.HasPasskey(pe) ? T("Replaces the passkey that’s there") : OpenVault.User(pe)));
+		foreach((OpenVault vHome, PwEntry pe) in Session.Vaults.SelectMany(x => q.Homes(x).Select(pe => (x, pe))).Take(5))
+			Add(U.Item("key", T("Add it to {0}", LockwrenAutofill.Title(pe)), () => Run(() => KeepAsync(vHome, q, pe)), strNote: Passkey.HasPasskey(pe) ? T("Replaces the passkey that’s there") : OpenVault.User(pe)));
 		Add(U.Item("plus", T("Make a new entry"), () => Run(() => KeepAsync(v, q, null))));
 		Add(U.Pad(U.Column(0, U.Button(T("Cancel"), Ui.Kind.Plain, () => { CloseSheet(); Finish(); })), 12, 8, 12, 0));
 		ShowSheet(U.Pad(l, 12, 10, 12, 0), Finish);
@@ -232,7 +230,7 @@ public sealed class PasskeyActivity : OverlayActivity
 		if(m_bKeeping) return;
 		m_bKeeping = true;
 		CloseSheet();
-		if(v != Session.Vault) { Finish(); return; }
+		if(!Session.IsOpen(v)) { Finish(); return; }
 		string strJson = q.Create(v, pe);
 		await v.SaveAsync(); // If it can't be kept, the site isn't told there is one
 		var data = new Bundle();

@@ -1,5 +1,6 @@
 using Android.Content;
 using Android.Credentials;
+using Android.Graphics;
 using Android.OS;
 using Android.Views;
 using Android.Widget;
@@ -18,15 +19,23 @@ public sealed partial class MainActivity
 
 	private void ShowSettings()
 	{
-		if(Session.Vault is not OpenVault v) return;
+		if(Session.Vault == null) return;
 		Fresh();
 		AppSettings s = Session.Settings;
 		void Save(Action? f = null) { s.Save(); App.UseSettings(); f?.Invoke(); }
-		LinearLayout l = U.Column(0);
+		LinearLayout l = U.Column(0), card = null!;
 		ScrollView scroll = Scroll(l);
 		void Again() { m_nSettingsScroll = scroll.ScrollY; ShowSettings(); }
-		void Add(View w) => l.AddView(w, new LinearLayout.LayoutParams(MatchParent, WrapContent));
-		void Head(string str) { TextView t = U.Pad(U.Label(str, 14, U.Link, true), 20, 22, 20, 4); t.AccessibilityHeading = true; Add(t); }
+		void Add(View w) => card.AddView(w, new LinearLayout.LayoutParams(MatchParent, WrapContent));
+		void Head(string str)
+		{
+			TextView t = U.Pad(U.Label(str, 15, U.Link, true), 28, 20, 28, 8);
+			t.AccessibilityHeading = true;
+			l.AddView(t, new LinearLayout.LayoutParams(MatchParent, WrapContent));
+			card = U.Pad(U.Column(0), 0, 8, 0, 8);
+			card.Background = U.Round(U.Panel, 24);
+			l.AddView(card, new LinearLayout.LayoutParams(MatchParent, WrapContent) { LeftMargin = U.Dp(16), RightMargin = U.Dp(16) });
+		}
 		void Item(string strIcon, string str, Action f, string? strNote = null, string? strEnd = null) => Add(U.Pad(U.Column(0, U.Item(strIcon, str, f, strEnd, strNote: strNote)), 8, 0, 8, 0));
 		void Pick<T>(string strTitle, IEnumerable<T> all, Func<T, string> fName, T now, Action<T> f)
 		{
@@ -43,7 +52,7 @@ public sealed partial class MainActivity
 		{
 			try
 			{
-				if(b) TurnOnFingerprint(v);
+				if(b) TurnOnFingerprint();
 				else { QuickUnlock.ForgetAll(); s.QuickUnlock = false; s.Save(); }
 			}
 			catch(Exception) { Again(); throw; }
@@ -68,11 +77,20 @@ public sealed partial class MainActivity
 		if(nLogos > 0) Add(U.Toggle(T("Show logos beside entries"), s.ShowLogos, b => { s.ShowLogos = b; Save(); }));
 		Item("picture", T("Brand logos"), () => LogosSheet(Again), nLogos == 0 ? T("No logos imported yet.") : N(nLogos, "{0} logo imported.", "{0} logos imported."));
 
-		Head(v.Info.Name);
-		Item("shield-lock", T("Change the master password"), () => ChangeKey(v));
-		Item("file-text", T("Your files"), PickDatabase, v.Info.Place);
+		Head(T("Your files"));
+		foreach(OpenVault v in Session.Vaults) Item("shield-lock", T("Change the master password"), () => ChangeKey(v), v.Info.Name);
+		Add(U.Toggle(T("Offer to strengthen databases whose key settings are weak"), s.WarnWeakKeySettings, b => { s.WarnWeakKeySettings = b; Save(); }));
+		Item("download", T("Import or export"), () => PickVault(T("Import or export"), TransferMenu));
+		Item("file-text", T("Your files"), PickDatabase, T("Open another one, or close or remove one"));
 
 		Head(T("Lockwren"));
+		string ThemeName(string str) => str switch { "Light" => T("Light"), "Dark" => T("Dark"), _ => T("Same as the system") };
+		Item("sun", T("Colors"), () => Pick(T("Colors"), new[] { "System", "Light", "Dark" }, ThemeName, s.Theme is "Light" or "Dark" ? s.Theme : "System", str =>
+		{
+			s.Theme = str;
+			Save();
+			if(OperatingSystem.IsAndroidVersionAtLeast(31)) Again(); else Recreate();
+		}), strEnd: ThemeName(s.Theme));
 		string LanguageName(string str) => Languages.Where(x => x.Code == str).Select(x => x.Name).FirstOrDefault() ?? T("Same as the system");
 		Item("world", T("Language"), () => Pick(T("Language"), new[] { "" }.Concat(Languages.Select(x => x.Code)), LanguageName, Languages.Any(x => x.Code == s.Language) ? s.Language : "", str => { s.Language = str; Save(); Again(); }),
 			T("Some texts of this test version are only in English so far."), LanguageName(s.Language));
@@ -81,8 +99,11 @@ public sealed partial class MainActivity
 			T("Lockwren is free software under the GNU General Public License, version 2 or later, and comes with no warranty. It’s based on KeePass by Dominik Reichl. The icons are from Tabler Icons (MIT)."), T("OK"))));
 		l.SetPadding(0, 0, 0, U.Dp(24));
 
-		LinearLayout top = U.Pad(U.Row(4, U.IconButton("back", T("Back"), () => { m_nSettingsScroll = 0; ShowMain(); }), U.Heading(T("Settings"), 22)), 8, 8, 16, 4);
-		SetWhole(U.Column(0, top, Ui.Tall(scroll)), () => { m_nSettingsScroll = 0; ShowMain(); }, ShowSettings);
+		TextView title = U.Heading(T("Settings"), 24);
+		title.SetTextColor(Color.White);
+		LinearLayout top = U.Pad(U.Row(4, U.IconButton("back", T("Back"), () => { m_nSettingsScroll = 0; ShowMain(); }, Color.White), title), 8, 6, 16, 14);
+		top.Background = Ui.Hero(U.Head, U.Dp(32));
+		SetWhole(U.Column(0, top, Ui.Tall(scroll)), () => { m_nSettingsScroll = 0; ShowMain(); }, ShowSettings, top: top);
 		int nScroll = m_nSettingsScroll;
 		if(nScroll > 0) scroll.Post(() => scroll.ScrollTo(0, nScroll));
 	}
@@ -155,13 +176,15 @@ public sealed partial class MainActivity
 			string strNew = p1.Text;
 			CompositeKey keyNew = await Task.Run(() => Session.MakeKey(strNew, f));
 			if(keyNew.EqualsValue(keyNow)) { error.Text = T("That's the master key you have now. Choose a new password or key file."); return; }
-			if(v != Session.Vault) return; // Locked meanwhile
+			if(!Session.IsOpen(v)) return; // Locked meanwhile
 			CloseSheet();
 			await WaitingAsync(() => v.ChangeKeyAsync(keyNew), T("Saving…"));
 			v.Info.KeyUri = strKeyUri; v.Info.KeyName = strKeyName;
 			Session.Files.Save();
 			QuickUnlock.Forget(Session.Files.CopyOf(v.Info));
 			if(QuickUnlock.IsOn(Session.Settings)) QuickUnlock.Remember(Session.Files.CopyOf(v.Info), keyNew);
+			// The first database may keep this one's password, to open it with
+			if(strNew.Length > 0 && Session.Vault is OpenVault home && Session.Targets().FirstOrDefault(t => t.File == v.Info) is OpensWith.Target target) await KeepAsync(home, v.Info, target, strNew, false);
 			if(v.SaveError == null) await AskAsync(T("The master password is changed"), T("Use the new one on your other devices too. Copies and backups made before still open with the old one."), T("OK"));
 			else AfterSave(v);
 		}

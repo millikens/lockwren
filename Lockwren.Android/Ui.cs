@@ -22,17 +22,18 @@ internal sealed class Ui
 {
 	private readonly Context m_ctx;
 	public readonly bool Dark;
-	public readonly Color Back, Panel, Card, Line, Text, Subtle, Warn, Good, Info, InfoText, Link, Brand, OnBrand, IconColor, Disc;
+	public readonly Color Back, Panel, Card, Line, Text, Subtle, Warn, Good, Info, InfoText, Link, Brand, OnBrand, IconColor, Disc, Head;
 
 	public Ui(Context ctx)
 	{
 		m_ctx = ctx;
-		Dark = (ctx.Resources!.Configuration!.UiMode & UiMode.NightMask) == UiMode.NightYes;
+		Dark = Session.Settings.Theme switch { "Light" => false, "Dark" => true, _ => (ctx.Resources!.Configuration!.UiMode & UiMode.NightMask) == UiMode.NightYes };
 		Color C(string strLight, string strDark) => Color.ParseColor(Dark ? strDark : strLight);
 		Back = C("#FFFFFF", "#202020"); Panel = C("#F3F3F3", "#2E2E2E"); Card = C("#FFFFFF", "#2E2E2E"); Line = C("#E5E5E5", "#3A3A3A");
 		Text = C("#1A1A1A", "#F5F5F5"); Subtle = C("#5F5F5F", "#C5C5C5"); Warn = C("#B54708", "#FFB27A"); Good = C("#0B6B58", "#6CCB9F");
 		Info = C("#EBF3FC", "#1A3A52"); InfoText = C("#0C5A9E", "#99DDFF"); Link = C("#0F6CBD", "#60CDFF"); Brand = Link; OnBrand = C("#FFFFFF", "#0B2233");
 		IconColor = C("#4A6F96", "#A9D1F7"); Disc = C("#EEF3F8", "#33414E");
+		Head = Color.ParseColor("#0F6CBD"); // The top of a screen, with white on it
 	}
 
 	public int Dp(double d) => (int)Math.Round(d * m_ctx.Resources!.DisplayMetrics!.Density);
@@ -54,6 +55,7 @@ internal sealed class Ui
 		["sliders"] = "M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M4 6h8M16 6h4M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M4 12h2M10 12h10M15 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M4 18h11M19 18h1",
 		["picture"] = "M15 8h.01M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3zM3 16l5 -5c.93 -.9 2.07 -.9 3 0l5 5M14 14l1 -1c.93 -.9 2.07 -.9 3 0l3 3",
 		["refresh"] = "M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4", ["right"] = "M9 6l6 6l-6 6",
+		["up"] = "M12 5v14M18 11l-6 -6M6 11l6 -6", ["down"] = "M12 5v14M18 13l-6 6M6 13l6 6",
 		["trash"] = "M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"
 	};
 	private static readonly Dictionary<string, APath> g_paths = new();
@@ -103,6 +105,14 @@ internal sealed class Ui
 		var d = new GradientDrawable();
 		d.SetColor(fill); d.SetCornerRadius(Dp(dRadius));
 		if(line is Color c) d.SetStroke(Dp(dLine), c);
+		return d;
+	}
+
+	/// <summary>The top of a screen: a color, round at the bottom.</summary>
+	public static Drawable Hero(Color c, float r)
+	{
+		var d = new GradientDrawable();
+		d.SetColor(c); d.SetCornerRadii([0, 0, 0, 0, r, r, r, r]);
 		return d;
 	}
 
@@ -163,17 +173,18 @@ internal sealed class Ui
 		if(icon == null)
 		{
 			string str = strTitle.Trim();
-			f.Background = Round(LetterColor(str), dSize / 2);
+			f.Background = Round(LetterColor(str), dSize / 3);
 			TextView t = Label(Letter(str), 1, Color.White, true);
 			t.SetTextSize(Android.Util.ComplexUnitType.Dip, (float)(dSize * .42));
 			t.Gravity = GravityFlags.Center;
 			f.AddView(t, new FrameLayout.LayoutParams(MatchParent, MatchParent));
 			return;
 		}
-		f.Background = Round(icon.Lines != null ? Disc : icon.Ground, dSize / 2);
+		// Plain icons on the title's color, the same as its own screen has
+		f.Background = icon.Lines != null ? Round(LetterColor(strTitle.Trim()), dSize / 3) : Round(icon.Ground, dSize / 3, Dark ? null : Line);
 		var i = new ImageView(m_ctx);
 		double dPart = icon.Picture != null ? .7 : .55;
-		if(icon.Lines != null) i.SetImageDrawable(Lines(icon.Lines, dSize * dPart, IconColor, 1.75f));
+		if(icon.Lines != null) i.SetImageDrawable(Lines(icon.Lines, dSize * dPart, Color.White, 1.75f));
 		else if(icon.Fill != null) i.SetImageDrawable(Filled(icon.Fill, dSize * dPart, icon.FillColor));
 		else i.SetImageBitmap(icon.Picture);
 		int cx = Dp(dSize * dPart);
@@ -297,6 +308,9 @@ internal sealed class Ui
 		return v;
 	}
 
+	/// <summary>Another color for something made with Tap.</summary>
+	public void Recolor(View v, Color back, double dRadius) => v.Background = Press(Round(back, dRadius), dRadius);
+
 	/// <summary>A line with a switch at its end.</summary>
 	public LinearLayout Toggle(string str, bool bOn, Action<bool> f, string? strNote = null)
 	{
@@ -304,7 +318,7 @@ internal sealed class Ui
 		TextView t = Label(str, 16);
 		LinearLayout l = Pad(Row(14, Wide<View>(strNote == null ? t : Column(2, t, Label(strNote, 14, Subtle))), s), 20, 8, 20, 8);
 		l.SetMinimumHeight(Dp(56));
-		l.Background = Press(null, 0);
+		l.Background = Press(null, 16);
 		l.Clickable = l.Focusable = true;
 		l.SetAccessibilityDelegate(new SwitchRole(() => s.Checked));
 		l.Click += (_, _) => { s.Checked = !s.Checked; f(s.Checked); };
@@ -387,7 +401,7 @@ internal sealed class Ui
 		LinearLayout box = Row(0, [Wide<View>(e), .. vAfter]);
 		Pad(box, 16, 0, 2, 0);
 		box.SetMinimumHeight(Dp(52));
-		void Border(bool b) => box.Background = Round(Back, 10, b ? Brand : Subtle, b ? 2 : 1);
+		void Border(bool b) => box.Background = Round(Back, 14, b ? Brand : Subtle, b ? 2 : 1);
 		Border(false);
 		e.FocusChange += (_, a) => Border(a.HasFocus);
 		TextView l = Label(strLabel, 14, Subtle);

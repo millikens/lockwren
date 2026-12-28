@@ -4,6 +4,7 @@ using Android.Content.PM;
 using Android.OS;
 using Android.Provider;
 using Android.Runtime;
+using KeePassLib;
 using KeePassLib.Keys;
 using Lockwren.Services;
 using static Lockwren.Services.Lang;
@@ -37,6 +38,8 @@ public sealed class App(IntPtr h, JniHandleOwnership o) : Application(h, o)
 		Lang.Load(Lang.Resolve(s.Language, System.Globalization.CultureInfo.CurrentUICulture));
 		BrandLogos.Show = s.ShowLogos;
 		GenericIcons.Show = s.ShowGenericIcons;
+		if(OperatingSystem.IsAndroidVersionAtLeast(31) && Context.GetSystemService(UiModeService) is UiModeManager ui)
+			ui.SetApplicationNightMode((int)(s.Theme switch { "Light" => UiNightMode.No, "Dark" => UiNightMode.Yes, _ => UiNightMode.Auto })); // Auto: as the phone is
 	}
 
 	/// <summary>Who signed an app: the certificates it was ever signed with,
@@ -61,8 +64,9 @@ public sealed class App(IntPtr h, JniHandleOwnership o) : Application(h, o)
 	}
 }
 
-/// <summary>The database that's open, for the app and for filling in other
-/// apps alike, and when it locks.</summary>
+/// <summary>The databases that are open, for the app and for filling in other
+/// apps alike, and when they lock. The first is the one the user unlocked;
+/// the others were opened beside it, and all lock together.</summary>
 internal static class Session
 {
 	private static readonly Handler g_handler = new(Looper.MainLooper!);
@@ -71,9 +75,11 @@ internal static class Session
 
 	public static VaultList Files { get; private set; } = null!;
 	public static AppSettings Settings { get; private set; } = null!;
-	private static OpenVault? g_vault;
-	/// <summary>It was locked, or opened: screens show something else.</summary>
+	private static readonly List<OpenVault> g_vaults = new();
+	/// <summary>All were locked, or the first was opened: screens show something else.</summary>
 	public static event Action? Changed;
+	/// <summary>Another was opened beside the first, or closed.</summary>
+	public static event Action? Listed;
 
 	public static void Start(Context ctx, string strDir)
 	{
@@ -89,15 +95,39 @@ internal static class Session
 		public override void OnReceive(Context? context, Intent? intent) { if(Settings.LockWithSystem) Lock(); }
 	}
 
-	/// <summary>The open database, or null if it's locked. Looks at the clock
-	/// too: timers stand still while the phone sleeps.</summary>
+	/// <summary>The first open database, or null if they're locked. Looks at
+	/// the clock too: timers stand still while the phone sleeps.</summary>
 	public static OpenVault? Vault
 	{
 		get
 		{
-			if(g_vault != null && Settings.AutoLockMinutes > 0 && SystemClock.ElapsedRealtime() - g_msUsed > Settings.AutoLockMinutes * 60_000L) Lock();
-			return g_vault;
+			if(g_vaults.Count > 0 && Settings.AutoLockMinutes > 0 && SystemClock.ElapsedRealtime() - g_msUsed > Settings.AutoLockMinutes * 60_000L) Lock();
+			return g_vaults.FirstOrDefault();
 		}
+	}
+
+	public static bool HasSeveral => g_vaults.Count > 1;
+	/// <summary>All that are open, the first one first.</summary>
+	public static List<OpenVault> Vaults => Vault == null ? new() : g_vaults.ToList();
+	public static bool IsOpen(OpenVault v) => Vaults.Contains(v);
+
+	/// <summary>The open database something is in. The list asks this as it
+	/// draws, so it doesn't look at the clock and lock.</summary>
+	public static OpenVault? VaultOf(PwGroup? pg)
+	{
+		while(pg?.ParentGroup != null) pg = pg.ParentGroup;
+		return pg == null ? null : g_vaults.FirstOrDefault(v => v.Database.RootGroup == pg);
+	}
+	public static OpenVault? VaultOf(PwEntry pe) => VaultOf(pe.ParentGroup);
+
+	/// <summary>Every entry but those in a recycle bin, by title.</summary>
+	public static List<PwEntry> Entries() => ByTitle(v => v.Entries());
+	public static List<PwEntry> Recycled() => ByTitle(v => v.Recycled());
+
+	private static List<PwEntry> ByTitle(Func<OpenVault, List<PwEntry>> f)
+	{
+		List<OpenVault> l = Vaults;
+		return l.Count == 1 ? f(l[0]) : l.SelectMany(f).OrderBy(OpenVault.Title, StringComparer.CurrentCultureIgnoreCase).ToList();
 	}
 
 	private static readonly Java.Lang.Runnable g_check = new(() => { if(Vault != null) Used(false); });
@@ -109,24 +139,30 @@ internal static class Session
 	{
 		if(bNow) g_msUsed = SystemClock.ElapsedRealtime();
 		g_handler.RemoveCallbacks(g_check);
-		if(g_vault != null && Settings.AutoLockMinutes > 0) g_handler.PostDelayed(g_check, Math.Max(1000, g_msUsed + Settings.AutoLockMinutes * 60_000L + 500 - SystemClock.ElapsedRealtime()));
+		if(g_vaults.Count > 0 && Settings.AutoLockMinutes > 0) g_handler.PostDelayed(g_check, Math.Max(1000, g_msUsed + Settings.AutoLockMinutes * 60_000L + 500 - SystemClock.ElapsedRealtime()));
 	}
 
 	public static void Lock()
 	{
-		OpenVault? v = g_vault;
-		if(v == null) return;
-		g_vault = null;
-		_ = v.CloseAsync();
+		if(g_vaults.Count == 0) return;
+		CloseAll();
 		Changed?.Invoke();
+	}
+
+	private static void CloseAll()
+	{
+		foreach(OpenVault v in g_vaults) _ = v.CloseAsync();
+		g_vaults.Clear();
+		Problems.Clear();
+		Following = Task.CompletedTask;
 	}
 
 	private static void Set(OpenVault v)
 	{
-		OpenVault? vOld = g_vault;
-		g_vault = v;
-		if(vOld != null) _ = vOld.CloseAsync();
+		CloseAll();
+		g_vaults.Add(v);
 		Used();
+		Following = FollowAsync(v);
 		Changed?.Invoke();
 	}
 
@@ -137,7 +173,7 @@ internal static class Session
 		if(strPassword.Length > 0) key.AddUserKey(new KcpPassword(strPassword));
 		if(f.KeyUri != null)
 		{
-			string strTemp = Path.Combine(g_ctx.CacheDir!.AbsolutePath, "key.tmp");
+			string strTemp = Path.Combine(g_ctx.CacheDir!.AbsolutePath, "key-" + Guid.NewGuid().ToString("N"));
 			try
 			{
 				byte[] pb;
@@ -154,8 +190,117 @@ internal static class Session
 	public static async Task OpenAsync(VaultInfo f, Func<CompositeKey> fKey, Func<KdfCost.Cost, bool> fAllow) =>
 		Set(await Task.Run(() => OpenVault.Open(Files, f, new PhoneFile(g_ctx, f.Uri), fKey(), fAllow)));
 
-	public static async Task CreateAsync(VaultInfo f, string strPassword) =>
-		Set(await Task.Run(() => OpenVault.Create(Files, f, new PhoneFile(g_ctx, f.Uri), MakeKey(strPassword, f))));
+	/// <summary>Makes a new database: beside those that are open, if any are.</summary>
+	public static async Task CreateAsync(VaultInfo f, string strPassword)
+	{
+		OpenVault? home = Vault;
+		OpenVault v = await Task.Run(() => OpenVault.Create(Files, f, new PhoneFile(g_ctx, f.Uri), MakeKey(strPassword, f), home != null));
+		if(home == null) Set(v);
+		else if(Vault == home) AddBeside(home, v);
+		else await v.CloseAsync();
+	}
+
+	// ---- Others beside the first ---------------------------------------------
+
+	private static readonly HashSet<VaultInfo> g_opening = new();
+
+	/// <summary>Those meant to open with the first one that didn't, and why.</summary>
+	public static readonly Dictionary<VaultInfo, string> Problems = new();
+
+	/// <summary>Done once those that open with the first one have been tried.</summary>
+	public static Task Following { get; private set; } = Task.CompletedTask;
+
+	private static string? g_strDevice;
+	public static string Device => g_strDevice ??= OpensWith.DeviceName(Build.Model ?? "");
+
+	public static OpenVault? VaultFor(VaultInfo f) => Vaults.FirstOrDefault(v => v.Info == f);
+	public static bool IsOpening(VaultInfo f) => g_opening.Contains(f);
+
+	/// <summary>Those the first one's entries open, on this phone.</summary>
+	public static List<OpensWith.Target> Targets() => Vault is OpenVault v ? OpensWith.Find(v, Files.Files, Device) : new();
+
+	/// <summary>Files known here that aren't open, but were beside the first one or open with it.</summary>
+	public static List<VaultInfo> Waiting()
+	{
+		if(Vault is not OpenVault home) return new();
+		HashSet<VaultInfo> with = Targets().Select(t => t.File).ToHashSet();
+		return Files.Files.Where(f => (home.Info.Beside.Contains(f.Id) || with.Contains(f)) && VaultFor(f) == null).ToList();
+	}
+
+	/// <summary>Opens a database beside the first one. If that was locked in
+	/// the meantime, this one is closed again.</summary>
+	public static async Task OpenBesideAsync(VaultInfo f, Func<CompositeKey> fKey, Func<KdfCost.Cost, bool> fAllow)
+	{
+		OpenVault home = Vault ?? throw new System.OperationCanceledException();
+		if(VaultFor(f) != null) return;
+		if(!g_opening.Add(f)) throw new InvalidOperationException(T("It’s being opened already."));
+		OpenVault v;
+		try { v = await Task.Run(() => OpenVault.Open(Files, f, new PhoneFile(g_ctx, f.Uri), fKey(), fAllow, true)); }
+		finally { g_opening.Remove(f); }
+		if(Vault != home) { await v.CloseAsync(); throw new System.OperationCanceledException(); }
+		AddBeside(home, v);
+	}
+
+	private static void AddBeside(OpenVault home, OpenVault v)
+	{
+		VaultInfo f = v.Info;
+		g_vaults.Add(v);
+		Problems.Remove(f);
+		if(!home.Info.Beside.Contains(f.Id)) { home.Info.Beside = [.. home.Info.Beside, f.Id]; Files.Save(); }
+		Listed?.Invoke();
+	}
+
+	/// <summary>Closes one opened beside the first.</summary>
+	/// <param name="bForget">Not shown among the locked ones next time either.</param>
+	public static void Close(VaultInfo f, bool bForget)
+	{
+		if(Vault is not OpenVault home || f == home.Info) return;
+		if(bForget && home.Info.Beside.Contains(f.Id)) { home.Info.Beside = home.Info.Beside.Where(s => s != f.Id).ToList(); Files.Save(); }
+		Problems.Remove(f);
+		if(VaultFor(f) is OpenVault v) { g_vaults.Remove(v); _ = v.CloseAsync(); }
+		Listed?.Invoke();
+	}
+
+	/// <summary>Opens what the first one's AutoOpen group lists. Only that one's: no chains, no loops.</summary>
+	private static async Task FollowAsync(OpenVault home)
+	{
+		List<OpensWith.Target> l;
+		try { l = OpensWith.Find(home, Files.Files, Device); } catch(Exception) { return; }
+		foreach(OpensWith.Target t in l.Where(t => !t.WaitForClick))
+		{
+			if(Vault != home) return;
+			try { await OpenTargetAsync(t); }
+			catch(System.OperationCanceledException) when(Vault != home) { return; }
+			catch(Exception ex)
+			{
+				if(Vault != home) return;
+				Problems[t.File] = ProblemText(ex, home);
+				Listed?.Invoke();
+			}
+		}
+	}
+
+	/// <summary>Opens one with the password kept in the first one.</summary>
+	public static Task OpenTargetAsync(OpensWith.Target t)
+	{
+		string strPassword = Secrets.ReadPassword(t.Entry);
+		return OpenBesideAsync(t.File, () => MakeKey(strPassword, t.File), IsUsual);
+	}
+
+	public static string ProblemText(Exception ex, OpenVault home) => ex switch
+	{
+		InvalidCompositeKeyException => T("The master password saved in {0} doesn't open it any more: it may have been changed. Enter the new one to open it and save it in {0}.", home.Name),
+		System.OperationCanceledException => T("It would take very long to open. Click it to open it anyway."),
+		_ => ex.Message
+	};
+
+	/// <summary>Whether a file asks for no more work than a phone does in moments.</summary>
+	public static bool IsUsual(KdfCost.Cost c)
+	{
+		var mi = new ActivityManager.MemoryInfo();
+		((ActivityManager)g_ctx.GetSystemService(Context.ActivityService)!).GetMemoryInfo(mi);
+		return c.Memory < (ulong)mi.TotalMem / 4 && c.Work < 100;
+	}
 
 	public static bool CanUseFingerprint(VaultInfo f) => QuickUnlock.IsOn(Settings) && QuickUnlock.State(Files.CopyOf(f)) == QuickUnlock.KeptState.Ready;
 }
