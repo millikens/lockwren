@@ -18,8 +18,11 @@ public sealed partial class MainActivity
 	private const int MaxAttachment = 64 * 1024 * 1024; // As on the desktop
 	private static readonly EasyPassword.Options g_random = new();
 
+	/// <summary>Part of the edit screen, to start at.</summary>
+	private enum Part { None, Website, Code, Notes, Tags, Expires, Fields, Files }
+
 	/// <param name="code">A one-time code to put in, scanned with the camera app.</param>
-	private void ShowEdit(PwEntry? pe, TotpSettings? code = null, string strTitle = "", string strUser = "")
+	private void ShowEdit(PwEntry? pe, TotpSettings? code = null, string strTitle = "", string strUser = "", Part at = Part.None)
 	{
 		if(Session.Vault is not OpenVault v) return;
 		Fresh();
@@ -74,7 +77,8 @@ public sealed partial class MainActivity
 		gen.Background = U.Round(U.Panel, 12);
 		Add(U.Column(10, pass.View, gen));
 
-		Add(Bind(U.TextBox(T("Website"), d.Url, InputTypes.ClassText | InputTypes.TextVariationUri), s => { d.Url = s; DrawIcon(); }).View);
+		Ui.Input web = Bind(U.TextBox(T("Website"), d.Url, InputTypes.ClassText | InputTypes.TextVariationUri), s => { d.Url = s; DrawIcon(); });
+		Add(web.View);
 
 		// ---- One-time code
 		Ui.Input otp = U.TextBox(T("One-time code: setup key or otpauth:// address"));
@@ -89,8 +93,9 @@ public sealed partial class MainActivity
 		Add(U.Column(4, otp.View, U.Row(8, Ui.Wide(otpNote), otpRemove)));
 		DrawCode();
 
-		Add(Bind(U.TextBox(T("Notes"), d.Notes, bLines: true), s => d.Notes = s).View);
-		Add(Bind(U.TextBox(T("Tags, with commas between them"), d.Tags), s => d.Tags = s).View);
+		Ui.Input notes = Bind(U.TextBox(T("Notes"), d.Notes, bLines: true), s => d.Notes = s), tags = Bind(U.TextBox(T("Tags, with commas between them"), d.Tags), s => d.Tags = s);
+		Add(notes.View);
+		Add(tags.View);
 
 		// ---- Expiry and group
 		View Choice(string strName, string strIcon, Func<string> f, Action<Action> fClick)
@@ -106,7 +111,8 @@ public sealed partial class MainActivity
 			l.Click += (_, _) => fClick(() => t.Text = f());
 			return U.Column(6, U.Label(strName, 14, U.Subtle), l);
 		}
-		Add(Choice(T("Expires"), "clock", () => d.Expires is DateTime dt ? ShortDate(dt) : T("Never"), fSet =>
+		View expires, hFields, hFiles;
+		Add(expires = Choice(T("Expires"), "clock", () => d.Expires is DateTime dt ? ShortDate(dt) : T("Never"), fSet =>
 		{
 			DateTime dt = d.Expires ?? DateTime.Today.AddYears(1);
 			var pick = new DatePickerDialog(this, (_, a) => { d.Expires = a.Date.Date; fSet(); }, dt.Year, dt.Month - 1, dt.Day);
@@ -116,7 +122,7 @@ public sealed partial class MainActivity
 		Add(Choice(T("Group"), "folder", () => TitleOf(d.Group), fSet => PickGroup(v, d.Group, pg => { d.Group = pg; fSet(); })));
 
 		// ---- Fields of the user's own
-		Add(H(T("Custom fields")));
+		Add(hFields = H(T("Custom fields")));
 		LinearLayout fields = U.Column(14);
 		void AddField(DraftField f, bool bNew)
 		{
@@ -146,7 +152,7 @@ public sealed partial class MainActivity
 		Add(U.Button(T("Add a field"), Ui.Kind.Plain, () => { var f = new DraftField(); d.Fields.Add(f); AddField(f, true); }, "plus", 48));
 
 		// ---- Attachments
-		Add(H(T("Attachments")));
+		Add(hFiles = H(T("Attachments")));
 		LinearLayout files = U.Column(4);
 		void DrawFiles()
 		{
@@ -193,8 +199,12 @@ public sealed partial class MainActivity
 		}
 		m_entry = pe;
 		LinearLayout top = U.Pad(U.Row(0, U.IconButton("x", T("Cancel"), Back), Ui.Wide(U.Heading(pe == null ? T("New entry") : T("Edit"), 20)), U.Button(T("Save"), Ui.Kind.Primary, Save, null, 44)), 8, 8, 16, 4);
-		SetDetail(U.Column(0, top, Ui.Tall(Scroll(U.Pad(body, 20, 14, 20, 32)))), Back);
+		ScrollView scroll = Scroll(U.Pad(body, 20, 14, 20, 32));
+		SetDetail(U.Column(0, top, Ui.Tall(scroll)), Back);
 		if(pe == null && d.Title.Length == 0) U.ShowKeyboard(name.Box);
+		if(at switch { Part.Website => web, Part.Code => otp, Part.Notes => notes, Part.Tags => tags, _ => null } is Ui.Input i) U.ShowKeyboard(i.Box);
+		else if(at switch { Part.Expires => expires, Part.Fields => hFields, Part.Files => hFiles, _ => null } is View w)
+			scroll.Post(() => scroll.SmoothScrollTo(0, Math.Max(0, w.Top - U.Dp(8))));
 	}
 
 	private LinearLayout RandomOptions(Action fMake)

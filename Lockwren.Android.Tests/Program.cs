@@ -42,6 +42,29 @@ byte[] ChangedElsewhere(byte[] pb, Action<PwDatabase> f, CompositeKey? key = nul
 }
 string[] Titles(OpenVault v) => v.Entries().Select(OpenVault.Title).ToArray();
 
+await Test("An entry's colors are readable, whatever its logo's color", () =>
+{
+	var colors = new List<int> { 0x000000, 0xFFFFFF, 0xFFFF00, 0xFF0000, 0x00FF00, 0x0000FF, 0x808080, 0x181717 };
+	for(int r = 0; r < 256; r += 51) for(int g = 0; g < 256; g += 51) for(int b = 0; b < 256; b += 51) colors.Add(r << 16 | g << 8 | b);
+	foreach((bool bDark, int nBack, int nCard, int nText) in new[] { (false, 0xFFFFFF, 0xFFFFFF, 0x1A1A1A), (true, 0x202020, 0x2E2E2E, 0xF5F5F5) })
+		foreach(int n in colors)
+		{
+			EntryColors c = EntryColors.From(n, bDark, nBack, nCard);
+			string strWhat = $"{n:X6} {(bDark ? "dark" : "light")}: {c}";
+			Check(EntryColors.Contrast(c.Head, 0xFFFFFF) >= 4.5, "White on the top, " + strWhat);
+			Check(EntryColors.Contrast(c.Accent, nBack) >= 4.5 && EntryColors.Contrast(c.Accent, nCard) >= 4.5 && EntryColors.Contrast(c.Accent, c.Tint) >= 4.5, "The accent, " + strWhat);
+			Check(EntryColors.Contrast(c.OnAccent, c.Accent) >= 4.5, "Text on the accent, " + strWhat);
+			Check(EntryColors.Contrast(nText, c.Tint) >= 4.5, "Text on the tint, " + strWhat);
+			Check(!bDark || EntryColors.Contrast(c.Head, nBack) >= 1.05, "The top is seen, " + strWhat);
+		}
+	Check(EntryColors.From(0x6B2FD0, false, 0xFFFFFF, 0xFFFFFF).Head == 0x6B2FD0, "A color that's readable stays as it is");
+	int[] Pixels(params (int Color, int Count)[] v) => v.SelectMany(p => Enumerable.Repeat(p.Color, p.Count)).ToArray();
+	Check(EntryColors.Main(Pixels((unchecked((int)0xFFCC0000), 60), (unchecked((int)0xFF0000CC), 40), (unchecked((int)0xFFFFFFFF), 200))) == 0xCC0000, "The most common color");
+	Check(EntryColors.Main(Pixels((unchecked((int)0xFF333333), 100))) == null, "A gray picture");
+	Check(EntryColors.Main(Pixels((0x00CC0000, 100))) == null, "An empty picture");
+	return Task.CompletedTask;
+});
+
 await Test("save and open", async () =>
 {
 	var (v, l, r) = New();

@@ -22,14 +22,14 @@ internal sealed class Ui
 {
 	private readonly Context m_ctx;
 	public readonly bool Dark;
-	public readonly Color Back, Panel, Line, Text, Subtle, Warn, Good, Info, InfoText, Link, Brand, OnBrand, IconColor, Disc;
+	public readonly Color Back, Panel, Card, Line, Text, Subtle, Warn, Good, Info, InfoText, Link, Brand, OnBrand, IconColor, Disc;
 
 	public Ui(Context ctx)
 	{
 		m_ctx = ctx;
 		Dark = (ctx.Resources!.Configuration!.UiMode & UiMode.NightMask) == UiMode.NightYes;
 		Color C(string strLight, string strDark) => Color.ParseColor(Dark ? strDark : strLight);
-		Back = C("#FFFFFF", "#202020"); Panel = C("#F3F3F3", "#2E2E2E"); Line = C("#E5E5E5", "#3A3A3A");
+		Back = C("#FFFFFF", "#202020"); Panel = C("#F3F3F3", "#2E2E2E"); Card = C("#FFFFFF", "#2E2E2E"); Line = C("#E5E5E5", "#3A3A3A");
 		Text = C("#1A1A1A", "#F5F5F5"); Subtle = C("#5F5F5F", "#C5C5C5"); Warn = C("#B54708", "#FFB27A"); Good = C("#0B6B58", "#6CCB9F");
 		Info = C("#EBF3FC", "#1A3A52"); InfoText = C("#0C5A9E", "#99DDFF"); Link = C("#0F6CBD", "#60CDFF"); Brand = Link; OnBrand = C("#FFFFFF", "#0B2233");
 		IconColor = C("#4A6F96", "#A9D1F7"); Disc = C("#EEF3F8", "#33414E");
@@ -111,6 +111,43 @@ internal sealed class Ui
 
 	private static readonly string[] g_letters = ["#6B2FD0", "#0F6CBD", "#0B6B58", "#B54708", "#A4262C", "#5C5148", "#8A2A6B", "#2F5D8A"];
 
+	/// <summary>The color behind a title's first letter.</summary>
+	private static Color LetterColor(string str)
+	{
+		int n = 0;
+		foreach(char ch in str) n = (n * 31 + ch) & 0xFFFF;
+		return Color.ParseColor(g_letters[n % g_letters.Length]);
+	}
+
+	private static string Letter(string str) => str.Length == 0 ? "?" : System.Globalization.StringInfo.GetNextTextElement(str).ToUpperInvariant();
+
+	/// <summary>The colors for an entry's own screen.</summary>
+	public EntryColors ColorsFor(EntryIcon? icon, string strTitle) =>
+		EntryColors.From(icon?.MainColor ?? LetterColor(strTitle.Trim()).ToArgb(), Dark, Back.ToArgb() & 0xFFFFFF, Card.ToArgb() & 0xFFFFFF);
+
+	/// <summary>The entry's picture for the top of its screen: on a square with
+	/// round corners, and in the entry's color if it has none of its own.</summary>
+	public View Badge(EntryIcon? icon, string strTitle, double dSize, Color color)
+	{
+		var f = new FrameLayout(m_ctx) { ImportantForAccessibility = ImportantForAccessibility.NoHideDescendants, LayoutParameters = new LinearLayout.LayoutParams(Dp(dSize), Dp(dSize)) };
+		if(icon != null && icon.Lines == null) FillAvatar(f, icon, strTitle, dSize);
+		else if(icon != null)
+		{
+			var i = new ImageView(m_ctx);
+			i.SetImageDrawable(Lines(icon.Lines!, dSize * .55, color, 1.75f));
+			f.AddView(i, new FrameLayout.LayoutParams(Dp(dSize * .55), Dp(dSize * .55), GravityFlags.Center));
+		}
+		else
+		{
+			TextView t = Label(Letter(strTitle.Trim()), 1, color, true);
+			t.SetTextSize(Android.Util.ComplexUnitType.Dip, (float)(dSize * .5));
+			t.Gravity = GravityFlags.Center;
+			f.AddView(t, new FrameLayout.LayoutParams(MatchParent, MatchParent));
+		}
+		f.Background = Round(icon != null && icon.Lines == null ? icon.Ground : Color.White, dSize / 3);
+		return f;
+	}
+
 	/// <summary>The entry's picture, or its first letter on a color.</summary>
 	public View Avatar(EntryIcon? icon, string strTitle, double dSize = 40)
 	{
@@ -126,11 +163,8 @@ internal sealed class Ui
 		if(icon == null)
 		{
 			string str = strTitle.Trim();
-			int n = 0;
-			foreach(char ch in str) n = (n * 31 + ch) & 0xFFFF;
-			f.Background = Round(Color.ParseColor(g_letters[n % g_letters.Length]), dSize / 2);
-			string strLetter = str.Length == 0 ? "?" : System.Globalization.StringInfo.GetNextTextElement(str).ToUpperInvariant();
-			TextView t = Label(strLetter, 1, Color.White, true);
+			f.Background = Round(LetterColor(str), dSize / 2);
+			TextView t = Label(Letter(str), 1, Color.White, true);
 			t.SetTextSize(Android.Util.ComplexUnitType.Dip, (float)(dSize * .42));
 			t.Gravity = GravityFlags.Center;
 			f.AddView(t, new FrameLayout.LayoutParams(MatchParent, MatchParent));
@@ -213,14 +247,14 @@ internal sealed class Ui
 
 	public enum Kind { Primary, Plain, Text }
 
-	public TextView Button(string str, Kind k, Action f, string? strIcon = null, double dHeight = 52)
+	public TextView Button(string str, Kind k, Action f, string? strIcon = null, double dHeight = 52, (Color Back, Color Text)? own = null, double dRadius = 12)
 	{
-		Color fore = k == Kind.Primary ? OnBrand : k == Kind.Plain ? Text : Link;
+		Color fore = own?.Text ?? (k == Kind.Primary ? OnBrand : k == Kind.Plain ? Text : Link);
 		TextView t = Label(str, 16, fore, true);
 		t.Gravity = GravityFlags.Center;
 		t.SetMinHeight(Dp(dHeight));
 		Pad(t, 16, 8, 16, 8);
-		t.Background = Press(k == Kind.Primary ? Round(Brand, 12) : k == Kind.Plain ? Round(Back, 12, Subtle) : null, 12);
+		t.Background = Press(own is { } o ? Round(o.Back, dRadius) : k == Kind.Primary ? Round(Brand, dRadius) : k == Kind.Plain ? Round(Back, dRadius, Subtle) : null, dRadius);
 		if(strIcon != null)
 		{
 			// Beside the text, and both in the middle
@@ -251,6 +285,16 @@ internal sealed class Ui
 		AsButton(l);
 		l.Click += (_, _) => f();
 		return l;
+	}
+
+	/// <summary>Makes something a button with round corners in a color.</summary>
+	public T Tap<T>(T v, Color back, double dRadius, Action f) where T : View
+	{
+		v.Background = Press(Round(back, dRadius), dRadius);
+		v.Clickable = v.Focusable = true;
+		AsButton(v);
+		v.Click += (_, _) => f();
+		return v;
 	}
 
 	/// <summary>A line with a switch at its end.</summary>
@@ -304,6 +348,14 @@ internal sealed class Ui
 		p.ProgressDrawable = layers;
 		p.Progress = 0; // Else the new picture keeps the old length
 		p.Progress = (int)(Math.Clamp(d, 0, 1) * 1000);
+	}
+
+	/// <summary>Five short lines, as many in color as the password is strong.</summary>
+	public LinearLayout Steps(int n, Color c)
+	{
+		LinearLayout l = Row(4);
+		for(int i = 0; i < 5; ++i) l.AddView(new View(m_ctx) { Background = Round(i < n ? c : Line, 2) }, new LinearLayout.LayoutParams(0, Dp(4), 1));
+		return l;
 	}
 
 	// ---- Text boxes --------------------------------------------------------

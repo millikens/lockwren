@@ -16,7 +16,7 @@ namespace Lockwren.Droid;
 // An entry with everything it holds, its earlier versions, and what can be done with it
 public sealed partial class MainActivity
 {
-	private const string Dots = "••••••••";
+	private const string Dots = "••••••••••";
 
 	private void ShowEntry(PwEntry pe)
 	{
@@ -26,92 +26,115 @@ public sealed partial class MainActivity
 		if(IsWide && m_entries != null) { m_entries.Current = pe; m_entries.NotifyDataSetChanged(); }
 		bool bBin = v.IsRecycled(pe);
 		string strTitle = OpenVault.Title(pe), strUser = OpenVault.User(pe), strUrl = OpenVault.Url(pe), strNotes = Secrets.Read(pe.Strings.GetSafe(PwDefs.NotesField));
-		LinearLayout l = U.Column(0);
-		void Add(View w) => l.AddView(w, new LinearLayout.LayoutParams(MatchParent, WrapContent));
 
-		// An empty field is shown too, so it's clear that it's there and empty
-		(TextView Name, TextView Value) Field(string strName, string strValue, View? below = null, string? strNone = null, params View[] vButtons)
+		// The screen takes the entry's own color
+		EntryIcon? icon = EntryIcon.For(v.Database, pe);
+		EntryColors colors = U.ColorsFor(icon, strTitle);
+		static Color C(int n) => Color.Rgb((n >> 16) & 0xFF, (n >> 8) & 0xFF, n & 0xFF);
+		Color head = C(colors.Head), accent = C(colors.Accent), tint = C(colors.Tint);
+
+		LinearLayout card = U.Pad(U.Column(0), 20, 6, 8, 14), rest = U.Pad(U.Column(0), 24, 14, 16, 20);
+		card.Background = U.Round(U.Card, 28);
+		card.Elevation = U.Dark ? 0 : U.Dp(6);
+		static void Add(LinearLayout to, View w) => to.AddView(w, new LinearLayout.LayoutParams(MatchParent, WrapContent));
+		void Line(LinearLayout to) { if(to.ChildCount > 0) to.AddView(U.Rule(), new LinearLayout.LayoutParams(MatchParent, Math.Max(1, U.Dp(1))) { MarginEnd = U.Dp(8) }); }
+
+		(TextView Name, TextView Value) Field(LinearLayout to, string strName, string strValue, View? below = null, params View[] vButtons)
 		{
 			bool bNone = strValue.Length == 0;
-			TextView n = U.Label(strName, 13, U.Subtle), t = U.Label(bNone ? strNone ?? T("None") : strValue, 17, bNone ? U.Subtle : null);
+			TextView n = U.Label(strName, 13, U.Subtle), t = U.Label(bNone ? T("None") : strValue, 16, bNone ? U.Subtle : null);
 			LinearLayout row = U.Row(0, [Ui.Wide<View>(U.Column(2, n, t)), .. bNone ? [] : vButtons]);
 			row.SetMinimumHeight(U.Dp(48));
-			Add(U.Pad(below == null ? row : U.Column(8, row, below), 20, 10, 8, 10));
-			Add(U.Rule());
+			Line(to);
+			Add(to, U.Pad(below == null ? row : U.Column(4, row, below), 0, 11, 0, 11));
 			return (n, t);
 		}
-		View CopyButton(string strWhat, Func<string> f, bool bSecret = false) => U.IconButton("copy", T("Copy {0}", strWhat), () => Copy(f(), strWhat, bSecret), U.Link);
+		View CopyButton(string strWhat, Func<string> f, bool bSecret = false) => U.IconButton("copy", T("Copy {0}", strWhat), () => Copy(f(), strWhat, bSecret), accent);
 
-		string strWhere = pe.ParentGroup?.GetFullPath(" · ", false) ?? "";
-		if(strWhere.Length == 0) strWhere = TitleOf(v.Database.RootGroup);
-		Add(U.Pad(U.Row(16, U.Avatar(EntryIcon.For(v.Database, pe), strTitle, 56), Ui.Wide(U.Column(0, U.Heading(strTitle.Length > 0 ? strTitle : T("(no name)"), 26), U.Label(strWhere, 14, U.Subtle)))), 20, 8, 20, 14));
+		// What's empty is named together at the end, each to tap and fill in
+		var lEmpty = new List<(string Name, Part Part)>();
 
-		Field(T("Username"), strUser, null, null, CopyButton(T("Username"), () => strUser));
+		// ---- Signing in
+		Field(card, T("Username"), strUser, null, CopyButton(T("Username"), () => strUser));
 
-		uint uBits = Secrets.EstimateBits(pe);
-		if(pe.Strings.GetSafe(PwDefs.PasswordField).IsEmpty) Field(T("Password"), "");
+		bool bPassword = !pe.Strings.GetSafe(PwDefs.PasswordField).IsEmpty;
+		if(!bPassword) Field(card, T("Password"), "");
 		else
 		{
+			uint uBits = Secrets.EstimateBits(pe);
 			StrengthLevel level = PasswordStrength.Level(uBits);
 			Color c = level >= StrengthLevel.Strong ? U.Good : level >= StrengthLevel.Fair ? U.Subtle : U.Warn;
-			(View eye, Action<TextView> set) = Reveal(T("Password"), () => Secrets.ReadPassword(pe));
-			(TextView name, TextView value) = Field("", Dots, U.Column(6, U.Bar(PasswordStrength.Fraction(uBits), c), U.Label(PasswordStrength.Describe(uBits) + " · " + N((long)uBits, "{0} bit", "{0} bits"), 13, c)), null,
-				eye, U.IconButton("copy", T("Copy password"), () => CopyPassword(pe), U.Link));
-			set(value);
-			name.Text = T("Password");
+			int nSteps = level switch { StrengthLevel.VeryStrong => 5, StrengthLevel.Strong => 4, StrengthLevel.Fair => 3, StrengthLevel.Weak => 2, _ => 1 };
+			(View eye, Action<TextView> set) = Reveal(T("Password"), () => Secrets.ReadPassword(pe), accent);
+			LinearLayout strength = U.Pad(U.Column(6, U.Steps(nSteps, c),
+				U.Label((level < StrengthLevel.Fair ? PasswordStrength.Describe(uBits) : PasswordStrength.ShortLabel(uBits)) + " · " + N((long)uBits, "{0} bit", "{0} bits"), 13, c)), 0, 0, 12, 0);
+			set(Field(card, T("Password"), Dots, strength, eye, U.IconButton("copy", T("Copy password"), () => CopyPassword(pe), accent)).Value);
 		}
 
 		if(Totp.FromEntry(pe) is TotpSettings totp)
 		{
-			ProgressBar bar = U.Bar(1, U.Link);
-			(TextView name, TextView value) = Field("", " ", bar, null, U.IconButton("copy", T("Copy one-time code"), () => Copy(Totp.Generate(totp), T("One-time code"), true), U.Link));
-			value.SetTextSize(Android.Util.ComplexUnitType.Sp, 26);
+			TextView value = U.Label("", 32, accent, true);
+			value.FontFeatureSettings = "tnum"; // Digits of one width, so nothing moves
+			value.SetSingleLine(true);
+			var ring = new Ring(this, U.Dp(4), U.Dp(15), U.Card, accent, U.Text) { LayoutParameters = new LinearLayout.LayoutParams(U.Dp(48), U.Dp(48)) };
+			LinearLayout code = U.Pad(U.Row(12, Ui.Wide(U.Column(0, U.Label(T("One-time code"), 13), value)), ring), 16, 12, 16, 12);
+			U.Tap(code, tint, 20, () => Copy(Totp.Generate(totp), T("One-time code"), true));
+			code.TooltipText = T("Copy one-time code");
+			card.AddView(code, new LinearLayout.LayoutParams(MatchParent, WrapContent) { TopMargin = U.Dp(4), MarginEnd = U.Dp(12) });
 			void Tick()
 			{
 				if(m_entry != pe || Editing) return;
 				int n = Totp.SecondsLeft(totp);
 				value.Text = Totp.Format(Totp.Generate(totp));
-				name.Text = N(n, "One-time code · {0} s left", "One-time code · {0} s left");
-				U.SetBar(bar, (double)n / totp.Period, U.Link);
+				ring.Set(n, totp.Period);
+				ring.ContentDescription = N(n, "{0} second left", "{0} seconds left");
 				m_timer.PostDelayed(Tick, 1000 - DateTime.UtcNow.Millisecond);
 			}
 			m_root.Post(Tick); // After the screen is up, which stops the timer
 		}
-		else Field(T("One-time code"), Totp.HasTotp(pe) ? T("Can't read this code's setup") : "");
+		else if(Totp.HasTotp(pe)) Field(card, T("One-time code"), T("Can't read this code's setup"));
+		else lEmpty.Add((T("One-time code"), Part.Code));
 
-		string strWeb = strUrl.Contains("://") ? strUrl : "https://" + strUrl;
-		bool bWeb = BrowserUrl.Host(strUrl) != null;
-		View open = U.IconButton("ext", T("Open website"), () => Run(() => { StartActivity(new Intent(Intent.ActionView, Android.Net.Uri.Parse(strWeb))); return Task.CompletedTask; }), U.Subtle);
-		Field(T("Website"), strUrl, null, null, bWeb ? [open, CopyButton(T("Website"), () => strUrl)] : [CopyButton(T("Website"), () => strUrl)]);
+		// ---- Everything else
+		if(strUrl.Length == 0) lEmpty.Add((T("Website"), Part.Website));
+		else
+		{
+			string strWeb = strUrl.Contains("://") ? strUrl : "https://" + strUrl;
+			View open = U.IconButton("ext", T("Open website"), () => Run(() => { StartActivity(new Intent(Intent.ActionView, Android.Net.Uri.Parse(strWeb))); return Task.CompletedTask; }), U.Subtle);
+			Field(rest, T("Website"), strUrl, null, BrowserUrl.Host(strUrl) != null ? [open, CopyButton(T("Website"), () => strUrl)] : [CopyButton(T("Website"), () => strUrl)]);
+		}
 
-		if(Passkey.FromEntry(pe) is Passkey k) Field(T("Passkey"), k.UserName.Length > 0 ? T("{0} on {1}", k.UserName, k.RelyingParty) : k.RelyingParty);
-
-		Field(T("Notes"), strNotes, null, null, CopyButton(T("Notes"), () => strNotes)).Value.SetTextIsSelectable(true);
-		Field(T("Tags"), string.Join(", ", pe.Tags));
-		Field(T("Expires"), pe.Expires ? ShortDate(pe.ExpiryTime.ToLocalTime()) : "", null, T("Never"));
+		if(Passkey.FromEntry(pe) is Passkey k)
+		{
+			var i = new ImageView(this) { LayoutParameters = new LinearLayout.LayoutParams(U.Dp(48), U.Dp(48)) };
+			i.SetImageDrawable(U.Icon("finger", 24, accent));
+			i.SetScaleType(ImageView.ScaleType.Center);
+			Field(rest, T("Passkey"), k.UserName.Length > 0 ? T("{0} on {1}", k.UserName, k.RelyingParty) : k.RelyingParty, null, i);
+		}
 
 		foreach((string strKey, ProtectedString ps) in EntryDraft.CustomFields(pe))
 		{
 			string Read() => Secrets.Read(pe.Strings.GetSafe(strKey));
-			if(!ps.IsProtected || ps.IsEmpty) { Field(strKey, Read(), null, null, CopyButton(strKey, Read)).Value.SetTextIsSelectable(true); continue; }
-			(View eye, Action<TextView> set) = Reveal(strKey, Read);
-			set(Field(strKey, Dots, null, null, eye, CopyButton(strKey, Read, true)).Value);
+			if(ps.IsEmpty) { lEmpty.Add((strKey, Part.Fields)); continue; }
+			if(!ps.IsProtected) { Field(rest, strKey, Read(), null, CopyButton(strKey, Read)).Value.SetTextIsSelectable(true); continue; }
+			(View eye, Action<TextView> set) = Reveal(strKey, Read, accent);
+			set(Field(rest, strKey, Dots, null, eye, CopyButton(strKey, Read, true)).Value);
 		}
 
-		if(pe.Binaries.UCount == 0) Field(T("Attachments"), "");
-		else
+		if(strNotes.Length > 0) Field(rest, T("Notes"), strNotes, null, CopyButton(T("Notes"), () => strNotes)).Value.SetTextIsSelectable(true);
+		else lEmpty.Add((T("Notes"), Part.Notes));
+		if(pe.Tags.Count > 0) Field(rest, T("Tags"), string.Join(", ", pe.Tags));
+		else lEmpty.Add((T("Tags"), Part.Tags));
+		if(pe.Expires)
 		{
-			LinearLayout files = U.Column(0, U.Label(T("Attachments"), 13, U.Subtle));
-			foreach((string strName, ProtectedBinary pb) in pe.Binaries.OrderBy(kv => kv.Key, StringComparer.CurrentCultureIgnoreCase))
-			{
-				LinearLayout row = U.Row(0, Ui.Wide(U.Column(0, U.Label(strName, 17), U.Label(FormatSize(pb.Length), 14, U.Subtle))),
-					U.IconButton("eye", T("Look at {0}", strName), () => ShowFile(strName, pb), U.Subtle), U.IconButton("download", T("Save a copy of {0}", strName), () => SaveFile(v, strName, pb), U.Link));
-				row.SetMinimumHeight(U.Dp(52));
-				files.AddView(row, new LinearLayout.LayoutParams(MatchParent, WrapContent));
-			}
-			Add(U.Pad(files, 20, 10, 8, 10));
-			Add(U.Rule());
+			TextView t = Field(rest, T("Expires"), ShortDate(pe.ExpiryTime.ToLocalTime())).Value;
+			if(pe.ExpiryTime <= DateTime.UtcNow || OpenVault.IsExpiring(pe)) t.SetTextColor(U.Warn);
 		}
+		else lEmpty.Add((T("Expiry date"), Part.Expires));
+
+		foreach((string strName, ProtectedBinary pb) in pe.Binaries.OrderBy(kv => kv.Key, StringComparer.CurrentCultureIgnoreCase))
+			Field(rest, T("Attachment · {0}", FormatSize(pb.Length)), strName, null, U.IconButton("eye", T("Look at {0}", strName), () => ShowFile(strName, pb), U.Subtle), U.IconButton("download", T("Save a copy of {0}", strName), () => SaveFile(v, strName, pb), accent));
+		if(pe.Binaries.UCount == 0) lEmpty.Add((T("Attachments"), Part.Files));
 
 		var lType = new List<string>();
 		if(AutoTypeSequence.IsEnabled(pe))
@@ -119,48 +142,100 @@ public sealed partial class MainActivity
 			string strSeq = AutoTypeSequence.For(pe);
 			if(!AutoTypeSequence.IsDefault(strSeq)) lType.Add(string.IsNullOrWhiteSpace(pe.AutoType.DefaultSequence) ? T("Types {0} (set on its group)", strSeq) : T("Types {0}", strSeq));
 			foreach(AutoTypeAssociation a in pe.AutoType.Associations) lType.Add(string.IsNullOrWhiteSpace(a.Sequence) ? T("In “{0}”", a.WindowName) : T("In “{0}”: types {1}", a.WindowName, a.Sequence));
+			if(lType.Count == 0) lType.Add(T("The usual: username, Tab, password, Enter"));
 		}
 		else lType.Add(T("Off"));
-		Field(T("Auto-type (on a computer)"), string.Join("\n", lType), null, T("The usual: username, Tab, password, Enter"));
+		Field(rest, T("Auto-type (on a computer)"), string.Join("\n", lType));
 
 		int nBefore = (int)pe.History.UCount;
-		LinearLayout history = U.Row(12, Ui.Wide(U.Column(2, U.Label(T("History"), 13, U.Subtle), U.Label(nBefore == 0 ? T("No earlier versions yet") : N(nBefore, "{0} earlier version", "{0} earlier versions"), 17),
+		LinearLayout history = U.Row(12, Ui.Wide(U.Column(2, U.Label(T("History"), 13, U.Subtle), U.Label(nBefore == 0 ? T("No earlier versions yet") : N(nBefore, "{0} earlier version", "{0} earlier versions"), 16),
 			U.Label(T("Created {0}, modified {1}", When(pe.CreationTime), When(pe.LastModificationTime)), 14, U.Subtle))));
 		if(nBefore > 0)
 		{
 			var i = new ImageView(this); i.SetImageDrawable(U.Icon("right", 22, U.Subtle));
 			history.AddView(i);
-			history.Clickable = history.Focusable = true;
-			Ui.AsButton(history);
-			history.Click += (_, _) => ShowHistory(v, pe);
+			U.Tap(history, Color.Transparent, 12, () => ShowHistory(v, pe));
 		}
-		Add(U.Pad(history, 20, 12, 20, 20));
+		Line(rest);
+		Add(rest, U.Pad(history, 0, 11, 12, 11));
 
-		LinearLayout top = U.Pad(U.Row(0, U.IconButton(IsWide ? "x" : "back", IsWide ? T("Close") : T("Back to the list"), ShowMain), Ui.Wide(new Space(this)), U.IconButton("dots", T("More"), () => EntryMenu(v, pe))), 8, 4, 8, 0);
-		View bottom = bBin ? U.Row(12, Ui.Wide(U.Button(T("Delete for good"), Ui.Kind.Plain, () => DeleteEntry(v, pe), "trash")), Ui.Wide(U.Button(T("Restore"), Ui.Kind.Primary, () => RestoreEntry(v, pe), "undo")))
-			: U.Row(12, Ui.Wide(U.Button(T("Edit"), Ui.Kind.Plain, () => ShowEdit(pe), "pencil")), Ui.Wide(U.Button(T("Copy password"), Ui.Kind.Primary, () => CopyPassword(pe), "key"), 1.6f));
-		SetDetail(U.Column(0, top, Ui.Tall(Scroll(l)), U.Rule(), U.Pad(bottom, 16, 12, 16, 12)), ShowMain);
+		if(lEmpty.Count > 0)
+		{
+			LinearLayout l = U.Pad(U.Column(10, U.Label(T("Not filled in"), 13, U.Subtle)), 0, 14, 8, 0);
+			if(bBin) Add(l, U.Label(List(lEmpty.Select(e => e.Name).ToList()), 16, U.Subtle)); // Restored first, then changed
+			else
+			{
+				var flow = new Flow(this, U.Dp(8));
+				foreach((string strName, Part part) in lEmpty)
+				{
+					var i = new ImageView(this); i.SetImageDrawable(U.Icon("plus", 18, accent));
+					LinearLayout chip = U.Pad(U.Row(6, i, U.Label(strName, 15)), 14, 6, 18, 6);
+					chip.SetMinimumHeight(U.Dp(48));
+					chip.ContentDescription = T("Add {0}", strName);
+					flow.AddView(U.Tap(chip, tint, 24, () => ShowEdit(pe, at: part)));
+				}
+				Add(l, flow);
+			}
+			Add(rest, l);
+		}
+
+		// ---- The top, and the card partly over it
+		string strWhere = pe.ParentGroup?.GetFullPath(" · ", false) ?? "";
+		if(strWhere.Length == 0) strWhere = TitleOf(v.Database.RootGroup);
+		TextView name = U.Heading(strTitle.Length > 0 ? strTitle : T("(no name)"), 27);
+		name.SetTextColor(Color.White);
+		const int Over = 84;
+		LinearLayout hero = U.Pad(U.Row(18, U.Badge(icon, strTitle, 72, head), Ui.Wide(U.Column(2, name, U.Label(strWhere, 15, Color.White)))), 24, 10, 24, Over + 24);
+		var back = new Android.Graphics.Drawables.GradientDrawable();
+		float r = U.Dp(36);
+		back.SetColor(head); back.SetCornerRadii([0, 0, 0, 0, r, r, r, r]);
+		hero.Background = back;
+		LinearLayout body = U.Column(0, hero);
+		body.AddView(card, new LinearLayout.LayoutParams(MatchParent, WrapContent) { TopMargin = -U.Dp(Over), LeftMargin = U.Dp(16), RightMargin = U.Dp(16) });
+		Add(body, rest);
+
+		LinearLayout top = U.Pad(U.Row(0, U.IconButton(IsWide ? "x" : "back", IsWide ? T("Close") : T("Back to the list"), ShowMain, Color.White), Ui.Wide(new Space(this))), 8, 4, 8, 0);
+		if(!bBin) top.AddView(U.IconButton("pencil", T("Edit"), () => ShowEdit(pe), Color.White));
+		top.AddView(U.IconButton("dots", T("More"), () => EntryMenu(v, pe), Color.White));
+		top.SetBackgroundColor(head);
+
+		View? bottom = bBin ? U.Row(12, Ui.Wide(U.Button(T("Delete for good"), Ui.Kind.Plain, () => DeleteEntry(v, pe), "trash")), Ui.Wide(U.Button(T("Restore"), Ui.Kind.Primary, () => RestoreEntry(v, pe), "undo")))
+			: bPassword ? U.Column(0, U.Button(T("Copy password"), Ui.Kind.Primary, () => CopyPassword(pe), "key", 58, (accent, C(colors.OnAccent)), 29)) : null;
+		LinearLayout all = U.Column(0, top, Ui.Tall(Scroll(body)));
+		if(bottom != null) Add(all, U.Pad(bottom, 16, 10, 16, 14));
+		SetDetail(all, ShowMain, top);
 	}
 
 	private static string When(DateTime dtUtc) { DateTime dt = dtUtc.ToLocalTime(); return ShortDate(dt) + " " + dt.ToString("t"); }
 
 	/// <summary>A button that shows and hides a secret. Call the action with the text it's for.</summary>
-	private (View Button, Action<TextView> Set) Reveal(string strWhat, Func<string> f)
+	private (View Button, Action<TextView> Set) Reveal(string strWhat, Func<string> f, Color? on = null)
 	{
 		TextView? value = null;
 		bool bShown = false;
 		ImageView eye = null!;
 		void Show()
 		{
-			value!.Text = bShown ? f() : Dots;
+			if(bShown) value!.TextFormatted = Colored(f()); else value!.Text = Dots;
+			value.LetterSpacing = bShown ? 0 : .1f;
 			value.Typeface = bShown ? Typeface.Monospace : Typeface.Default;
 			value.ContentDescription = bShown ? null : T("Hidden");
 			value.SetTextIsSelectable(bShown);
 			eye.ContentDescription = bShown ? T("Hide {0}", strWhat) : T("Show {0}", strWhat);
-			eye.SetImageDrawable(U.Icon("eye", 24, bShown ? U.Link : U.Subtle));
+			eye.SetImageDrawable(U.Icon("eye", 24, bShown ? on ?? U.Link : U.Subtle));
 		}
 		eye = U.IconButton("eye", T("Show {0}", strWhat), () => { bShown = !bShown; Show(); }, U.Subtle);
 		return (eye, t => { value = t; Show(); });
+	}
+
+	/// <summary>Numbers and symbols in colors, so that 0 and O or l and 1 look different.</summary>
+	private SpannableString Colored(string str)
+	{
+		var sp = new SpannableString(str);
+		for(int i = 0; i < str.Length; ++i)
+			if(char.IsAscii(str[i]) && !char.IsAsciiLetter(str[i]) && str[i] > ' ')
+				sp.SetSpan(new Android.Text.Style.ForegroundColorSpan(char.IsAsciiDigit(str[i]) ? U.Link : U.Warn), i, i + 1, SpanTypes.ExclusiveExclusive);
+		return sp;
 	}
 
 	private void EntryMenu(OpenVault v, PwEntry pe)

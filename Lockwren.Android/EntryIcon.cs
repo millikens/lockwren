@@ -24,6 +24,20 @@ public sealed class EntryIcon
 	/// <summary>What the picture stands out on.</summary>
 	internal Color Ground { get; private init; } = Color.White;
 
+	private int? m_nMain;
+	private bool m_bMain;
+	/// <summary>The color of the logo or picture, or null for a plain icon or a gray picture.</summary>
+	internal int? MainColor
+	{
+		get
+		{
+			if(Lines != null) return null;
+			if(Picture == null) return FillColor.ToArgb() & 0xFFFFFF;
+			if(!m_bMain) { m_nMain = Droid.EntryColors.Main(Pixels(Picture)); m_bMain = true; }
+			return m_nMain;
+		}
+	}
+
 	internal static EntryIcon FromLines(string strPath) => new() { Lines = Droid.Ui.ParsePath(strPath) };
 
 	internal static EntryIcon FromPath(string strPath, string strColor)
@@ -57,18 +71,24 @@ public sealed class EntryIcon
 	/// white. Null if the picture is empty.</summary>
 	private static Color? ChooseGround(Bitmap bmp)
 	{
-		using Bitmap small = Bitmap.CreateScaledBitmap(bmp, 32, 32, true)!;
-		int[] v = new int[32 * 32];
-		small.GetPixels(v, 0, 32, 0, 0, 32, 32);
 		long lSeen = 0, lLight = 0;
-		foreach(int n in v)
+		foreach(int n in Pixels(bmp))
 		{
 			int a = (n >> 24) & 0xFF;
 			lSeen += a;
 			if(!StandsOutOnWhite(Color.Rgb((n >> 16) & 0xFF, (n >> 8) & 0xFF, n & 0xFF))) lLight += a;
 		}
-		if(!ReferenceEquals(small, bmp) && small.Handle != bmp.Handle) small.Recycle();
 		return lSeen == 0 ? null : lLight * 2 > lSeen ? g_dark : Color.White;
+	}
+
+	/// <summary>The picture's pixels, made small.</summary>
+	private static int[] Pixels(Bitmap bmp)
+	{
+		Bitmap small = Bitmap.CreateScaledBitmap(bmp, 32, 32, true)!;
+		int[] v = new int[32 * 32];
+		small.GetPixels(v, 0, 32, 0, 0, 32, 32);
+		if(!ReferenceEquals(small, bmp) && small.Handle != bmp.Handle) { small.Recycle(); small.Dispose(); }
+		return v;
 	}
 
 	/// <summary>Whether the contrast with white is at least 3:1.</summary>

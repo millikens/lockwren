@@ -28,8 +28,8 @@ public sealed partial class MainActivity : SecureActivity
 	private FrameLayout m_root = null!, m_left = null!, m_right = null!;
 	private LinearLayout m_two = null!;
 	private View m_line = null!;
-	private View? m_whole, m_bottom;
-	private int m_nBottom;
+	private View? m_whole, m_bottom, m_top;
+	private int m_nBottom, m_nTop;
 	private bool m_bDarkTop, m_bDetail;
 	private Action? m_fBack, m_fListBack;
 	private Action? m_fAgain; // Makes the whole screen again, in other colors
@@ -110,11 +110,12 @@ public sealed partial class MainActivity : SecureActivity
 		LayOut();
 	}
 
-	private void SetDetail(View v, Action fBack)
+	/// <summary>Shows an entry. Its top part, if named, is dark and reaches under the status bar.</summary>
+	private void SetDetail(View v, Action fBack, View? top = null)
 	{
 		m_timer.RemoveCallbacksAndMessages(null);
 		RemoveWhole();
-		m_bDetail = true; m_fBack = fBack;
+		m_bDetail = true; m_fBack = fBack; m_top = top; m_nTop = top?.PaddingTop ?? 0;
 		Put(m_right, v);
 		LayOut();
 	}
@@ -122,7 +123,7 @@ public sealed partial class MainActivity : SecureActivity
 	private void CloseDetail()
 	{
 		m_timer.RemoveCallbacksAndMessages(null);
-		m_entry = null; m_fChanged = null; m_bDetail = false; m_fBack = null;
+		m_entry = null; m_fChanged = null; m_bDetail = false; m_fBack = null; m_top = null;
 		Put(m_right, null);
 	}
 
@@ -152,11 +153,14 @@ public sealed partial class MainActivity : SecureActivity
 			Put(m_right, t);
 		}
 		int nLight = (int)WindowInsetsControllerAppearance.LightStatusBars, nNav = (int)WindowInsetsControllerAppearance.LightNavigationBars;
-		Window!.InsetsController?.SetSystemBarsAppearance((U.Dark || m_bDarkTop ? 0 : nLight) | (U.Dark ? 0 : nNav), nLight | nNav);
+		Window!.InsetsController?.SetSystemBarsAppearance((U.Dark || m_bDarkTop || IsTopUnder ? 0 : nLight) | (U.Dark ? 0 : nNav), nLight | nNav);
 		(GetSystemService(InputMethodService) as Android.Views.InputMethods.InputMethodManager)?.HideSoftInputFromWindow(m_root.WindowToken, 0);
 		Inset();
 		m_root.RequestApplyInsets();
 	}
+
+	// Beside the list, the status bar is over both, so nothing goes under it
+	private bool IsTopUnder => m_top != null && !IsWide;
 
 	/// <summary>Keeps everything clear of the phone's bars and the keyboard.</summary>
 	private void Inset()
@@ -170,7 +174,8 @@ public sealed partial class MainActivity : SecureActivity
 		// The list is at the right in a language written from there
 		bool bWide = IsWide, bMirrored = Resources!.Configuration!.LayoutDirection == Android.Views.LayoutDirection.Rtl;
 		m_left.SetPadding(bWide && bMirrored ? 0 : m_bars.Left, m_bars.Top, bWide && !bMirrored ? 0 : m_bars.Right, nBottom);
-		m_right.SetPadding(bWide && !bMirrored ? 0 : m_bars.Left, m_bars.Top, bWide && bMirrored ? 0 : m_bars.Right, nBottom);
+		m_top?.SetPadding(m_top.PaddingLeft, m_nTop + (IsTopUnder ? m_bars.Top : 0), m_top.PaddingRight, m_top.PaddingBottom);
+		m_right.SetPadding(bWide && !bMirrored ? 0 : m_bars.Left, IsTopUnder ? 0 : m_bars.Top, bWide && bMirrored ? 0 : m_bars.Right, nBottom);
 	}
 
 	public override void OnConfigurationChanged(Android.Content.Res.Configuration newConfig)
