@@ -621,14 +621,17 @@ public sealed partial class MainActivity : SecureActivity
 		var l = new List<(string Name, PwGroup? Group)> { (T("All"), null) };
 		if(vaults.Count > 1) l.AddRange(vaults.Select(v => (v.Name, (PwGroup?)v.Database.RootGroup)));
 		else l.AddRange(vaults[0].Groups().Where(g => g.Depth == 0).Select(g => (TitleOf(g.Group), (PwGroup?)g.Group)));
-		if(l.Count == 1) return null;
 		List<PwEntry> entries = Session.Entries();
+		bool IsOn(PwGroup pg) => m_show == Show.Group && m_group != null && (m_group == pg || m_group.IsContainedIn(pg));
+		// Empty groups are only in the full list, but for the one that's shown
+		if(vaults.Count == 1) l.RemoveAll(x => x.Group is PwGroup pg && !IsOn(pg) && !entries.Any(pe => OpenVault.IsIn(pe, pg)));
+		if(l.Count == 1) return null;
 		LinearLayout row = U.Pad(U.Row(8), 24, 0, 24, 0);
 		View? chosen = null;
 		foreach((string strName, PwGroup? pg) in l)
 		{
 			// Also on while a group further down is shown
-			bool bOn = pg == null ? m_show == Show.All : m_show == Show.Group && m_group != null && (m_group == pg || m_group.IsContainedIn(pg));
+			bool bOn = pg == null ? m_show == Show.All : IsOn(pg);
 			int n = pg == null ? entries.Count : entries.Count(pe => OpenVault.IsIn(pe, pg));
 			TextView name = U.Label(strName, 14, bOn ? U.Head : Color.White, bOn), count = U.Label(n.ToString(), 13, bOn ? U.Head : Color.White);
 			name.SetSingleLine(true); name.SetMaxWidth(U.Dp(150)); name.Ellipsize = TextUtils.TruncateAt.End;
