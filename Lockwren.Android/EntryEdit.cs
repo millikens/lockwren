@@ -246,9 +246,9 @@ public sealed partial class MainActivity
 		title.SetTextColor(Color.White);
 		save = U.Button(T("Save"), Ui.Kind.Primary, Save, null, 48, (Color.White, head), 24);
 		U.Pad(save, 24, 8, 24, 8);
-		top = U.Pad(U.Row(0, U.IconButton("x", T("Cancel"), Back, Color.White), Ui.Wide(title), save), 8, 4, 16, 0);
+		top = U.Pad(U.Row(0, U.IconButton("x", T("Cancel"), Back, Color.White), Ui.Wide(title), save), 8, 8, 16, 12); // The page scrolls under it
 		const int Over = 48;
-		hero = U.Pad(U.Row(18, avatar, Ui.Wide(U.Column(2, shown, U.Label(T("Tap the picture to change it"), 14, Color.White)))), 24, 12, 24, Over + 20);
+		hero = U.Pad(U.Row(18, avatar, Ui.Wide(U.Column(2, shown, U.Label(T("Tap the picture to change it"), 14, Color.White)))), 24, 4, 24, Over + 20);
 		LinearLayout body = U.Column(0, hero);
 		body.AddView(card, new LinearLayout.LayoutParams(MatchParent, WrapContent) { TopMargin = -U.Dp(Over), LeftMargin = U.Dp(16), RightMargin = U.Dp(16) });
 		Put2(body, rest);
