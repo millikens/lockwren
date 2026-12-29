@@ -191,6 +191,16 @@ internal sealed class Ui
 		f.AddView(i, new FrameLayout.LayoutParams(cx, cx, GravityFlags.Center));
 	}
 
+	/// <summary>A check mark in the picture's place, for an entry that's chosen.</summary>
+	public void FillCheck(FrameLayout f, double dSize)
+	{
+		f.RemoveAllViews();
+		f.Background = Round(Brand, dSize / 3);
+		var i = new ImageView(m_ctx);
+		i.SetImageDrawable(Icon("check", dSize * .55, OnBrand));
+		f.AddView(i, new FrameLayout.LayoutParams(Dp(dSize * .55), Dp(dSize * .55), GravityFlags.Center));
+	}
+
 	// ---- Controls ---------------------------------------------------------
 
 	public TextView Label(string str, float fSize = 16, Color? color = null, bool bBold = false)

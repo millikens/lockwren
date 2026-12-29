@@ -1,6 +1,7 @@
 using KeePassLib;
 using KeePassLib.Interfaces;
 using KeePassLib.Keys;
+using KeePassLib.Security;
 using KeePassLib.Serialization;
 using Lockwren.Services;
 using static Lockwren.Services.Lang;
@@ -55,6 +56,20 @@ internal sealed partial class OpenVault
 		// Only a file that's in KeePass's newest format already has room for it
 		if(pgOld != null && !IsBinOrInIt(pgOld)) m_from[pe.Uuid.ToHexString()] = pgOld.Uuid;
 	}
+
+	// ---- Several at once ----------------------------------------------------
+
+	private void Each(IEnumerable<PwEntry> l, Action<PwEntry> f)
+	{
+		var undo = new List<Func<bool>>();
+		foreach(PwEntry pe in l.ToList()) { m_undo = null; f(pe); if(TakeUndo() is Func<bool> u) undo.Add(u); }
+		undo.Reverse(); // So that each finds its place again
+		m_undo = undo.Count == 0 ? null : () => { bool b = false; foreach(Func<bool> u in undo) b |= u(); return b; };
+	}
+
+	public void Move(IEnumerable<PwEntry> l, PwGroup pg) => Each(l, pe => Move(pe, pg));
+	public void Delete(IEnumerable<PwEntry> l) => Each(l, Delete);
+	public void Restore(IEnumerable<PwEntry> l) => Each(l, pe => Restore(pe));
 
 	private bool IsBinOrInIt(PwGroup pg) => Bin(Database) is PwGroup pgBin && (pg == pgBin || pg.IsContainedIn(pgBin));
 
@@ -185,6 +200,13 @@ internal sealed partial class OpenVault
 		PwEntry peNew = pe.Duplicate();
 		foreach(PwEntry p in peNew.History.Append(peNew))
 			if(!p.CustomIconUuid.IsZero) p.CustomIconUuid = Database.GetCustomIconIndex(p.CustomIconUuid) is int i and >= 0 ? to.KeepIcon(Database.CustomIcons[i].ImageDataPng) : PwUuid.Zero;
+		// What it refers to isn't there
+		foreach(string strKey in peNew.Strings.GetKeys())
+		{
+			ProtectedString ps = peNew.Strings.GetSafe(strKey);
+			string str = Secrets.Read(ps), strFull = FieldRefs.Resolve(pe, str);
+			if(strFull != str) peNew.Strings.Set(strKey, Secrets.Protect(ps.IsProtected, strFull));
+		}
 		pg.AddEntry(peNew, true, true);
 		to.m_undo = () =>
 		{

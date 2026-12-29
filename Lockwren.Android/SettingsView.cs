@@ -178,6 +178,8 @@ public sealed partial class MainActivity
 			if(keyNew.EqualsValue(keyNow)) { error.Text = T("That's the master key you have now. Choose a new password or key file."); return; }
 			if(!Session.IsOpen(v)) return; // Locked meanwhile
 			CloseSheet();
+			await v.BackUpAsync();
+			if(!Session.IsOpen(v)) return;
 			await WaitingAsync(() => v.ChangeKeyAsync(keyNew), T("Saving…"));
 			v.Info.KeyUri = strKeyUri; v.Info.KeyName = strKeyName;
 			Session.Files.Save();
@@ -185,7 +187,7 @@ public sealed partial class MainActivity
 			if(QuickUnlock.IsOn(Session.Settings)) QuickUnlock.Remember(Session.Files.CopyOf(v.Info), keyNew);
 			// The first database may keep this one's password, to open it with
 			if(strNew.Length > 0 && Session.Vault is OpenVault home && Session.Targets().FirstOrDefault(t => t.File == v.Info) is OpensWith.Target target) await KeepAsync(home, v.Info, target, strNew, false);
-			if(v.SaveError == null) await AskAsync(T("The master password is changed"), T("Use the new one on your other devices too. Copies and backups made before still open with the old one."), T("OK"));
+			if(v.SaveError == null) await AskAsync(T("The master password is changed"), T("Use the new one on your other devices too. Copies and backups made before still open with the old one, also those Lockwren keeps on this phone (Your files › Backups)."), T("OK"));
 			else AfterSave(v);
 		}
 		TextView change = U.Button(T("Change"), Ui.Kind.Primary, async () =>

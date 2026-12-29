@@ -269,7 +269,7 @@ public sealed class FillActivity : OverlayActivity
 		views.SetTextViewText(Resource.Id.title, LockwrenAutofill.Title(pe));
 		void Put(FormField? f, string str) { if(f?.Id is AutofillId id) d.SetValue(id, AutofillValue.ForText(str), views); }
 		Put(form.Username, OpenVault.User(pe));
-		Put(form.Password, Secrets.ReadPassword(pe));
+		Put(form.Password, OpenVault.Password(pe));
 		SetResult(Result.Ok, new Intent().PutExtra(AutofillManager.ExtraAuthenticationResult, d.Build()));
 		CloseSheet();
 		Finish();
@@ -337,7 +337,7 @@ public sealed class SaveActivity : OverlayActivity
 	{
 		// The same username there already: a new password for it
 		PwEntry? peOld = LockwrenAutofill.Matches(t).FirstOrDefault(pe => string.Equals(OpenVault.User(pe), strUser, StringComparison.OrdinalIgnoreCase));
-		if(peOld != null && Secrets.ReadPassword(peOld) == strPassword) { Finish(); return; }
+		if(peOld != null && OpenVault.Password(peOld) == strPassword) { Finish(); return; }
 		if((peOld != null ? Session.VaultOf(peOld) : Session.Vault) is not OpenVault v) { Finish(); return; }
 
 		Ui.Input name = U.TextBox(T("Name"), peOld != null ? OpenVault.Title(peOld) : strFor), user = U.TextBox(T("Username"), strUser), pass = U.PasswordBox(T("Password"), strPassword);

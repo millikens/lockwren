@@ -283,7 +283,7 @@ internal static class Session
 	/// <summary>Opens one with the password kept in the first one.</summary>
 	public static Task OpenTargetAsync(OpensWith.Target t)
 	{
-		string strPassword = Secrets.ReadPassword(t.Entry);
+		string strPassword = OpenVault.Password(t.Entry);
 		return OpenBesideAsync(t.File, () => MakeKey(strPassword, t.File), IsUsual);
 	}
 

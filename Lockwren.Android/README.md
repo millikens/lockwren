@@ -23,6 +23,8 @@ Android SDK (platform 37, build-tools 37):
 - Sign with a key of its own (this one is signed with a debug key), and use a final application ID.
 - Bring the list of browsers and who signed them (`Core/Browsers.cs`) up to date.
 - Translate the phone's texts; `Tools/Lockwren.Strings` doesn't look here yet.
+- Look again at field references (`Core/FieldRefs.cs`) in a security review: an entry in a
+  file someone else gave you can name a password in the same file. KeePass does this too.
 - Try the passkeys (`Passkeys.cs`) on phones from several makers. The names Android's
   own library uses are written out there, since the library itself comes from NuGet.
 - A database's *AutoOpen* entries are followed by file name, among the files already

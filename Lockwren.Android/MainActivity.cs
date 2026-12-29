@@ -96,7 +96,7 @@ public sealed partial class MainActivity : SecureActivity
 
 	private void ShowStart()
 	{
-		m_group = null; m_show = Show.All; m_strSearch = ""; m_nPosition = 0; m_list = null; m_fChanged = null;
+		m_group = null; m_show = Show.All; m_strSearch = ""; m_nPosition = 0; m_list = null; m_picked = null; m_fChanged = null;
 		if(Session.Vault != null) { ShowMain(); if(m_strOtp != null) m_root.Post(AddCode); }
 		else if(Session.Files.Current != null) ShowUnlock();
 		else ShowFiles();
@@ -372,6 +372,8 @@ public sealed partial class MainActivity : SecureActivity
 			T("Strengthen"), T("Not now"), T("Don't ask again"));
 		if(n == 2) { Session.Settings.WarnWeakKeySettings = false; Session.Settings.Save(); }
 		if(n != 0 || !Session.IsOpen(v)) return;
+		await v.BackUpAsync();
+		if(!Session.IsOpen(v)) return;
 		v.Strengthen();
 		await WaitingAsync(v.SaveAsync, T("Saving…"));
 		if(v.SaveError != null || v.Conflict) AfterSave(v); else Say(T("Key settings strengthened."));
@@ -477,9 +479,11 @@ public sealed partial class MainActivity : SecureActivity
 			}), home.IsDeletePermanent(target.Entry) ? null : T("Its saved master password goes to the recycle bin."));
 		if(home != null && f != home.Info && (v != null || home.Info.Beside.Contains(f.Id)))
 			Add("lock", v != null ? T("Close {0}", v.Name) : T("Don’t show it beside {0}", home.Name), () => Leave(() => { if(Editing) ShowMain(); Session.Close(f, true); }));
+		Add("history", T("Backups"), () => ShowBackups(f));
 		Add("trash", T("Remove {0} from this list", f.Name), () => Run(async () =>
 		{
 			string strText = f.Unsaved ? T("It has changes that were never saved to your file. They would be lost.") : T("The file itself stays where it is.");
+			if(Backups.Of(Session.Files, f).Count > 0) strText += " " + T("Its backups on this phone are deleted.");
 			if(await AskAsync(T("Remove {0} from this list?", f.Name), strText, T("Remove"), T("Cancel")) != 0) return;
 			Leave(() =>
 			{
@@ -509,6 +513,7 @@ public sealed partial class MainActivity : SecureActivity
 	private Entries? m_entries;
 	private Action<bool>? m_fFill; // Fills the list again; true: from the databases, too
 	private int m_xChips;
+	private HashSet<PwEntry>? m_picked; // Chosen in the list, to do something with together
 	private (Show Show, PwGroup? Group) m_chipsFor; // What was chosen when the row was last put in view
 
 	/// <summary>Shows the list, and no entry beside it.</summary>
@@ -522,7 +527,7 @@ public sealed partial class MainActivity : SecureActivity
 		LayOut();
 	}
 
-	private void ShowAll(Show s, PwGroup? pg = null) { m_show = s; m_group = pg; m_strSearch = ""; m_list = null; m_nPosition = 0; ShowMain(); }
+	private void ShowAll(Show s, PwGroup? pg = null) { m_picked = null; m_show = s; m_group = pg; m_strSearch = ""; m_list = null; m_nPosition = 0; ShowMain(); }
 
 	private static string TitleOf(PwGroup pg) => pg.ParentGroup == null && Session.Vaults.Count > 1 && Session.VaultOf(pg) is OpenVault v ? v.Name : pg.Name.Length > 0 ? pg.Name : T("(no name)");
 
@@ -553,7 +558,16 @@ public sealed partial class MainActivity : SecureActivity
 		var list = new ListView(this) { Divider = null, FastScrollEnabled = true };
 		list.SetClipToPadding(false);
 		list.SetPadding(0, U.Dp(8), 0, U.Dp(8));
-		var adapter = new Entries(this, U, pe => Leave(() => { if(!IsWide) m_nPosition = list.FirstVisiblePosition; ShowEntry(pe); }), CopyPassword) { Current = IsWide ? m_entry : null };
+		Action drawPicked = () => { };
+		Entries adapter = null!;
+		void Open(PwEntry pe)
+		{
+			if(m_picked == null) { Leave(() => { if(!IsWide) m_nPosition = list.FirstVisiblePosition; ShowEntry(pe); }); return; }
+			if(!m_picked.Remove(pe)) m_picked.Add(pe);
+			adapter.NotifyDataSetChanged();
+			drawPicked();
+		}
+		adapter = new Entries(this, U, Open, CopyPassword) { Current = IsWide ? m_entry : null, Picked = m_picked, Held = pe => { if(m_picked != null) Open(pe); else Pick(pe); } };
 		TextView none = U.Pad(U.Label("", 16, U.Subtle), 24, 40, 24, 24);
 		none.Gravity = GravityFlags.CenterHorizontal;
 		List<PwEntry> all = new(), selected = new();
@@ -562,6 +576,7 @@ public sealed partial class MainActivity : SecureActivity
 			all = m_show == Show.Bin ? Session.Recycled() : Session.Entries();
 			if(Session.Files.SortByDate) all = all.OrderByDescending(pe => pe.LastModificationTime).ToList();
 			selected = Selected(all).ToList();
+			m_picked?.IntersectWith(all);
 		}
 		void Fill(bool bRead)
 		{
@@ -570,6 +585,7 @@ public sealed partial class MainActivity : SecureActivity
 			adapter.Shown = str.Length > 0 ? all.Where(pe => OpenVault.Matches(pe, str)).ToList() : selected; // Searches everything, but for the bin
 			adapter.NotifyDataSetChanged();
 			sub.Text = (Session.Vaults is [OpenVault one] && one.Database.Name.Length > 0 ? one.Name + " · " : "") + N(adapter.Shown.Count, "{0} item", "{0} items");
+			drawPicked(); // One that was chosen may be gone
 			none.Visibility = adapter.Shown.Count == 0 ? ViewStates.Visible : ViewStates.Gone;
 			none.Text = str.Length > 0 ? T("Nothing found for “{0}”.", str) : m_show == Show.Bin ? T("The recycle bin is empty.") : T("Nothing here yet.");
 		}
@@ -594,24 +610,99 @@ public sealed partial class MainActivity : SecureActivity
 		LinearLayout bottom = U.Pad(U.Row(12, search, add), 16, 8, 16, 14);
 		bottom.SetBackgroundColor(U.Back);
 
+		if(m_picked != null)
+		{
+			(head, drawPicked) = PickHead(() => { m_picked.UnionWith(adapter.Shown); adapter.NotifyDataSetChanged(); drawPicked(); });
+			drawPicked();
+			bottom = PickActions();
+		}
 		LinearLayout all2 = U.Column(0, head);
 		if(vaults.Select(Banner).FirstOrDefault(w => w != null) is View banner) all2.AddView(banner, new LinearLayout.LayoutParams(MatchParent, WrapContent) { LeftMargin = U.Dp(16), RightMargin = U.Dp(16), TopMargin = U.Dp(12) });
-		List<OpenVault> full = m_show == Show.Bin ? vaults.Where(v => OpenVault.Bin(v.Database) is PwGroup pg && (pg.Entries.UCount > 0 || pg.Groups.UCount > 0)).ToList() : new();
+		List<OpenVault> full = m_show == Show.Bin && m_picked == null ? vaults.Where(v => OpenVault.Bin(v.Database) is PwGroup pg && (pg.Entries.UCount > 0 || pg.Groups.UCount > 0)).ToList() : new();
 		if(full.Count > 0)
 			all2.AddView(U.Pad(U.Row(0, U.Button(T("Empty the recycle bin"), Ui.Kind.Text, () => Run(async () =>
 			{
 				string strText = T("Everything in it is deleted for good. That can’t be undone.");
 				if(full.Count > 1) strText += "\n\n" + T("This empties the recycle bins of {0}.", List(full.Select(v => v.Name).ToList()));
 				if(await AskAsync(T("Empty the recycle bin?"), strText, T("Delete for good"), T("Cancel")) != 0) return;
-				foreach(OpenVault v in full.Where(Session.IsOpen)) { v.EmptyBin(); SaveThen(v, ShowMain); }
+				foreach(OpenVault v in full)
+				{
+					if(Session.IsOpen(v)) await v.BackUpAsync();
+					if(Session.IsOpen(v)) { v.EmptyBin(); SaveThen(v, ShowMain); }
+				}
 			}), "trash", 44)), 8, 8, 8, 0));
 		all2.AddView(none);
 		all2.AddView(Ui.Tall(list));
 		all2.AddView(bottom);
-		m_fListBack = m_show != Show.All || m_strSearch.Length > 0 ? () => ShowAll(Show.All) : null;
+		m_fListBack = m_picked != null ? EndPick : m_show != Show.All || m_strSearch.Length > 0 ? () => ShowAll(Show.All) : null;
 		Put(m_left, all2);
 		m_topList = (head, head.PaddingTop);
 		Inset();
+	}
+
+	// ---- Several entries at once ---------------------------------------------
+
+	/// <summary>Starts choosing entries in the list, maybe with one already.</summary>
+	private void Pick(PwEntry? pe) => Leave(() =>
+	{
+		m_picked = new HashSet<PwEntry>();
+		if(pe != null) m_picked.Add(pe);
+		HideUndo();
+		ShowMain(); // Without an entry beside it, which could be one of them
+	});
+
+	private void EndPick() { m_picked = null; RefreshList(); LayOut(); }
+
+	private (LinearLayout Head, Action Draw) PickHead(Action fAll)
+	{
+		TextView title = U.Heading("", 22);
+		title.SetTextColor(Color.White);
+		title.AccessibilityLiveRegion = AccessibilityLiveRegion.Polite;
+		TextView all = U.Pad(U.Label(T("Select all"), 16, Color.White, true), 16, 0, 16, 0);
+		all.Gravity = GravityFlags.Center;
+		all.SetMinHeight(U.Dp(48));
+		U.Tap(all, Color.Transparent, 24, fAll);
+		LinearLayout head = U.Pad(U.Row(4, U.IconButton("x", T("Stop selecting"), EndPick, Color.White), Ui.Wide(title), all), 8, 8, 8, 14);
+		head.Background = Ui.Hero(U.Head, IsWide ? 0 : U.Dp(32));
+		return (head, () => title.Text = N(m_picked?.Count ?? 0, "{0} selected", "{0} selected"));
+	}
+
+	private LinearLayout PickActions()
+	{
+		// Does it in each database, and offers to take it all back
+		void Do(List<PwEntry> l, string strDone, Action<OpenVault, List<PwEntry>> f, bool bUndo = true)
+		{
+			l = l.Where(pe => Session.VaultOf(pe) != null).ToList(); // Those that were asked about, whatever is chosen now
+			m_picked = null;
+			var done = new List<OpenVault>();
+			foreach(var g in l.GroupBy(pe => Session.VaultOf(pe)!).ToList()) { f(g.Key, g.ToList()); done.Add(g.Key); }
+			foreach(OpenVault v in done) SaveThen(v, ShowMain);
+			if(done.Count == 0) ShowMain(); else if(bUndo) SayUndo(done, strDone); else Say(strDone);
+		}
+		void With(Action<List<PwEntry>> f)
+		{
+			if(m_picked is not { Count: > 0 }) { Say(T("Tap the entries you want first.")); return; }
+			f(m_picked.ToList());
+		}
+		void Delete() => With(l => Run(async () =>
+		{
+			int nGone = l.Count(pe => Session.VaultOf(pe)?.IsDeletePermanent(pe) == true);
+			string strText = nGone == 0 ? T("They go to the recycle bin.") : nGone == l.Count ? T("That can’t be undone.") : N(nGone, "{0} of them has no recycle bin to go to, and can’t be brought back.", "{0} of them have no recycle bin to go to, and can’t be brought back.");
+			if(await AskAsync(N(l.Count, "Delete {0} entry?", "Delete {0} entries?"), strText, nGone == l.Count ? T("Delete for good") : T("Delete"), T("Cancel")) != 0 || m_picked == null) return;
+			if(nGone > 0) foreach(OpenVault v in l.Select(pe => Session.VaultOf(pe)).OfType<OpenVault>().Distinct().ToList()) if(Session.IsOpen(v)) await v.BackUpAsync();
+			Do(l, nGone == 0 ? N(l.Count, "Moved {0} entry to the recycle bin.", "Moved {0} entries to the recycle bin.") : N(l.Count, "Deleted {0} entry.", "Deleted {0} entries."), (v, x) => v.Delete(x), nGone == 0);
+		}));
+		void Move() => With(l =>
+		{
+			List<OpenVault> vaults = l.Select(pe => Session.VaultOf(pe)).OfType<OpenVault>().Distinct().ToList();
+			if(vaults.Count != 1) { Run(() => AskAsync(T("They’re in different databases"), T("Select entries from one database at a time to move them."), T("OK"))); return; }
+			PickGroup(vaults, null, pg => Do(l, N(l.Count, "Moved {0} entry to {1}.", "Moved {0} entries to {1}.", TitleOf(pg)), (v, x) => v.Move(x, pg)), null, T("Move to another group"));
+		});
+		void Restore() => With(l => Do(l, N(l.Count, "Restored {0} entry.", "Restored {0} entries."), (v, x) => v.Restore(x)));
+		LinearLayout bottom = U.Pad(U.Row(12, m_show == Show.Bin ? Ui.Wide(U.Button(T("Delete for good"), Ui.Kind.Plain, Delete, "trash")) : Ui.Wide(U.Button(T("Delete"), Ui.Kind.Plain, Delete, "trash")),
+			m_show == Show.Bin ? Ui.Wide(U.Button(T("Restore"), Ui.Kind.Primary, Restore, "undo")) : Ui.Wide(U.Button(T("Move"), Ui.Kind.Primary, Move, "folder"))), 16, 10, 16, 14);
+		bottom.SetBackgroundColor(U.Back);
+		return bottom;
 	}
 
 	/// <summary>The top groups as a row to tap, or the databases if several
@@ -809,6 +900,7 @@ public sealed partial class MainActivity : SecureActivity
 		void Add(View w) => l.AddView(w, new LinearLayout.LayoutParams(MatchParent, WrapContent));
 		bool bDate = Session.Files.SortByDate;
 		Add(U.Item("sort", T("Sort the list"), () => { CloseSheet(); Session.Files.SortByDate = !bDate; Session.Files.Save(); m_list = null; m_nPosition = 0; RefreshList(); }, bDate ? T("Last changed first") : T("By name")));
+		if(m_picked == null) Add(U.Item("check", T("Select entries"), () => { CloseSheet(); Pick(null); }, strNote: T("Or hold one down in the list")));
 		bool bFill = CanFill;
 		Add(U.Item("app-window", T("Fill in passwords in other apps"), () => { CloseSheet(); TurnOnAutofill(bFill); }, bFill ? T("On") : T("Off"), strNote: T("Lockwren suggests logins above the keyboard")));
 		Add(U.Item("file-text", T("Your files"), PickDatabase, strNote: Session.Vaults.Count > 1 ? List(Session.Vaults.Select(x => x.Name).ToList()) : v.Info.Name + " · " + v.Info.Place));
@@ -848,10 +940,14 @@ public sealed partial class MainActivity : SecureActivity
 	}
 
 	/// <summary>Says what was done, with a button that takes it back.</summary>
-	private void SayUndo(OpenVault v, string str)
+	private void SayUndo(OpenVault v, string str) => SayUndo([v], str);
+
+	private void SayUndo(IReadOnlyList<OpenVault> vaults, string str)
 	{
 		HideUndo();
-		if(v.TakeUndo() is not Func<bool> f) { Say(str); return; }
+		var takeBack = new List<(OpenVault Vault, Func<bool> Do)>();
+		foreach(OpenVault v in vaults) if(v.TakeUndo() is Func<bool> u) takeBack.Add((v, u));
+		if(takeBack.Count == 0) { Say(str); return; }
 		// The other way round from the screen, so it's seen on either
 		Color back = Color.ParseColor(U.Dark ? "#F0F0F0" : "#2B2B2B"), text = U.Dark ? Color.Black : Color.White, link = Color.ParseColor(U.Dark ? "#0C5A9E" : "#8CCBFF");
 		TextView undo = U.Label(T("Undo"), 16, link, true);
@@ -860,10 +956,10 @@ public sealed partial class MainActivity : SecureActivity
 		U.Tap(U.Pad(undo, 16, 0, 16, 0), Color.Transparent, 12, () => Leave(() =>
 		{
 			HideUndo();
-			if(!Session.IsOpen(v)) return;
 			PwEntry? pe = m_entry;
-			if(!f()) { Say(T("That can’t be undone any more.")); return; }
-			SaveThen(v, () => { ShowMain(); if(pe != null && Session.VaultOf(pe) != null && pe.ParentGroup.Entries.IndexOf(pe) >= 0) ShowEntry(pe); });
+			List<OpenVault> done = takeBack.Where(x => Session.IsOpen(x.Vault) && x.Do()).Select(x => x.Vault).ToList();
+			if(done.Count == 0) { if(Session.Vault != null) Say(T("That can’t be undone any more.")); return; }
+			foreach(OpenVault v in done) SaveThen(v, () => { ShowMain(); if(pe != null && Session.VaultOf(pe) != null && pe.ParentGroup.Entries.IndexOf(pe) >= 0) ShowEntry(pe); });
 			Say(T("Undone."));
 		}));
 		LinearLayout l = U.Pad(U.Row(4, Ui.Wide(U.Label(str, 15, text)), undo), 18, 6, 6, 6);
@@ -901,7 +997,7 @@ public sealed partial class MainActivity : SecureActivity
 			U.Button(T("Overwrite the other changes"), Ui.Kind.Plain, () => Run(async () =>
 			{
 				CloseSheet();
-				if(await AskAsync(T("Overwrite the other changes?"), T("Whatever was changed on the other device is lost."), T("Overwrite"), T("Cancel")) == 0) await Do(v.OverwriteAsync);
+				if(await AskAsync(T("Overwrite the other changes?"), T("This phone’s version takes their place. This phone keeps the other one as a backup, under Your files."), T("Overwrite"), T("Cancel")) == 0) await Do(v.OverwriteAsync);
 			})),
 			U.Button(T("Not now"), Ui.Kind.Text, CloseSheet, null, 48)), 24, 10, 24, 0));
 	}
@@ -923,7 +1019,7 @@ public sealed partial class MainActivity : SecureActivity
 
 	private void CopyPassword(PwEntry pe)
 	{
-		string str = Secrets.ReadPassword(pe);
+		string str = OpenVault.Password(pe);
 		if(str.Length == 0) { Say(T("This entry has no password.")); return; }
 		ClipboardCleaner.Copy(this, str, true);
 		Say(N(ClipboardCleaner.Seconds, "Password copied. It clears itself in {0} second.", "Password copied. It clears itself in {0} seconds."));

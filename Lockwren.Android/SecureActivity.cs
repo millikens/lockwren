@@ -187,7 +187,7 @@ public abstract class SecureActivity : Activity
 	{
 		if(target != null)
 		{
-			if(Secrets.ReadPassword(target.Entry) == strPassword) return;
+			if(OpenVault.Password(target.Entry) == strPassword) return;
 			home.Change(target.Entry, pe => home.Set(pe, PwDefs.PasswordField, strPassword));
 		}
 		else if(bAdd) OpensWith.Add(home, f, Session.VaultFor(f)?.Name ?? f.Name, strPassword, Session.Device);
@@ -196,7 +196,7 @@ public abstract class SecureActivity : Activity
 	}
 
 	/// <summary>Keeps the key for next time, if fingerprint unlock is on.</summary>
-	private static void Remember(VaultInfo f, CompositeKey key)
+	private protected static void Remember(VaultInfo f, CompositeKey key)
 	{
 		try { if(QuickUnlock.IsOn(Session.Settings)) QuickUnlock.Remember(Session.Files.CopyOf(f), key); }
 		catch(Exception) { } // The master password works all the same
@@ -261,6 +261,10 @@ public abstract class SecureActivity : Activity
 		public List<PwEntry> Shown = new();
 		/// <summary>The one that's open beside the list.</summary>
 		public PwEntry? Current;
+		/// <summary>Those chosen to do something with together, or null if a tap opens one.</summary>
+		public HashSet<PwEntry>? Picked;
+		/// <summary>Called when one is held down.</summary>
+		public Action<PwEntry>? Held;
 		public override PwEntry this[int position] => Shown[position];
 		public override int Count => Shown.Count;
 		public override long GetItemId(int position) => position;
@@ -283,13 +287,16 @@ public abstract class SecureActivity : Activity
 				r = new Row { Avatar = f, Title = t, User = s, Main = main };
 				Row rr = r;
 				u.Tap(main, Android.Graphics.Color.Transparent, 20, () => fOpen(rr.Entry!));
+				if(Held != null) main.LongClick += (_, e) => { Held(rr.Entry!); e.Handled = true; };
 				LinearLayout l = u.Pad(u.Row(0, Ui.Wide(main)), 8, 2, 8, 2);
 				if(fCopy != null) l.AddView(r.Key = u.IconButton("key", "", () => fCopy(rr.Entry!), u.Subtle));
 				l.Tag = r;
 				convertView = l;
 			}
 			r.Entry = pe;
-			if(r.On != (pe == Current)) { r.On = !r.On; u.Recolor(r.Main, r.On ? u.Info : Android.Graphics.Color.Transparent, 20); }
+			bool bPicked = Picked?.Contains(pe) == true;
+			r.Main.Selected = bPicked;
+			if(r.On != (bPicked || (Picked == null && pe == Current))) { r.On = !r.On; u.Recolor(r.Main, r.On ? u.Info : Android.Graphics.Color.Transparent, 20); }
 			OpenVault? vault = Session.VaultOf(pe);
 			string strTitle = OpenVault.Title(pe), strUser = OpenVault.User(pe);
 			r.Title.Text = strTitle.Length > 0 ? strTitle : T("(no name)");
@@ -305,7 +312,9 @@ public abstract class SecureActivity : Activity
 			if(strWarn != null) Append(strWarn, u.Warn);
 			if(vault != null && Session.HasSeveral) Append(vault.Name, u.Link);
 			r.User.TextFormatted = sb;
-			u.FillAvatar(r.Avatar, vault != null ? EntryIcon.For(vault.Database, pe) : null, strTitle, Picture);
+			if(bPicked) u.FillCheck(r.Avatar, Picture);
+			else u.FillAvatar(r.Avatar, vault != null ? EntryIcon.For(vault.Database, pe) : null, strTitle, Picture);
+			if(r.Key != null) r.Key.Visibility = Picked != null ? ViewStates.Invisible : ViewStates.Visible;
 			if(r.Key != null) r.Key.ContentDescription = T("Copy password for {0}", r.Title.Text);
 			return convertView!;
 		}

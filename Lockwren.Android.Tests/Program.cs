@@ -580,6 +580,128 @@ await Test("passwords of real words", () =>
 	return Task.CompletedTask;
 });
 
+await Test("backups", async () =>
+{
+	var (v, l, r) = New();
+	VaultInfo f = v.Info;
+	Check(Backups.Of(l, f).Count == 0, "none for a new file");
+	Add(v, "First"); await v.SaveAsync(); await v.CloseAsync();
+	v = OpenVault.Open(l, f, r, Key());
+	Check(Backups.Of(l, f).Count == 1, "one as it's opened");
+	await v.BackUpAsync();
+	Check(Backups.Of(l, f).Count == 1, "not twice the same");
+	Add(v, "Second"); await v.SaveAsync(); await v.BackUpAsync();
+	Check(Backups.Of(l, f).Count == 2, "one more after a change");
+	Backup first = Backups.Of(l, f)[^1];
+	byte[] pb = File.ReadAllBytes(first.Path);
+	PwDatabase pd = OpenVault.OpenOther(first.Path, Key());
+	Check(pd.RootGroup.GetEntries(true).Select(OpenVault.Title).SequenceEqual(["First"]), "holds what was there then");
+	pd.Close();
+
+	Add(v, "Third"); await v.SaveAsync(); await v.CloseAsync();
+	OpenVault.PutBack(l, f, r, pb);
+	Check(f.Unsaved && Backups.Of(l, f).Count == 3, "going back keeps what was there");
+	v = OpenVault.Open(l, f, r, Key());
+	Check(!v.Conflict && Titles(v).SequenceEqual(["First"]), "and shows the old state");
+	await v.SendAsync();
+	Check(v.SaveError == null && !f.Unsaved && r.Data.AsSpan().SequenceEqual(pb), "which the user's file has too: " + v.SaveError);
+	await v.CloseAsync();
+	OpenVault.PutBack(l, f, r, File.ReadAllBytes(Backups.Of(l, f)[0].Path));
+	v = OpenVault.Open(l, f, r, Key());
+	Check(Titles(v).SequenceEqual(["First", "Second", "Third"]), "and forward again: " + string.Join(",", Titles(v)));
+	await v.SendAsync();
+
+	r.Data = ChangedElsewhere(r.Data, x => { var e = new PwEntry(true, true); e.Strings.Set(PwDefs.TitleField, new ProtectedString(false, "Theirs")); x.RootGroup.AddEntry(e, true); });
+	byte[] theirs = r.Data.ToArray();
+	Add(v, "Mine"); await v.SaveAsync();
+	Check(v.Conflict, "changed on both sides");
+	await v.OverwriteAsync();
+	Check(Backups.Of(l, f).Any(b => File.ReadAllBytes(b.Path).AsSpan().SequenceEqual(theirs)), "what's overwritten is kept");
+	bool bThrew = false;
+	try { OpenVault.Open(l, f, r, Key("wrong")); } catch(InvalidCompositeKeyException) { bThrew = true; }
+	Check(bThrew, "a wrong key still doesn't open it");
+
+	// Offline when going back: sent once it can be
+	await v.CloseAsync();
+	r.Offline = true;
+	OpenVault.PutBack(l, f, r, pb);
+	v = OpenVault.Open(l, f, r, Key());
+	Check(Titles(v).SequenceEqual(["First"]) && v.FromCopy, "offline too");
+	r.Offline = false;
+	await v.SendAsync();
+	Check(v.SaveError == null && r.Data.AsSpan().SequenceEqual(pb), "sent later: " + v.SaveError);
+	await v.CloseAsync();
+
+	var f2 = new VaultInfo { Name = "Many.kdbx" };
+	var start = new DateTime(2026, 1, 1, 8, 0, 0, DateTimeKind.Utc);
+	for(int i = 0; i < 60; ++i) Backups.Keep(l, f2, [1, (byte)i, 3], start.AddHours(6 * i));
+	List<Backup> many = Backups.Of(l, f2);
+	Check(many.Count == Backups.Most && many[0].WhenUtc == start.AddHours(6 * 59), "not without end: " + many.Count);
+	Check(many.Skip(5).Select(b => b.WhenUtc.Date).Distinct().Count() == many.Count - 5, "one a day before the last few");
+	Check((many[0].WhenUtc - many[^1].WhenUtc).TotalDays >= 7, "back over a week: " + many[^1].WhenUtc);
+	l.Forget(f2);
+	Check(!Directory.Exists(l.BackupsOf(f2)) && Backups.Of(l, f).Count > 0, "gone with the file, the others not");
+	Backups.DeleteAll(l, f);
+	Check(Backups.Of(l, f).Count == 0, "deleted");
+});
+
+await Test("references to other entries' fields", () =>
+{
+	var (v, _, _) = New(); var (w, _, _) = New();
+	PwEntry main = Add(v, "Main login", "s3cret", "https://main.example"), pe = Add(v, "Other");
+	v.Set(main, PwDefs.UserNameField, "jordan");
+	main.Strings.Set("Code", new ProtectedString(true, "4711"));
+	string strId = main.Uuid.ToHexString();
+	string R(string str) { v.Set(pe, PwDefs.PasswordField, str); return OpenVault.Password(pe); }
+	foreach((string strRef, string strIs) in new[]
+	{
+		($"{{REF:P@I:{strId}}}", "s3cret"), ($"{{ref:p@i:{strId.ToLowerInvariant()}}}", "s3cret"), ("{REF:U@T:Main login}", "jordan"), ("{REF:P@T:main LOGIN}", "s3cret"), ("{REF:A@U:jordan}", "https://main.example"),
+		("{REF:T@O:4711}", "Main login"), ("{REF:I@T:Main login}", strId), ("a{REF:U@T:Main login}b{REF:P@T:Main login}c", "ajordanbs3cretc"), ("{REF:P@T:Main}", "s3cret"),
+		("{REF:P@T:Nobody}", "{REF:P@T:Nobody}"), ("{REF:P@I:12}", "{REF:P@I:12}"), ("{REF:X@T:Main login}", "{REF:X@T:Main login}"), ("{REF:", "{REF:"), ("{REF:P@}", "{REF:P@}"), ("{REF:P@T:Nobody}{REF:U@T:Main login}", "{REF:P@T:Nobody}jordan"), ("plain", "plain")
+	}) Check(R(strRef) == strIs, strRef + " gives " + OpenVault.Password(pe));
+	v.Set(pe, PwDefs.UserNameField, "{REF:U@I:" + strId + "}");
+	Check(OpenVault.User(pe) == "jordan" && OpenVault.Matches(pe, "jordan"), "usernames, also in a search");
+	v.Set(main, PwDefs.PasswordField, "changed");
+	Check(R($"{{REF:P@I:{strId}}}") == "changed" && FieldRefs.Source(pe, Secrets.ReadPassword(pe)) == main, "follows a change, and knows where it's from");
+	PwEntry same = Add(v, "Same", "{ref:p@t:Zz}");
+	R("{ref:p@t:Zz}");
+	Check(OpenVault.Reused(v.Entries()).Count == 0 && !OpenVault.IsWeak(same), "one password in one place isn't reused, nor weak");
+	R($"{{REF:P@I:{strId}}}");
+	PwEntry pc = v.CopyTo(pe, w, w.Database.RootGroup);
+	Check(Secrets.ReadPassword(pc) == "changed" && pc.Strings.GetSafe(PwDefs.PasswordField).IsProtected && Secrets.ReadPassword(pe).StartsWith("{REF:"), "a copy elsewhere has the password itself");
+	Add(v, "Main two", "x");
+	Check(R("{REF:P@T:Main}") == "{REF:P@T:Main}", "not a guess between two");
+	// Round and round, and more at every step
+	PwEntry a = Add(v, "A", "{REF:P@T:B}{REF:P@T:B}{REF:P@T:B}"), b = Add(v, "B", "{REF:P@T:A}{REF:P@T:A}{REF:P@T:A}");
+	Check(OpenVault.Password(a).Length < 5000 && OpenVault.Password(b).Length > 0, "one that never ends does");
+	return Task.CompletedTask;
+});
+
+await Test("several entries at once", async () =>
+{
+	var (v, l, r) = New();
+	PwGroup root = v.Database.RootGroup, g = root.Groups.GetAt(0);
+	List<PwEntry> all = Enumerable.Range(0, 6).Select(i => Add(v, "E" + i)).ToList();
+	string Order() => string.Join(",", root.Entries.Select(OpenVault.Title));
+	string strOrder = Order();
+	PwEntry[] some = [all[4], all[0], all[2]];
+	v.Move(some, g);
+	Check(g.Entries.UCount == 3 && root.Entries.UCount == 3 && v.TakeUndo()!() && Order() == strOrder, "moved and back in order: " + Order());
+	v.Delete(some);
+	Check(some.All(v.IsRecycled) && v.TakeUndo()!() && Order() == strOrder, "deleted and back in order: " + Order());
+	v.Move(some.Take(1), g);
+	v.Delete(some);
+	v.Restore(some);
+	Check(some[0].ParentGroup == g && some[1].ParentGroup == root && v.Recycled().Count == 0, "each restored to its own group");
+	Check(v.TakeUndo()!() && v.Recycled().Count == 3, "and undone");
+	v.Delete(some);
+	Check(v.TakeUndo() == null && v.Entries().Count == 3, "deleted for good from the bin");
+	v.Move(Array.Empty<PwEntry>(), g);
+	Check(v.TakeUndo() == null, "nothing for nothing");
+	await v.SaveAsync();
+	Check(v.SaveError == null, "saves");
+});
+
 try { Directory.Delete(strDir, true); } catch(IOException) { }
 Console.WriteLine($"{nPassed} checks passed, {nFailed} failed");
 return nFailed == 0 ? 0 : 1;

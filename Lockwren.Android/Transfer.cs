@@ -39,6 +39,8 @@ public sealed partial class MainActivity
 				"{1} looks like a {2} export with {0} entries. They'll go into a new group, “{3}”, so you can check them before moving them where you want.", strFile, strFormat, strGroup) +
 			(bNotUtf8 ? "\n\n" + T("The file isn't in UTF-8, so it was read in the older text encoding this computer uses: check that accented and other special characters came through.") : ""),
 			T("Import"), T("Cancel")) != 0 || !Session.IsOpen(v)) return;
+		await v.BackUpAsync();
+		if(!Session.IsOpen(v)) return;
 		CsvImportResult r = CsvTransfer.Import(v.Database, rows, strGroup);
 		rows.Clear();
 		AfterImport(v, r.Group);
@@ -74,6 +76,8 @@ public sealed partial class MainActivity
 			if(DatabaseImport.IsSameDatabase(v.Database, other))
 			{
 				if(await AskAsync(T("Merge with this copy?"), T("{0} is another copy of this database. Merging keeps the newer version of each entry, with the older one in its history, and adds what's only in one of them.", strFile), T("Merge"), T("Cancel")) != 0 || !Session.IsOpen(v)) return;
+				await v.BackUpAsync();
+				if(!Session.IsOpen(v)) return;
 				v.Database.MergeIn(other, PwMergeMethod.Synchronize);
 				SaveThen(v, () => ShowAll(Show.All));
 				Say(T("Merged {0}.", strFile));
@@ -91,6 +95,8 @@ public sealed partial class MainActivity
 				if(n is not (0 or 1) || !Session.IsOpen(v)) return;
 				bKeep = n == 1;
 			}
+			await v.BackUpAsync();
+			if(!Session.IsOpen(v)) return;
 			(PwGroup pg, int nAdded) = DatabaseImport.AddCopyOf(v.Database, other, strGroup);
 			if(!bKeep) DatabaseImport.RemoveAutoTypeSettings(pg);
 			AfterImport(v, pg);
@@ -140,13 +146,13 @@ public sealed partial class MainActivity
 	/// right. False if the user gave up.</summary>
 	/// <param name="fKey">Tries the key, which is slow to make, and gives what's wrong or null.</param>
 	/// <param name="fPassword">Tries the password alone, in place of fKey.</param>
-	private Task<bool> AskKeyAsync(string strTitle, string strText, string strButton, bool bPassword, bool bKeyFile, Func<Func<CompositeKey>, Task<string?>>? fKey, Func<string, Task<string?>>? fPassword = null)
+	private Task<bool> AskKeyAsync(string strTitle, string strText, string strButton, bool bPassword, bool bKeyFile, Func<Func<CompositeKey>, Task<string?>>? fKey, Func<string, Task<string?>>? fPassword = null, VaultInfo? used = null)
 	{
 		var tcs = new TaskCompletionSource<bool>();
 		Ui.Input box = U.PasswordBox(T("Master password"));
 		TextView error = U.Label("", 15, U.Warn), file = null!, button = null!;
 		error.AccessibilityLiveRegion = AccessibilityLiveRegion.Polite;
-		var f = new VaultInfo();
+		VaultInfo f = used ?? new VaultInfo();
 		bool bBusy = false;
 		async void Try()
 		{
@@ -171,11 +177,11 @@ public sealed partial class MainActivity
 		LinearLayout l = U.Column(14, U.Heading(strTitle, 21), U.Label(strText, 15, U.Subtle));
 		void Add(View w) => l.AddView(w, new LinearLayout.LayoutParams(MatchParent, WrapContent));
 		if(bPassword) Add(box.View);
-		if(bKeyFile) Add(file = U.Button(T("Choose key file"), bPassword ? Ui.Kind.Text : Ui.Kind.Plain, () => Run(async () =>
+		if(bKeyFile) Add(file = U.Button(f.KeyName != null ? T("Key file: {0}", f.KeyName) : T("Choose key file"), bPassword ? Ui.Kind.Text : Ui.Kind.Plain, () => Run(async () =>
 		{
 			if(await PickAsync(Intent.ActionOpenDocument) is not Android.Net.Uri uri) return;
 			f.KeyUri = uri.ToString();
-			file.Text = T("Key file: {0}", PhoneFile.NameOf(this, uri));
+			file.Text = T("Key file: {0}", f.KeyName = PhoneFile.NameOf(this, uri));
 		}), null, 48));
 		Add(error);
 		Add(button);

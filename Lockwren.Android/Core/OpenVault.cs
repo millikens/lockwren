@@ -64,6 +64,8 @@ internal sealed class VaultList
 	/// <summary>The copy kept in the app's own folder: encrypted, like the file itself.</summary>
 	public string CopyOf(VaultInfo f) => Path.Combine(m_strDir, f.Id + ".kdbx");
 
+	public string BackupsOf(VaultInfo f) => Path.Combine(m_strDir, "backups", f.Id);
+
 	public VaultInfo? Current => Files.FirstOrDefault();
 
 	public void MakeCurrent(VaultInfo f) { lock(m_oLock) { Files.Remove(f); Files.Insert(0, f); Save(); } }
@@ -80,6 +82,7 @@ internal sealed class VaultList
 			Save();
 		}
 		foreach(string str in new[] { CopyOf(f), CopyOf(f) + ".prev" }) try { File.Delete(str); } catch(IOException) { }
+		try { Backups.DeleteAll(this, f); } catch(IOException) { }
 	}
 }
 
@@ -165,6 +168,8 @@ internal sealed partial class OpenVault
 		DatabaseFile.UseSafeSaves(pd);
 		f.Opened = DateTime.UtcNow;
 		if(bBeside) l.AddBeside(f); else l.MakeCurrent(f);
+		// Only now that it's known to open
+		try { Backups.Keep(l, f, File.ReadAllBytes(strCopy)); } catch(IOException) { }
 		return new OpenVault(pd, f, l, r) { FromCopy = !bRead || bOldCopy, Conflict = bConflict, m_pbCopyHash = DatabaseFile.HashAtOpen(pd) };
 	}
 
@@ -258,6 +263,8 @@ internal sealed partial class OpenVault
 				byte[] pb = m_remote.Read();
 				WriteWhole(strTemp, pb);
 				OpenOther(pdOther, strTemp);
+				Backups.Keep(m_list, Info, pb);
+				KeepCopy();
 				DatabaseImport.CheckDepth(pdOther.RootGroup);
 				return Hash(pb);
 			});
@@ -278,7 +285,7 @@ internal sealed partial class OpenVault
 	public async Task OverwriteAsync()
 	{
 		await m_lock.WaitAsync();
-		try { Info.BaseHash = await Task.Run(() => Hash(m_remote.Read())); Conflict = false; }
+		try { Info.BaseHash = await Task.Run(() => { byte[] pb = m_remote.Read(); KeepOrThrow(m_list, Info, pb); return Hash(pb); }); Conflict = false; }
 		finally { m_lock.Release(); }
 		await SaveAsync();
 	}
@@ -322,11 +329,14 @@ internal sealed partial class OpenVault
 	}
 
 	public static string Title(PwEntry pe) => pe.Strings.ReadSafe(PwDefs.TitleField);
-	public static string User(PwEntry pe) => Secrets.Read(pe.Strings.GetSafe(PwDefs.UserNameField));
-	public static string Url(PwEntry pe) => pe.Strings.ReadSafe(PwDefs.UrlField);
+	// These may refer to another entry's
+	public static string User(PwEntry pe) => Read(pe, PwDefs.UserNameField);
+	public static string Url(PwEntry pe) => Read(pe, PwDefs.UrlField);
+	public static string Password(PwEntry pe) => Read(pe, PwDefs.PasswordField);
+	public static string Read(PwEntry pe, string strField) => FieldRefs.Resolve(pe, Secrets.Read(pe.Strings.GetSafe(strField)));
 
 	public static bool IsExpiring(PwEntry pe) => pe.Expires && pe.ExpiryTime <= DateTime.UtcNow.AddDays(14);
-	public static bool IsWeak(PwEntry pe) => Secrets.EstimateBits(pe) is > 0 and < PasswordStrength.WeakBelowBits;
+	public static bool IsWeak(PwEntry pe) => !FieldRefs.IsPassword(pe) && Secrets.EstimateBits(pe) is > 0 and < PasswordStrength.WeakBelowBits;
 
 	public static HashSet<PwEntry> Reused(IEnumerable<PwEntry> entries)
 	{
@@ -334,7 +344,7 @@ internal sealed partial class OpenVault
 		foreach(PwEntry pe in entries)
 		{
 			byte[] pb = pe.Strings.GetSafe(PwDefs.PasswordField).ReadUtf8();
-			if(pb.Length == 0) continue;
+			if(pb.Length == 0 || FieldRefs.IsPassword(pe)) continue; // One password, kept in one place
 			string strTag = Secrets.CompareTag(pb);
 			CryptographicOperations.ZeroMemory(pb);
 			if(!d.TryGetValue(strTag, out List<PwEntry>? l)) d[strTag] = l = new();

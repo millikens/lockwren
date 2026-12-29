@@ -25,7 +25,7 @@ public sealed partial class MainActivity
 		m_entry = pe; m_fChanged = null;
 		if(IsWide && m_entries != null) { m_entries.Current = pe; m_entries.NotifyDataSetChanged(); }
 		bool bBin = v.IsRecycled(pe);
-		string strTitle = OpenVault.Title(pe), strUser = OpenVault.User(pe), strUrl = OpenVault.Url(pe), strNotes = Secrets.Read(pe.Strings.GetSafe(PwDefs.NotesField));
+		string strTitle = OpenVault.Title(pe), strUser = OpenVault.User(pe), strUrl = OpenVault.Url(pe), strNotes = OpenVault.Read(pe, PwDefs.NotesField);
 
 		// The screen takes the entry's own color
 		EntryIcon? icon = EntryIcon.For(v.Database, pe);
@@ -61,13 +61,16 @@ public sealed partial class MainActivity
 		if(!bPassword) Field(card, T("Password"), "");
 		else
 		{
-			uint uBits = Secrets.EstimateBits(pe);
+			string strRaw = Secrets.ReadPassword(pe);
+			bool bRef = FieldRefs.Has(strRaw); // Another entry's, as KeePass can have it
+			uint uBits = bRef ? PasswordStrength.EstimateBits(OpenVault.Password(pe)) : Secrets.EstimateBits(pe);
 			StrengthLevel level = PasswordStrength.Level(uBits);
 			Color c = level >= StrengthLevel.Strong ? U.Good : level >= StrengthLevel.Fair ? U.Subtle : U.Warn;
 			int nSteps = level switch { StrengthLevel.VeryStrong => 5, StrengthLevel.Strong => 4, StrengthLevel.Fair => 3, StrengthLevel.Weak => 2, _ => 1 };
-			(View eye, Action<TextView> set) = Reveal(T("Password"), () => Secrets.ReadPassword(pe), accent);
+			(View eye, Action<TextView> set) = Reveal(T("Password"), () => OpenVault.Password(pe), accent);
 			LinearLayout strength = U.Pad(U.Column(6, U.Steps(nSteps, c),
 				U.Label((level < StrengthLevel.Fair ? PasswordStrength.Describe(uBits) : PasswordStrength.ShortLabel(uBits)) + " · " + N((long)uBits, "{0} bit", "{0} bits"), 13, c)), 0, 0, 12, 0);
+			if(bRef) strength.AddView(U.Label(FieldRefs.Source(pe, strRaw) is PwEntry peFrom ? T("Taken from “{0}”", LockwrenAutofill.Title(peFrom)) : FieldRefs.Has(OpenVault.Password(pe)) ? T("Refers to an entry that can’t be found") : T("Taken from another entry"), 13, U.Subtle));
 			set(Field(card, T("Password"), Dots, strength, eye, U.IconButton("copy", T("Copy password"), () => CopyPassword(pe), accent)).Value);
 		}
 
@@ -114,7 +117,7 @@ public sealed partial class MainActivity
 
 		foreach((string strKey, ProtectedString ps) in EntryDraft.CustomFields(pe))
 		{
-			string Read() => Secrets.Read(pe.Strings.GetSafe(strKey));
+			string Read() => OpenVault.Read(pe, strKey);
 			if(ps.IsEmpty) { lEmpty.Add((strKey, Part.Fields)); continue; }
 			if(!ps.IsProtected) { Field(rest, strKey, Read(), null, CopyButton(strKey, Read)).Value.SetTextIsSelectable(true); continue; }
 			(View eye, Action<TextView> set) = Reveal(strKey, Read, accent);

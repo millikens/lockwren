@@ -116,6 +116,7 @@ public sealed partial class MainActivity
 		LinearLayout gen = U.Pad(U.Column(10, U.Row(8, Ui.Wide(U.Label(T("Make a password for me"), 14)), strength), bar, kinds, words, random), 16, 14, 16, 14);
 		gen.Background = U.Round(U.Dark ? U.Back : U.Panel, 20);
 
+		if(FieldRefs.Has(d.Password)) pass.View.AddView(U.Label(T("This password is taken from another entry. A new one here takes the place of that link."), 14, U.Subtle));
 		LinearLayout card = U.Pad(U.Column(16, name.View, Bind(U.TextBox(T("Username"), d.User, InputTypes.ClassText | InputTypes.TextVariationEmailAddress), s => d.User = s).View, pass.View, gen), 18, 18, 18, 18);
 		card.Background = U.Round(U.Card, 28);
 		card.Elevation = U.Dark ? 0 : U.Dp(6);
