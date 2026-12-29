@@ -78,9 +78,21 @@ public sealed partial class MainActivity : SecureActivity
 
 	protected override void OnDestroy() { Session.Changed -= OnSessionChanged; Session.Listed -= OnListed; m_snack.RemoveCallbacksAndMessages(null); m_timer.RemoveCallbacksAndMessages(null); base.OnDestroy(); }
 
+	protected override void OnStart() { base.OnStart(); Droid.CopyNotice.Hide(this); }
+
+	/// <summary>Off to another app: to sign in there, maybe.</summary>
+	protected override void OnStop()
+	{
+		base.OnStop();
+		if(IsChangingConfigurations || IsFinishing || m_whole != null || m_entry is not PwEntry pe) return;
+		try { Droid.CopyNotice.Show(this, pe); }
+		catch(Exception) { } // It's only a shortcut
+	}
+
 	protected override void OnResume()
 	{
 		base.OnResume();
+		if(m_bNoticeAsked) { m_bNoticeAsked = false; if(Session.Vault != null) ShowSettings(); }
 		foreach(OpenVault v in Session.Vaults) if(v.Info.Unsaved && !v.Conflict) Run(async () => { await v.SendAsync(); if(Session.IsOpen(v)) AfterSave(v); });
 	}
 

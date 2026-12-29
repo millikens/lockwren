@@ -45,6 +45,8 @@ internal sealed class VaultList
 	public List<VaultInfo> Files { get; set; } = new();
 	/// <summary>The list shows what was changed last first.</summary>
 	public bool SortByDate { get; set; }
+	/// <summary>Buttons to copy with, in a notification, after leaving an entry for another app.</summary>
+	public bool CopyNotice { get; set; }
 	private string m_strDir = "";
 	private readonly object m_oLock = new(); // Several databases save at once
 

@@ -149,8 +149,12 @@ internal static class Session
 		Changed?.Invoke();
 	}
 
+	/// <summary>How long until it locks by itself, if it isn't used.</summary>
+	public static long MsLeft => Settings.AutoLockMinutes > 0 ? g_msUsed + Settings.AutoLockMinutes * 60_000L - SystemClock.ElapsedRealtime() : long.MaxValue;
+
 	private static void CloseAll()
 	{
+		CopyNotice.Hide(g_ctx);
 		foreach(OpenVault v in g_vaults) _ = v.CloseAsync();
 		g_vaults.Clear();
 		Problems.Clear();

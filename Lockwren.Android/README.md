@@ -9,6 +9,8 @@ the same source files the desktop app uses.
   keeps them (Google Drive, OneDrive, the phone's own storage).
 - Lockwren works on an encrypted copy in its own folder. A save goes there
   first and then to the user's file, so a failed upload loses nothing.
+- `CopyNotice.cs`: buttons in a notification that copy from the entry that was open,
+  for apps autofill doesn't work in. Off until turned on in Settings.
 
 ## Building
 

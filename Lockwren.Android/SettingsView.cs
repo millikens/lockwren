@@ -63,6 +63,12 @@ public sealed partial class MainActivity
 		Head(T("Other apps and websites"));
 		bool bFill = CanFill;
 		Item("app-window", T("Fill in passwords in other apps"), () => TurnOnAutofill(bFill), T("Lockwren suggests logins above the keyboard"), bFill ? T("On") : T("Off"));
+		Add(U.Toggle(T("Copy buttons in a notification"), CopyNotice.IsOn(this), b =>
+		{
+			Session.Files.CopyNotice = b;
+			Session.Files.Save();
+			if(b && !CopyNotice.IsAllowed(this)) AskForNotice();
+		}, T("For apps that can’t be filled in. Go to another app with an entry open, and pull down from the top to copy its username or password. The notification shows the entry’s name, but not on the lock screen.")));
 		if(Build.VERSION.SdkInt >= BuildVersionCodes.UpsideDownCake)
 		{
 			bool bKeys = false;
@@ -107,6 +113,37 @@ public sealed partial class MainActivity
 		int nScroll = m_nSettingsScroll;
 		if(nScroll > 0) scroll.Post(() => scroll.ScrollTo(0, nScroll));
 	}
+
+	private const int NoticeRequest = 2;
+	private bool m_bNoticeAsked; // Away in the phone's settings to allow it
+
+	private void AskForNotice()
+	{
+		if(OperatingSystem.IsAndroidVersionAtLeast(33) && CheckSelfPermission(Android.Manifest.Permission.PostNotifications) != Android.Content.PM.Permission.Granted)
+			RequestPermissions([Android.Manifest.Permission.PostNotifications], NoticeRequest);
+		else NoticeBlocked();
+	}
+
+	public override void OnRequestPermissionsResult(int requestCode, string[] permissions, Android.Content.PM.Permission[] grantResults)
+	{
+		base.OnRequestPermissionsResult(requestCode, permissions, grantResults);
+		if(requestCode == NoticeRequest && !CopyNotice.IsAllowed(this)) NoticeBlocked();
+	}
+
+	/// <summary>Android asks only once or twice; after that it's up to its settings.</summary>
+	private void NoticeBlocked() => Run(async () =>
+	{
+		if(Session.Vault == null) return;
+		if(await AskAsync(T("Notifications are off for Lockwren"), T("The copy buttons need them. You can allow them in the phone’s settings."), T("Open the phone’s settings"), T("Cancel")) == 0)
+		{
+			StartActivity(new Intent(Android.Provider.Settings.ActionAppNotificationSettings).PutExtra(Android.Provider.Settings.ExtraAppPackage, PackageName));
+			m_bNoticeAsked = true;
+			return;
+		}
+		Session.Files.CopyNotice = false;
+		Session.Files.Save();
+		if(Session.Vault != null) ShowSettings();
+	});
 
 	private void TurnOnPasskeys(bool bOn) => Run(async () =>
 	{
