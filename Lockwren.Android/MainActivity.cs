@@ -509,6 +509,7 @@ public sealed partial class MainActivity : SecureActivity
 	private Entries? m_entries;
 	private Action<bool>? m_fFill; // Fills the list again; true: from the databases, too
 	private int m_xChips;
+	private (Show Show, PwGroup? Group) m_chipsFor; // What was chosen when the row was last put in view
 
 	/// <summary>Shows the list, and no entry beside it.</summary>
 	private void ShowMain()
@@ -545,9 +546,9 @@ public sealed partial class MainActivity : SecureActivity
 		U.Tap(title, Color.Transparent, 12, ShowGroups);
 		title.ContentDescription = T("{0}. Choose a group.", strTitle);
 		TextView sub = U.Label("", 15, Color.White);
-		LinearLayout head = U.Pad(U.Column(0, U.Pad(U.Row(0, Ui.Wide(U.Column(0, title, sub)), U.IconButton("lock", vaults.Count > 1 ? T("Lock all") : T("Lock"), () => Leave(Session.Lock), Color.White), U.IconButton("dots", T("More"), ShowMore, Color.White)), 24, 6, 8, 0)), 0, 0, 0, 16);
+		LinearLayout head = U.Pad(U.Column(0, U.Pad(U.Row(0, Ui.Wide(U.Column(0, title, sub)), U.IconButton("lock", vaults.Count > 1 ? T("Lock all") : T("Lock"), () => Leave(Session.Lock), Color.White), U.IconButton("dots", T("More"), ShowMore, Color.White)), 24, 6, 8, 0)), 0, 0, 0, 10);
 		head.Background = Ui.Hero(U.Head, IsWide ? 0 : U.Dp(32));
-		if(Chips(vaults) is View chips) head.AddView(chips, new LinearLayout.LayoutParams(MatchParent, WrapContent) { TopMargin = U.Dp(10) });
+		if(Chips(vaults) is View chips) head.AddView(chips, new LinearLayout.LayoutParams(MatchParent, WrapContent) { TopMargin = U.Dp(4) });
 
 		var list = new ListView(this) { Divider = null, FastScrollEnabled = true };
 		list.SetClipToPadding(false);
@@ -621,23 +622,50 @@ public sealed partial class MainActivity : SecureActivity
 		if(vaults.Count > 1) l.AddRange(vaults.Select(v => (v.Name, (PwGroup?)v.Database.RootGroup)));
 		else l.AddRange(vaults[0].Groups().Where(g => g.Depth == 0).Select(g => (TitleOf(g.Group), (PwGroup?)g.Group)));
 		if(l.Count == 1) return null;
+		List<PwEntry> entries = Session.Entries();
 		LinearLayout row = U.Pad(U.Row(8), 24, 0, 24, 0);
+		View? chosen = null;
 		foreach((string strName, PwGroup? pg) in l)
 		{
 			// Also on while a group further down is shown
 			bool bOn = pg == null ? m_show == Show.All : m_show == Show.Group && m_group != null && (m_group == pg || m_group.IsContainedIn(pg));
-			TextView t = U.Pad(U.Label(strName, 15, bOn ? U.Head : Color.White, bOn), 16, 0, 16, 0);
-			t.Gravity = GravityFlags.Center;
-			t.SetSingleLine(true); t.SetMaxWidth(U.Dp(220)); t.Ellipsize = TextUtils.TruncateAt.End;
-			t.Selected = bOn;
-			row.AddView(U.Tap(t, bOn ? Color.White : Color.Argb(56, 0, 0, 0), 24, () => Leave(() => ShowAll(pg == null ? Show.All : Show.Group, pg))), new LinearLayout.LayoutParams(WrapContent, U.Dp(48)));
+			int n = pg == null ? entries.Count : entries.Count(pe => OpenVault.IsIn(pe, pg));
+			TextView name = U.Label(strName, 14, bOn ? U.Head : Color.White, bOn), count = U.Label(n.ToString(), 13, bOn ? U.Head : Color.White);
+			name.SetSingleLine(true); name.SetMaxWidth(U.Dp(150)); name.Ellipsize = TextUtils.TruncateAt.End;
+			LinearLayout chip = U.Row(7, name, count);
+			chip.ContentDescription = strName + ", " + N(n, "{0} item", "{0} items");
+			chip.Selected = bOn;
+			U.Slim(chip, bOn ? Color.White : Color.Transparent, bOn ? Color.White : Color.Argb(115, 255, 255, 255), 34, () => Leave(() => ShowAll(pg == null ? Show.All : Show.Group, pg)));
+			U.Pad(chip, 14, 0, 14, 0);
+			row.AddView(chip, new LinearLayout.LayoutParams(WrapContent, U.Dp(48)));
+			if(bOn) chosen = chip;
 		}
-		var s = new HorizontalScrollView(this) { HorizontalScrollBarEnabled = false };
+		// Fades at an end that has more to scroll to
+		var s = new HorizontalScrollView(this) { HorizontalScrollBarEnabled = false, HorizontalFadingEdgeEnabled = true, OverScrollMode = OverScrollMode.Never };
+		s.SetFadingEdgeLength(U.Dp(32));
 		s.AddView(row);
-		s.ScrollChange += (_, a) => m_xChips = a.ScrollX;
+		// With more groups than fit, a button that stays put lists them all
+		ImageView all = U.IconButton("list", T("Show all groups"), ShowGroups, Color.White);
+		all.Visibility = l.Count > 4 ? ViewStates.Visible : ViewStates.Gone;
+		LinearLayout both = U.Pad(U.Row(0, Ui.Wide(s), all), 0, 0, 8, 0);
 		int x = m_xChips;
-		if(x > 0) s.Post(() => s.ScrollTo(x, 0));
-		return s;
+		bool bMoved = m_chipsFor != (m_show, m_group);
+		both.Post(() =>
+		{
+			if(both.Width == 0) return; // Behind an entry; it's made again on the way back
+			m_chipsFor = (m_show, m_group);
+			all.Visibility = row.Width > both.Width ? ViewStates.Visible : ViewStates.Gone;
+			both.Post(() =>
+			{
+				if(x > 0) s.ScrollTo(x, 0);
+				// Only after another one was chosen: it isn't to jump while the user looks through them
+				int nEdge = U.Dp(32);
+				if(bMoved && chosen != null && (chosen.Left - nEdge < s.ScrollX || chosen.Right + nEdge > s.ScrollX + s.Width)) s.ScrollTo(chosen.Left - (s.Width - chosen.Width) / 2, 0);
+				m_xChips = s.ScrollX;
+				s.ScrollChange += (_, a) => m_xChips = a.ScrollX;
+			});
+		});
+		return both;
 	}
 
 	/// <summary>What the user should know about their file, or null.</summary>

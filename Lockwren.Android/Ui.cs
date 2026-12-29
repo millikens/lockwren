@@ -55,7 +55,7 @@ internal sealed class Ui
 		["sliders"] = "M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M4 6h8M16 6h4M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M4 12h2M10 12h10M15 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M4 18h11M19 18h1",
 		["picture"] = "M15 8h.01M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3zM3 16l5 -5c.93 -.9 2.07 -.9 3 0l5 5M14 14l1 -1c.93 -.9 2.07 -.9 3 0l3 3",
 		["refresh"] = "M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4", ["right"] = "M9 6l6 6l-6 6",
-		["up"] = "M12 5v14M18 11l-6 -6M6 11l6 -6", ["down"] = "M12 5v14M18 13l-6 6M6 13l6 6",
+		["list"] = "M9 6h11M9 12h11M9 18h11M5 6v.01M5 12v.01M5 18v.01", ["up"] = "M12 5v14M18 11l-6 -6M6 11l6 -6", ["down"] = "M12 5v14M18 13l-6 6M6 13l6 6",
 		["trash"] = "M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"
 	};
 	private static readonly Dictionary<string, APath> g_paths = new();
@@ -305,6 +305,18 @@ internal sealed class Ui
 		v.Clickable = v.Focusable = true;
 		AsButton(v);
 		v.Click += (_, _) => f();
+		return v;
+	}
+
+	/// <summary>Makes something 48 high a button that looks slimmer than what
+	/// can be tapped. Set its padding after this.</summary>
+	public T Slim<T>(T v, Color back, Color line, double dHeight, Action f) where T : View
+	{
+		int cy = Dp((48 - dHeight) / 2);
+		Drawable In(Drawable d) => new InsetDrawable(d, 0, cy, 0, cy);
+		Tap(v, Color.Transparent, 0, f);
+		v.Background = new RippleDrawable(ColorStateList.ValueOf(Color.Argb(48, 128, 128, 128)), In(Round(back, dHeight / 2, line)), In(Round(Color.White, dHeight / 2)));
+		v.SetMinimumHeight(Dp(48));
 		return v;
 	}
 
