@@ -674,6 +674,23 @@ await Test("references to other entries' fields", () =>
 	// Round and round, and more at every step
 	PwEntry a = Add(v, "A", "{REF:P@T:B}{REF:P@T:B}{REF:P@T:B}"), b = Add(v, "B", "{REF:P@T:A}{REF:P@T:A}{REF:P@T:A}");
 	Check(OpenVault.Password(a).Length < 5000 && OpenVault.Password(b).Length > 0, "one that never ends does");
+
+	// Security (LW-A02): a reference planted in an entry from somewhere untrusted
+	// must not reach an unrelated entry's secret. It reaches only entries that
+	// share the referrer's own website or app.
+	PwEntry bank = Add(v, "Bank login", "bank-secret", "https://bank.example");
+	string strBankId = bank.Uuid.ToHexString();
+	PwEntry evil = Add(v, "Evil", "{REF:P@T:Bank login}", "https://evil.example");
+	Check(OpenVault.Password(evil) == "{REF:P@T:Bank login}" && FieldRefs.Source(evil, Secrets.ReadPassword(evil)) == null, "a reference can't cross into another site's entry");
+	v.Set(evil, PwDefs.UserNameField, "{REF:P@I:" + strBankId + "}");
+	Check(OpenVault.User(evil) == "{REF:P@I:" + strBankId + "}", "nor by id, nor into the username");
+	PwEntry sibling = Add(v, "Bank card", "{REF:P@I:" + strBankId + "}", "https://bank.example");
+	Check(OpenVault.Password(sibling) == "bank-secret", "but shares within the same site");
+	PwEntry evilApp = Add(v, "Evil app", "{REF:P@T:Bank login}");
+	evilApp.Strings.Set("KP2A_URL", new ProtectedString(false, "androidapp://com.evil"));
+	Check(OpenVault.Password(evilApp) == "{REF:P@T:Bank login}", "an app's entry can't reach a website's");
+	bank.Strings.Set("KP2A_URL", new ProtectedString(false, "androidapp://com.evil"));
+	Check(OpenVault.Password(evilApp) == "bank-secret", "only when they're saved for the same app");
 	return Task.CompletedTask;
 });
 

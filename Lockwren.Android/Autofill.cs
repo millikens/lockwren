@@ -53,7 +53,17 @@ public sealed class LockwrenAutofill : AutofillService
 		{
 			var i = new Intent(this, typeof(FillActivity));
 			if(pe != null) i.PutExtra(FillActivity.EntryExtra, pe.Uuid.ToHexString());
-			// Android adds what's on the screen to this intent, so it can't be a fixed one
+			// What this request is really for, and the fields to fill, pinned here
+			// where Intent.fillIn can't replace them. FillActivity trusts these, not
+			// the screen description handed back through the auth intent, which an
+			// app could forge to name another target and its own fields and so be
+			// given a login saved for someone else (security review, LW-A01).
+			i.PutExtra(FillActivity.TargetAppExtra, form.Target.App);
+			if(form.Target.Url != null) i.PutExtra(FillActivity.TargetUrlExtra, form.Target.Url);
+			if(form.Username?.Id is AutofillId idUserPin) i.PutExtra(FillActivity.UserIdExtra, idUserPin);
+			if(form.Password?.Id is AutofillId idPassPin) i.PutExtra(FillActivity.PassIdExtra, idPassPin);
+			// Android fills the screen's own description into this intent, so it
+			// stays mutable; its decisions no longer rest on anything mutable, though.
 			PendingIntent pi = PendingIntent.GetActivity(this, ++g_nCode, i, PendingIntentFlags.CancelCurrent | PendingIntentFlags.Mutable)!;
 			var views = new RemoteViews(PackageName, Resource.Layout.suggestion);
 			views.SetTextViewText(Resource.Id.title, strTitle);
@@ -234,16 +244,37 @@ public abstract class OverlayActivity : SecureActivity
 public sealed class FillActivity : OverlayActivity
 {
 	internal const string EntryExtra = "entry";
+	// What the fill request was really for, pinned by LockwrenAutofill.Add when the
+	// response was built. Read these, never the screen description the auth intent
+	// carries back: an app can forge that to name another target and its own fields.
+	internal const string TargetAppExtra = "target_app", TargetUrlExtra = "target_url", UserIdExtra = "user_id", PassIdExtra = "pass_id";
 	private LoginForm? m_form;
 
 	protected override void OnCreate(Bundle? savedInstanceState)
 	{
 		base.OnCreate(savedInstanceState);
 		SetResult(Result.Canceled);
-#pragma warning disable CA1422
-		if(Intent?.GetParcelableExtra(AutofillManager.ExtraAssistStructure) is AssistStructure st) m_form = Screen.Read(st);
-#pragma warning restore CA1422
+		m_form = Trusted();
 		if(m_form == null || Session.Files.Current == null) { Finish(); return; }
+	}
+
+	/// <summary>The target and fields Lockwren itself settled on when it answered
+	/// the request, taken only from extras an app can't overwrite. The screen
+	/// description that comes back through the auth intent is ignored, so a forged
+	/// one can't redirect the fill to a login saved for someone else (LW-A01).</summary>
+	private LoginForm? Trusted()
+	{
+		if(Intent?.GetStringExtra(TargetAppExtra) is not string strApp) return null;
+		AutofillId? Pinned(string strKey)
+		{
+#pragma warning disable CA1422
+			return Intent.GetParcelableExtra(strKey) as AutofillId;
+#pragma warning restore CA1422
+		}
+		FormField? user = Pinned(UserIdExtra) is AutofillId idUser ? new FormField { Id = idUser } : null;
+		FormField? pass = Pinned(PassIdExtra) is AutofillId idPass ? new FormField { Id = idPass } : null;
+		if(user == null && pass == null) return null;
+		return new LoginForm { Username = user, Password = pass, Target = new LoginTarget(strApp, Intent.GetStringExtra(TargetUrlExtra)) };
 	}
 
 	protected override void Start() { if(m_form != null) _ = StartAsync(m_form); }
