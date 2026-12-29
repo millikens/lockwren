@@ -22,7 +22,7 @@ public sealed partial class MainActivity
 	{
 		if(Session.VaultOf(pe) is not OpenVault v) return;
 		Fresh();
-		m_entry = pe; m_fChanged = null;
+		m_entry = m_last = pe; m_fChanged = null;
 		if(IsWide && m_entries != null) { m_entries.Current = pe; m_entries.NotifyDataSetChanged(); }
 		bool bBin = v.IsRecycled(pe);
 		string strTitle = OpenVault.Title(pe), strUser = OpenVault.User(pe), strUrl = OpenVault.Url(pe), strNotes = OpenVault.Read(pe, PwDefs.NotesField);

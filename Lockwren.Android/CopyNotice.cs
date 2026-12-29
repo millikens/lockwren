@@ -18,7 +18,7 @@ namespace Lockwren.Droid;
 [BroadcastReceiver(Exported = false)]
 public sealed class CopyNotice : BroadcastReceiver
 {
-	private const string Channel = "copy";
+	private const string Channel = "copy-buttons", OldChannel = "copy"; // A channel can't be made more visible later
 	private const int Id = 2; // 1 is the clipboard's
 	private const long MostMs = 5 * 60_000;
 	private const string VaultExtra = "vault", EntryExtra = "entry", WhatExtra = "what";
@@ -41,14 +41,7 @@ public sealed class CopyNotice : BroadcastReceiver
 		long ms = Math.Min(MostMs, Session.MsLeft);
 		if(ms <= 0) return;
 		NotificationManager nm = Manager(ctx);
-		nm.CreateNotificationChannel(new NotificationChannel(Channel, T("Copy buttons"), NotificationImportance.Low) { LockscreenVisibility = NotificationVisibility.Secret });
-		Notification.Builder b = new Notification.Builder(ctx, Channel).SetSmallIcon(Resource.Drawable.ic_bird)!
-			.SetContentTitle(LockwrenAutofill.Title(pe))!.SetContentText(T("Tap what you want to copy."))!
-			.SetVisibility(NotificationVisibility.Secret)! // Not on the lock screen
-			.SetLocalOnly(true)! // Nor on a watch
-			.SetShowWhen(false)!.SetOnlyAlertOnce(true)!
-			.SetTimeoutAfter(ms)!; // Android's own clock: this app's timers may stand still by then
-		if(ctx.PackageManager!.GetLaunchIntentForPackage(ctx.PackageName!) is Intent open) b.SetContentIntent(PendingIntent.GetActivity(ctx, 0, open, PendingIntentFlags.Immutable));
+		Notification.Builder b = Make(ctx, LockwrenAutofill.Title(pe), T("Tap what you want to copy."), ms);
 
 		int nActions = 0;
 		void Add(string strText, string strWhat)
@@ -63,6 +56,30 @@ public sealed class CopyNotice : BroadcastReceiver
 		if(!pe.Strings.GetSafe(PwDefs.PasswordField).IsEmpty) Add(T("Copy password"), Password);
 		if(Totp.FromEntry(pe) != null) Add(T("Copy code"), Code);
 		if(nActions > 0) nm.Notify(Id, b.Build());
+	}
+
+	/// <summary>Shows that it works, as it's turned on.</summary>
+	public static void ShowExample(Context ctx)
+	{
+		if(IsOn(ctx)) Manager(ctx).Notify(Id, Make(ctx, T("The copy buttons are on"), T("They appear here when you leave Lockwren after opening an entry."), 60_000).Build());
+	}
+
+	private static Notification.Builder Make(Context ctx, string strTitle, string strText, long msShown)
+	{
+		// Among those that are noticed, not the silent ones that phones fold away; but without a sound
+		var c = new NotificationChannel(Channel, T("Copy buttons"), NotificationImportance.Default) { LockscreenVisibility = NotificationVisibility.Secret };
+		c.SetSound(null, null);
+		c.EnableVibration(false);
+		Manager(ctx).DeleteNotificationChannel(OldChannel);
+		Manager(ctx).CreateNotificationChannel(c);
+		Notification.Builder b = new Notification.Builder(ctx, Channel).SetSmallIcon(Resource.Drawable.ic_bird)!
+			.SetContentTitle(strTitle)!.SetContentText(strText)!
+			.SetVisibility(NotificationVisibility.Secret)! // Not on the lock screen
+			.SetLocalOnly(true)! // Nor on a watch
+			.SetShowWhen(false)!.SetOnlyAlertOnce(true)!
+			.SetTimeoutAfter(msShown)!; // Android's own clock: this app's timers may stand still by then
+		if(ctx.PackageManager!.GetLaunchIntentForPackage(ctx.PackageName!) is Intent open) b.SetContentIntent(PendingIntent.GetActivity(ctx, 0, open, PendingIntentFlags.Immutable));
+		return b;
 	}
 
 	public static void Hide(Context ctx) => Manager(ctx).Cancel(Id);

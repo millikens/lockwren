@@ -67,8 +67,10 @@ public sealed partial class MainActivity
 		{
 			Session.Files.CopyNotice = b;
 			Session.Files.Save();
-			if(b && !CopyNotice.IsAllowed(this)) AskForNotice();
-		}, T("For apps that can’t be filled in. Go to another app with an entry open, and pull down from the top to copy its username or password. The notification shows the entry’s name, but not on the lock screen.")));
+			if(!b) CopyNotice.Hide(this);
+			else if(!CopyNotice.IsAllowed(this)) AskForNotice();
+			else ShowNoticeExample();
+		}, T("For apps that can’t be filled in. Open an entry, go to another app, and pull down from the top to copy its username or password. The notification shows the entry’s name, but not on the lock screen.")));
 		if(Build.VERSION.SdkInt >= BuildVersionCodes.UpsideDownCake)
 		{
 			bool bKeys = false;
@@ -127,8 +129,17 @@ public sealed partial class MainActivity
 	public override void OnRequestPermissionsResult(int requestCode, string[] permissions, Android.Content.PM.Permission[] grantResults)
 	{
 		base.OnRequestPermissionsResult(requestCode, permissions, grantResults);
-		if(requestCode == NoticeRequest && !CopyNotice.IsAllowed(this)) NoticeBlocked();
+		if(requestCode != NoticeRequest) return;
+		if(CopyNotice.IsAllowed(this)) m_root.Post(ShowNoticeExample); // After OnResume, which takes it away
+		else NoticeBlocked();
 	}
+
+	private void ShowNoticeExample() => Run(() =>
+	{
+		CopyNotice.ShowExample(this);
+		Say(T("Pull down from the top of the screen to see an example."));
+		return Task.CompletedTask;
+	});
 
 	/// <summary>Android asks only once or twice; after that it's up to its settings.</summary>
 	private void NoticeBlocked() => Run(async () =>

@@ -78,21 +78,26 @@ public sealed partial class MainActivity : SecureActivity
 
 	protected override void OnDestroy() { Session.Changed -= OnSessionChanged; Session.Listed -= OnListed; m_snack.RemoveCallbacksAndMessages(null); m_timer.RemoveCallbacksAndMessages(null); base.OnDestroy(); }
 
-	protected override void OnStart() { base.OnStart(); Droid.CopyNotice.Hide(this); }
+	private PwEntry? m_last; // The last one opened or copied from since Lockwren came to the front
+	private string? m_strNoticeError;
 
-	/// <summary>Off to another app: to sign in there, maybe.</summary>
-	protected override void OnStop()
+	/// <summary>Maybe off to another app, to sign in there. OnStop would be
+	/// surer of that, but can come many seconds late.</summary>
+	protected override void OnPause()
 	{
-		base.OnStop();
-		if(IsChangingConfigurations || IsFinishing || m_whole != null || m_entry is not PwEntry pe) return;
+		base.OnPause();
+		if(IsChangingConfigurations || IsFinishing || (m_entry ?? m_last) is not PwEntry pe) return;
 		try { Droid.CopyNotice.Show(this, pe); }
-		catch(Exception) { } // It's only a shortcut
+		catch(Exception ex) { m_strNoticeError = ex.Message; } // Said on coming back
 	}
 
 	protected override void OnResume()
 	{
 		base.OnResume();
-		if(m_bNoticeAsked) { m_bNoticeAsked = false; if(Session.Vault != null) ShowSettings(); }
+		Droid.CopyNotice.Hide(this);
+		m_last = m_entry;
+		if(m_strNoticeError is string str) { m_strNoticeError = null; Say(T("The copy buttons couldn’t be shown: {0}", str)); }
+		if(m_bNoticeAsked) { m_bNoticeAsked = false; if(Session.Vault != null) { ShowSettings(); if(Droid.CopyNotice.IsOn(this)) ShowNoticeExample(); } }
 		foreach(OpenVault v in Session.Vaults) if(v.Info.Unsaved && !v.Conflict) Run(async () => { await v.SendAsync(); if(Session.IsOpen(v)) AfterSave(v); });
 	}
 
@@ -108,7 +113,7 @@ public sealed partial class MainActivity : SecureActivity
 
 	private void ShowStart()
 	{
-		m_group = null; m_show = Show.All; m_strSearch = ""; m_nPosition = 0; m_list = null; m_picked = null; m_fChanged = null;
+		m_group = null; m_show = Show.All; m_strSearch = ""; m_nPosition = 0; m_list = null; m_picked = null; m_fChanged = null; m_last = null;
 		if(Session.Vault != null) { ShowMain(); if(m_strOtp != null) m_root.Post(AddCode); }
 		else if(Session.Files.Current != null) ShowUnlock();
 		else ShowFiles();
@@ -1031,6 +1036,7 @@ public sealed partial class MainActivity : SecureActivity
 
 	private void CopyPassword(PwEntry pe)
 	{
+		m_last = pe;
 		string str = OpenVault.Password(pe);
 		if(str.Length == 0) { Say(T("This entry has no password.")); return; }
 		ClipboardCleaner.Copy(this, str, true);
