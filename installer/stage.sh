@@ -43,8 +43,9 @@ rm -rf "$tmp"
 rm -f "$out/lockwren-proxy.runtimeconfig.json" "$out/lockwren-proxy.deps.json"
 find "$out" -name '*.pdb' -delete
 
-# What the Store build points browsers to, instead of writing its own
-if [[ $flavor == store ]]; then cp "$root/installer/windows/msix/browser/"*.json "$out/"; fi
+# So make-msix.ps1 can tell this build from the installer's, which mustn't
+# go in a package: it would register with browsers where they can't see it
+if [[ $flavor == store ]]; then echo "Lockwren, built for the Microsoft Store (LockwrenStore=true)" > "$out/store-build.txt"; fi
 
 # Licences: Lockwren's (GPL), KeePass's, the bundled libraries' and .NET's
 lic="$out/licenses"

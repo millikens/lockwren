@@ -38,7 +38,7 @@ $root = (Resolve-Path "$here\..\..").Path
 $Source = (Resolve-Path $Source).Path
 New-Item -ItemType Directory -Force $Out | Out-Null
 $Out = (Resolve-Path $Out).Path
-if (-not (Test-Path "$Source\org.keepassxc.keepassxc_browser_chrome.json")) { throw "$Source isn't a Store build: stage it with 'store'" }
+if (-not (Test-Path "$Source\store-build.txt")) { throw "$Source isn't a Store build: stage it with 'store'" }
 
 # --- The SDK tools ---------------------------------------------------------
 $toolsVersion = '10.0.28000.3231'

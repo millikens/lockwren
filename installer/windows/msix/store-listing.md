@@ -57,8 +57,11 @@ Left blank until the first version is published, as Partner Center asks.
 **Short description**
 
 > A free, open-source password manager for KeePass .kdbx files. Built on
-> KeePass's own library, it keeps your passwords on your computer, fills
-> them in your browser, and needs no account.
+> KeePass's own library, it keeps your passwords on your computer, types
+> them in for you, and needs no account.
+
+Until the Store build works with browsers, this says "types them in for
+you" (auto-type) where it said "fills them in your browser".
 
 **Product features**
 
@@ -66,15 +69,19 @@ Left blank until the first version is published, as Partner Center asks.
 2. AES-256 or ChaCha20 encryption with Argon2, from KeePassLib 2.62
 3. Groups, search as you type, and an entry panel you edit in place
 4. Lists weak, reused and expiring passwords so you know what to fix
-5. Fills logins in Chrome, Edge, Firefox, Brave and Vivaldi with the KeePassXC-Browser extension
-6. Saves passkeys and signs you in with them
-7. One-time codes (TOTP) next to the password they belong to
-8. Auto-type: one shortcut types your username and password
-9. Copied passwords clear after 12 seconds and stay out of clipboard history
-10. Every edit keeps the previous version; moves and deletes can be undone
-11. Locks after 5 minutes, and when Windows locks or the PC sleeps
-12. Light and dark themes, in 28 languages
-13. No account, no telemetry, works offline
+5. One-time codes (TOTP) next to the password they belong to
+6. Auto-type: one shortcut types your username and password
+7. Copied passwords clear after 12 seconds and stay out of clipboard history
+8. Every edit keeps the previous version; moves and deletes can be undone
+9. Locks after 5 minutes, and when Windows locks or the PC sleeps
+10. Light and dark themes, in 28 languages
+11. No account, no telemetry, works offline
+
+Left out until the Store build works with browsers, when they go back in
+after 4:
+
+- Fills logins in Chrome, Edge, Firefox, Brave and Vivaldi with the KeePassXC-Browser extension
+- Saves passkeys and signs you in with them
 
 **Screenshots** (from lockwren.org, example data only)
 
@@ -83,7 +90,10 @@ Left blank until the first version is published, as Partner Center asks.
 
 **Search terms** (up to 7)
 
-password manager, KeePass, kdbx, passkeys, KeePassXC, TOTP, password generator
+password manager, KeePass, kdbx, auto-type, KeePassXC, TOTP, password generator
+
+("auto-type" stands in for "passkeys" until the Store build works with
+browsers.)
 
 **Developed by**: Lockwren
 
@@ -102,17 +112,20 @@ password manager, KeePass, kdbx, passkeys, KeePassXC, TOTP, password generator
 
 **Restricted capabilities** (each box takes at most 500 characters)
 
+`runFullTrust` is the only one. 26.3.0's package also asked for
+`unvirtualizedResources`; from 26.3.1 it doesn't.
+
 - `runFullTrust`:
   > Lockwren is a desktop password manager for KeePass .kdbx files, built with Avalonia and .NET. It runs as a full-trust desktop app, as its own installer build does. It needs full trust to open and save database files wherever the user keeps them, to auto-type usernames and passwords into the app in front (SendInput), to keep copied passwords out of clipboard history, and to lock when Windows locks or the PC sleeps.
-- `unvirtualizedResources`:
-  > Narrowed since 26.3.0: only 4 registry keys, listed as ExcludedKeys. No file-system exemption. They are HKCU\Software\{Google\Chrome, Microsoft\Edge, Chromium, Mozilla}\NativeMessagingHosts\org.keepassxc.keepassxc_browser. Browsers find a native messaging host only through these keys, so they must be visible outside the package. Written only if the user turns on browser integration (off by default). Host and manifests stay in the package. Details are in the certification notes.
 
 **Notes for certification** (Additional Testing Information page)
 
 > Lockwren is a password manager for KeePass .kdbx files. No account,
 > sign-in or internet connection is needed. To try it: on the first screen
 > click "Create a database", set a master password, then click "Create
-> database". Add an entry with "New entry". Browser integration is optional
-> and off by default (Database > Browser integration); it needs Windows 11 and the free
-> KeePassXC-Browser extension. Source code:
+> database". Add an entry with "New entry". This version no longer asks
+> for unvirtualizedResources, which 26.3.0 failed on (policy 10.6.3):
+> runFullTrust is its only restricted capability, and registry and file
+> virtualization are left on. Browser integration isn't in the Store version
+> for now, and Database > Browser integration says so. Source code:
 > https://github.com/millikens/lockwren

@@ -105,10 +105,9 @@ internal static class BrowserRegistration
 	private static string Key(Target t) => KeyPrefix + t.WinKey;
 
 	/// <summary>The Microsoft Store's build. Windows keeps what a Store app
-	/// writes to AppData and the registry to itself, except for the browsers'
-	/// four keys, which its package asks for (installer/windows/msix). So this
-	/// build writes those keys and no files: the manifests and the proxy they
-	/// name are the ones in its package, which only Windows can change.</summary>
+	/// writes to the registry and AppData to itself, so browsers would never
+	/// see a registration made from it, and its package asks for no way around
+	/// that (installer/windows/msix). So this build registers nothing.</summary>
 	internal static bool StoreBuild { get; set; } =
 #if LOCKWREN_STORE
 		true;
@@ -116,19 +115,10 @@ internal static class BrowserRegistration
 		false;
 #endif
 
-	/// <summary>Whether browsers can be connected here. Before Windows 11 a
-	/// package can't ask for single keys.</summary>
-	public static bool IsSupported => !StoreBuild || Environment.OSVersion.Version.Build >= 22000;
+	/// <summary>Whether browsers can be connected from this build.</summary>
+	public static bool IsSupported => !StoreBuild;
 
-	internal static string NotSupported => T("The Microsoft Store version of Lockwren needs Windows 11 to work with browsers.");
-
-	/// <summary>For tests: the package's folder.</summary>
-	internal static string? PackageForTests { get; set; }
-
-	/// <summary>The manifest a browser on Windows is pointed to.</summary>
-	private static string WinManifest(Target t) => StoreBuild
-		? Path.Combine(PackageForTests ?? AppContext.BaseDirectory, $"{HostName}_{(t.Firefox ? "firefox" : "chrome")}.json")
-		: Path.Combine(ManifestFolder, $"{HostName}_{t.Id}.json");
+	internal static string NotSupported => T("The Microsoft Store version of Lockwren doesn't work with browsers yet.");
 
 	private static string Home => HomeForTests ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
@@ -158,15 +148,14 @@ internal static class BrowserRegistration
 		if(!File.Exists(ShippedProxy)) return T("lockwren-proxy is missing from Lockwren's folder.");
 		try
 		{
-			if(!StoreBuild) g_strProxyCopy = CopyProxy();
+			g_strProxyCopy = CopyProxy();
 			if(OperatingSystem.IsWindows())
 			{
-				if(!StoreBuild) Directory.CreateDirectory(ManifestFolder);
+				Directory.CreateDirectory(ManifestFolder);
 				foreach(Target t in g_vTargets.Where(t => t.WinKey.Length > 0))
 				{
-					string strFile = WinManifest(t);
-					if(!StoreBuild) File.WriteAllText(strFile, Manifest(t.Firefox));
-					else if(!File.Exists(strFile)) throw new FileNotFoundException(null, strFile);
+					string strFile = Path.Combine(ManifestFolder, $"{HostName}_{t.Id}.json");
+					File.WriteAllText(strFile, Manifest(t.Firefox));
 					using RegistryKey k = Registry.CurrentUser.CreateSubKey(Key(t));
 					string? strOld = k.GetValue(null) as string;
 					if(!string.IsNullOrEmpty(strOld) && !IsOurs(strOld) && !s.BrowserReplaced.ContainsKey(t.Id))
@@ -260,6 +249,8 @@ internal static class BrowserRegistration
 	/// <summary>Takes Lockwren out and puts back what it replaced.</summary>
 	public static void Disable(AppSettings s)
 	{
+		// Nothing of this build's is there; what is belongs to the installer's
+		if(!IsSupported) return;
 		try
 		{
 			if(OperatingSystem.IsWindows())
@@ -274,7 +265,8 @@ internal static class BrowserRegistration
 							else { k.Close(); Registry.CurrentUser.DeleteSubKeyTree(Key(t), false); }
 						}
 					}
-					if(!StoreBuild) File.Delete(WinManifest(t));
+					string strFile = Path.Combine(ManifestFolder, $"{HostName}_{t.Id}.json");
+					if(File.Exists(strFile)) File.Delete(strFile);
 				}
 			}
 			else
@@ -295,8 +287,7 @@ internal static class BrowserRegistration
 			s.BrowserReplaced.Clear();
 		}
 		catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
-		// The Store's build makes none; any there are the installer build's
-		if(!StoreBuild) RemoveProxyCopies();
+		RemoveProxyCopies();
 	}
 
 	/// <summary>Deletes the copies of the proxy, and Lockwren's folders in
@@ -351,9 +342,6 @@ internal static class BrowserRegistration
 	/// <summary>A manifest file that starts lockwren-proxy.</summary>
 	private static bool IsOurs(string strManifest)
 	{
-		// The Store package's folder is new with each version and goes when it's
-		// uninstalled, so what's registered may not be there any more
-		if(strManifest.Contains(@"\WindowsApps\Lockwren.LockwrenPasswordManager_", StringComparison.OrdinalIgnoreCase)) return true;
 		try
 		{
 			if(!File.Exists(strManifest)) return false;

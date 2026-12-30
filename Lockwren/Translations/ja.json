@@ -150,7 +150,7 @@
 	"{0} (Passkey)": "{0}（パスキー）",
 	"lockwren-proxy is missing from Lockwren's folder.": "Lockwrenのフォルダーにlockwren-proxyがありません。",
 	"Couldn't register with the browsers: {0}": "ブラウザーに登録できませんでした：{0}",
-	"The Microsoft Store version of Lockwren needs Windows 11 to work with browsers.": "Microsoft Store 版の Lockwren をブラウザーと連携させるには、Windows 11 が必要です。",
+	"The Microsoft Store version of Lockwren doesn't work with browsers yet.": "Microsoft Store 版の Lockwren は、まだブラウザーと連携できません。",
 	"lockwren-proxy is incomplete in Lockwren's folder: {0} is missing.": "Lockwrenのフォルダーにあるlockwren-proxyが不完全です：{0}がありません。",
 	"Another Lockwren is already connected to your browsers.": "別のLockwrenがすでにブラウザーに接続しています。",
 	"Another program is using Lockwren's browser connection.": "別のプログラムがLockwrenのブラウザー接続を使用しています。",

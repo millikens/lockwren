@@ -13,8 +13,9 @@ only to Lockwren on your own computer.
 
 You only need to do this once for each browser.
 
-**If you installed Lockwren from the Microsoft Store,** this needs Windows 11.
-On Windows 10, use the installer from
+**If you installed Lockwren from the Microsoft Store,** this doesn't work
+yet: the Store version can't connect to browsers for now, so it can't use
+passkeys either. Until it can, use the installer from
 [Lockwren's download page](https://github.com/millikens/lockwren/releases/latest)
 instead.
 
