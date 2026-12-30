@@ -35,4 +35,9 @@
   <ItemGroup>
     <ProjectReference Include="..\KeePassLib\Lockwren.KeePassLib.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The common-password list KeePassLib's strength estimator checks against;
+         loaded at startup (App.OnCreate), as the desktop app loads its own copy. -->
+    <EmbeddedResource Include="Data\MostPopularPasswords.txt.gz" LogicalName="MostPopularPasswords.txt.gz" />
+  </ItemGroup>
 </Project>

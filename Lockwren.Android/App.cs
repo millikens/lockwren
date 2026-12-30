@@ -18,6 +18,7 @@ public sealed class App(IntPtr h, JniHandleOwnership o) : Application(h, o)
 	public override void OnCreate()
 	{
 		base.OnCreate();
+		LoadPopularPasswords();
 		string strDir = FilesDir!.AbsolutePath;
 		CrashFile = Path.Combine(strDir, "crash.txt");
 		AndroidEnvironment.UnhandledExceptionRaiser += (_, e) => NoteCrash(e.Exception);
@@ -52,6 +53,23 @@ public sealed class App(IntPtr h, JniHandleOwnership o) : Application(h, o)
 			return si == null || si.HasMultipleSigners ? [] : (si.GetSigningCertificateHistory() ?? []).Select(c => OpenVault.Hash(c.ToByteArray()!)).ToList();
 		}
 		catch(PackageManager.NameNotFoundException) { return []; }
+	}
+
+	/// <summary>Loads the common-password list KeePassLib's strength estimator
+	/// checks against (the desktop app loads its own copy the same way). Without
+	/// it the estimator has no dictionary and overrates common passwords; its
+	/// MaxLength getter also asserts in debug builds, which crashed the entry view.</summary>
+	private static void LoadPopularPasswords()
+	{
+		try
+		{
+			using Stream? s = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream("MostPopularPasswords.txt.gz");
+			if(s == null) return;
+			using var ms = new MemoryStream();
+			s.CopyTo(ms);
+			KeePassLib.Cryptography.PopularPasswords.Add(ms.ToArray(), true);
+		}
+		catch(Exception) { } // The estimator still works without it
 	}
 
 	/// <summary>Why it stopped, to show at the next start. It stays on the phone.</summary>
