@@ -1,8 +1,8 @@
 <#
-  Packs a staged Lockwren build (installer/stage.sh) into an MSIX package for
-  the Microsoft Store.
+  Packs a staged Store build of Lockwren (installer/stage.sh <rid> <folder>
+  store) into an MSIX package for the Microsoft Store.
 
-    installer\windows\make-msix.ps1 -Source _stage -Arch x64 -Version 26.3.0 -Out _msix [-TestSign]
+    installer\windows\make-msix.ps1 -Source _stage-store -Arch x64 -Version 26.3.0 -Out _msix [-TestSign]
 
   Makes Lockwren-<version>-win-<arch>.msix in -Out. It's unsigned: the Store
   signs what it publishes. -TestSign also makes a copy signed with a
@@ -38,6 +38,7 @@ $root = (Resolve-Path "$here\..\..").Path
 $Source = (Resolve-Path $Source).Path
 New-Item -ItemType Directory -Force $Out | Out-Null
 $Out = (Resolve-Path $Out).Path
+if (-not (Test-Path "$Source\store-build.txt")) { throw "$Source isn't a Store build: stage it with 'store'" }
 
 # --- The SDK tools ---------------------------------------------------------
 $toolsVersion = '10.0.28000.3231'

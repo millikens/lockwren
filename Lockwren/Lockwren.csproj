@@ -20,6 +20,10 @@
          from where it was installed, not from DOTNET_ROOT -->
     <StartupHookSupport>false</StartupHookSupport>
     <AppHostDotNetSearch>AppLocal;Global</AppHostDotNetSearch>
+    <!-- The Microsoft Store's build, made with -p:LockwrenStore=true
+         (installer/stage.sh ... store). It differs only where
+         BrowserRegistration.StoreBuild is asked. -->
+    <DefineConstants Condition="'$(LockwrenStore)' == 'true'">$(DefineConstants);LOCKWREN_STORE</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Lockwren.Tests" />

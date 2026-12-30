@@ -159,6 +159,7 @@
 	"{0} (Passkey)": "{0} (Ufunguo wa siri)",
 	"lockwren-proxy is missing from Lockwren's folder.": "lockwren-proxy haipo kwenye folda ya Lockwren.",
 	"Couldn't register with the browsers: {0}": "Imeshindwa kujisajili kwenye vivinjari: {0}",
+	"The Microsoft Store version of Lockwren doesn't work with browsers yet.": "Toleo la Lockwren la Microsoft Store bado halifanyi kazi na vivinjari.",
 	"lockwren-proxy is incomplete in Lockwren's folder: {0} is missing.": "lockwren-proxy haijakamilika kwenye folda ya Lockwren: {0} haipo.",
 	"Another Lockwren is already connected to your browsers.": "Lockwren nyingine tayari imeunganishwa na vivinjari vyako.",
 	"Another program is using Lockwren's browser connection.": "Programu nyingine inatumia muunganisho wa vivinjari wa Lockwren.",
