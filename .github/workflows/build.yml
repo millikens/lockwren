@@ -221,11 +221,13 @@ jobs:
           $written = @('Software\LockwrenMsixCheck') + $keys
           $file = Join-Path $env:LOCALAPPDATA 'LockwrenMsixCheck.txt'
           # The last key as the package sees it, written where Windows redirects
-          # nothing: it's there once every write is done
+          # nothing: it's there once every write is done. PreventBreakaway keeps
+          # reg, which cmd starts, inside the package too; without it reg would
+          # run as an ordinary program and write to the real registry
           $seen = Join-Path $env:RUNNER_TEMP 'lockwren-msix-seen.txt'
           function Test-Seen { try { (Test-Path $seen) -and ((Get-Content -Raw $seen -ErrorAction Stop) -match 'check') } catch { $false } }
           $cmd = (@($written | ForEach-Object { "reg add HKCU\$_ /ve /d check /f" }) -join ' & ')
-          Invoke-CommandInDesktopPackage -PackageFamilyName $pkg.PackageFamilyName -AppId Lockwren `
+          Invoke-CommandInDesktopPackage -PackageFamilyName $pkg.PackageFamilyName -AppId Lockwren -PreventBreakaway `
             -Command "$env:SystemRoot\System32\cmd.exe" -Args "/c echo check> `"$file`" & $cmd & reg query HKCU\$($keys[-1]) /ve > `"$seen`""
           for ($i = 0; $i -lt 30 -and -not (Test-Seen); $i++) { Start-Sleep 1 }
           if (-not (Test-Seen)) { throw "The package doesn't see its own registry writes" }
