@@ -104,6 +104,32 @@ internal static class BrowserRegistration
 
 	private static string Key(Target t) => KeyPrefix + t.WinKey;
 
+	/// <summary>The Microsoft Store's build. Windows keeps what a Store app
+	/// writes to AppData and the registry to itself, except for the browsers'
+	/// four keys, which its package asks for (installer/windows/msix). So this
+	/// build writes those keys and no files: the manifests and the proxy they
+	/// name are the ones in its package, which only Windows can change.</summary>
+	internal static bool StoreBuild { get; set; } =
+#if LOCKWREN_STORE
+		true;
+#else
+		false;
+#endif
+
+	/// <summary>Whether browsers can be connected here. Before Windows 11 a
+	/// package can't ask for single keys.</summary>
+	public static bool IsSupported => !StoreBuild || Environment.OSVersion.Version.Build >= 22000;
+
+	internal static string NotSupported => T("The Microsoft Store version of Lockwren needs Windows 11 to work with browsers.");
+
+	/// <summary>For tests: the package's folder.</summary>
+	internal static string? PackageForTests { get; set; }
+
+	/// <summary>The manifest a browser on Windows is pointed to.</summary>
+	private static string WinManifest(Target t) => StoreBuild
+		? Path.Combine(PackageForTests ?? AppContext.BaseDirectory, $"{HostName}_{(t.Firefox ? "firefox" : "chrome")}.json")
+		: Path.Combine(ManifestFolder, $"{HostName}_{t.Id}.json");
+
 	private static string Home => HomeForTests ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
 	/// <summary>For tests: the home folder browsers' folders are looked for in.</summary>
@@ -128,17 +154,19 @@ internal static class BrowserRegistration
 	/// null, or what went wrong.</summary>
 	public static string? Enable(AppSettings s)
 	{
+		if(!IsSupported) return NotSupported;
 		if(!File.Exists(ShippedProxy)) return T("lockwren-proxy is missing from Lockwren's folder.");
 		try
 		{
-			g_strProxyCopy = CopyProxy();
+			if(!StoreBuild) g_strProxyCopy = CopyProxy();
 			if(OperatingSystem.IsWindows())
 			{
-				Directory.CreateDirectory(ManifestFolder);
+				if(!StoreBuild) Directory.CreateDirectory(ManifestFolder);
 				foreach(Target t in g_vTargets.Where(t => t.WinKey.Length > 0))
 				{
-					string strFile = Path.Combine(ManifestFolder, $"{HostName}_{t.Id}.json");
-					File.WriteAllText(strFile, Manifest(t.Firefox));
+					string strFile = WinManifest(t);
+					if(!StoreBuild) File.WriteAllText(strFile, Manifest(t.Firefox));
+					else if(!File.Exists(strFile)) throw new FileNotFoundException(null, strFile);
 					using RegistryKey k = Registry.CurrentUser.CreateSubKey(Key(t));
 					string? strOld = k.GetValue(null) as string;
 					if(!string.IsNullOrEmpty(strOld) && !IsOurs(strOld) && !s.BrowserReplaced.ContainsKey(t.Id))
@@ -246,8 +274,7 @@ internal static class BrowserRegistration
 							else { k.Close(); Registry.CurrentUser.DeleteSubKeyTree(Key(t), false); }
 						}
 					}
-					string strFile = Path.Combine(ManifestFolder, $"{HostName}_{t.Id}.json");
-					if(File.Exists(strFile)) File.Delete(strFile);
+					if(!StoreBuild) File.Delete(WinManifest(t));
 				}
 			}
 			else
@@ -268,7 +295,8 @@ internal static class BrowserRegistration
 			s.BrowserReplaced.Clear();
 		}
 		catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
-		RemoveProxyCopies();
+		// The Store's build makes none; any there are the installer build's
+		if(!StoreBuild) RemoveProxyCopies();
 	}
 
 	/// <summary>Deletes the copies of the proxy, and Lockwren's folders in
@@ -323,6 +351,9 @@ internal static class BrowserRegistration
 	/// <summary>A manifest file that starts lockwren-proxy.</summary>
 	private static bool IsOurs(string strManifest)
 	{
+		// The Store package's folder is new with each version and goes when it's
+		// uninstalled, so what's registered may not be there any more
+		if(strManifest.Contains(@"\WindowsApps\Lockwren.LockwrenPasswordManager_", StringComparison.OrdinalIgnoreCase)) return true;
 		try
 		{
 			if(!File.Exists(strManifest)) return false;

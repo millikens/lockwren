@@ -74,6 +74,8 @@ internal static partial class Program
 
 	private static async Task RunAll(bool bClipboard)
 	{
+		await Test("The cost check sees what KeePassLib would run, however the header is written", CostCheckBypasses);
+		await Test("Common passwords are rated weak", CommonPasswords);
 		await Test("A failed save leaves the old file as it was", FailedSave);
 		await Test("Waiting for an automatic save waits for all of it", SaveFinishesFirst);
 		await Test("Key files aren't replaced, a late change stops a save, costly files are caught", DataSafety);
@@ -133,6 +135,7 @@ internal static partial class Program
 		await Test("Browsers reach Lockwren through the proxy", BrowserThroughProxy);
 		await Test("The proxy finds a Lockwren that starts later, and ends when it closes", BrowserProxyLifetime);
 		await Test("Uninstalling takes Lockwren out of the browsers and puts KeePassXC back", BrowserUninstall);
+		await Test("The Store build registers its own package's files, and writes none", StoreBrowsers);
 		await Test("On Linux, Snap Firefox and Flatpak browsers are registered too, and put back", BrowserSandboxed);
 		await Test("Passkeys register and sign in as websites check them", BrowserPasskeys);
 		await Test("A browser goes through the proxy to the real window and its questions", BrowserRealWindow);
@@ -346,6 +349,58 @@ internal static partial class Program
 		try { Check(KdfCost.Warning(strNormal, pdOpen) == null, "nor one like the open database"); }
 		finally { pdOpen.Close(); }
 		Check(KdfCost.Read(Path.Combine(g_strDir, "nothing-here.kdbx")) == null, "no file, no cost");
+	}
+
+	/// <summary>Headers that KdfCost once read differently from KeePassLib, so
+	/// that a file could ask for any cost without a warning (LW-A05).</summary>
+	private static Task CostCheckBypasses()
+	{
+		string strFile = Path.Combine(g_strDir, "cost.kdbx");
+		KdfCost.Cost? Cost(uint uVersion, uint uSig2, params (byte Id, byte[] Data)[] v)
+		{
+			using(var bw = new BinaryWriter(File.Create(strFile)))
+			{
+				bw.Write(0x9AA2D903u); bw.Write(uSig2); bw.Write(uVersion);
+				foreach(var (bId, pb) in v.Append(((byte)0, new byte[] { 13, 10, 13, 10 })))
+				{
+					bw.Write(bId);
+					if(uVersion >= 0x00040000) bw.Write(pb.Length); else bw.Write((ushort)pb.Length);
+					bw.Write(pb);
+				}
+			}
+			return KdfCost.Read(strFile);
+		}
+		byte[] Argon(ulong uMiB, ulong uPasses, uint uLanes = 2, ulong uAes = 0)
+		{
+			KdfParameters p = new Argon2Kdf().GetDefaultParameters();
+			p.SetUInt64(Argon2Kdf.ParamMemory, uMiB << 20);
+			p.SetUInt64(Argon2Kdf.ParamIterations, uPasses);
+			p.SetUInt32(Argon2Kdf.ParamParallelism, uLanes);
+			if(uAes > 0) p.SetUInt64(AesKdf.ParamRounds, uAes);
+			return KdfParameters.SerializeExt(p);
+		}
+		const uint V3 = 0x00030001, V4 = 0x00040001, Sig = 0xB54BFB67, SigPre = 0xB54BFB66;
+		byte[] pbHuge = Argon(65536, 1000), pbSmall = Argon(1, 2);
+		bool Warned() => KdfCost.Warning(strFile) != null;
+
+		Check(Cost(V4, Sig, (11, pbSmall))?.Memory == 1 << 20 && !Warned(), "a small cost isn't warned about");
+		Check(Cost(V4, Sig, (11, Argon(1, 2, 1 << 20)))?.Memory == 8UL << 30 && Warned(), "lanes use memory of their own");
+		Check(Cost(V4, Sig, (11, Argon(65536, 1000, 2, 1)))?.Memory == 64UL << 30 && Warned(), "AES rounds don't hide Argon2");
+		Check(Cost(V4, Sig, (11, pbSmall), (11, pbHuge))?.Iterations == 1000 && Warned(), "the last parameters count");
+		Check(Cost(V3, Sig, (11, pbHuge))?.Iterations == 1000 && Warned(), "a version 3 file with version 4's field");
+		Check(Cost(V4, Sig, (11, pbSmall), (6, BitConverter.GetBytes(5_000_000_000UL)))?.AesRounds == 5_000_000_000 && Warned(), "and the other way round");
+		Check(Cost(V4, Sig, Enumerable.Repeat(((byte)1, new byte[1]), 200).Append(((byte)11, pbHuge)).ToArray())?.Iterations == 1000 && Warned(), "after many other fields");
+		Check(Cost(V4, Sig, (12, new byte[2 << 20]), (11, pbHuge))?.Iterations == 1000 && Warned(), "after a very large one");
+		Check(Cost(V4, SigPre, (11, pbHuge))?.Iterations == 1000 && Warned(), "the pre-release signature");
+		Check(Cost(V4, Sig, (11, new byte[2 << 20])) != null && Warned(), "parameters of an absurd size");
+		return Task.CompletedTask;
+	}
+
+	private static Task CommonPasswords()
+	{
+		uint uCommon = PasswordStrength.EstimateBits("password1"), uOther = PasswordStrength.EstimateBits("pqzxwvrk1");
+		Check(uCommon < 20 && uCommon * 2 < uOther, $"password1 is rated {uCommon} bits, pqzxwvrk1 {uOther}");
+		return Task.CompletedTask;
 	}
 
 	private static Task ImportBounds()

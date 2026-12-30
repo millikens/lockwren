@@ -151,6 +151,7 @@
 	"{0} (Passkey)": "{0} (chaw' ngaQHa'moHwI')",
 	"lockwren-proxy is missing from Lockwren's folder.": "Lockwren ta ngaSwI'Daq lockwren-proxy tu'lu'be'.",
 	"Couldn't register with the browsers: {0}": "weQmoQnaQ leghwI'meyDaq qI'laHbe': {0}",
+	"The Microsoft Store version of Lockwren needs Windows 11 to work with browsers.": "browsermey lo'meH Lockwren Microsoft Store Segh, Windows 11 poQ.",
 	"lockwren-proxy is incomplete in Lockwren's folder: {0} is missing.": "Lockwren ta ngaSwI'Daq rInbe' lockwren-proxy: {0} tu'lu'be'.",
 	"Another Lockwren is already connected to your browsers.": "wejHa' weQmoQnaQ leghwI'meylIj rar latlh Lockwren.",
 	"Another program is using Lockwren's browser connection.": "Lockwren weQmoQnaQ leghwI' rarwI' lo'taH latlh nIqHom.",

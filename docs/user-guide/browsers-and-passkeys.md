@@ -13,6 +13,11 @@ only to Lockwren on your own computer.
 
 You only need to do this once for each browser.
 
+**If you installed Lockwren from the Microsoft Store,** this needs Windows 11.
+On Windows 10, use the installer from
+[Lockwren's download page](https://github.com/millikens/lockwren/releases/latest)
+instead.
+
 **Step 1: Turn it on in Lockwren.**
 
 1. Open your database.

@@ -423,6 +423,82 @@ internal static partial class Program
 		return Task.CompletedTask;
 	}
 
+	/// <summary>The Microsoft Store's build, under a made-up registry key: it
+	/// may only write the four keys its package manifest names.</summary>
+	private static Task StoreBrowsers()
+	{
+		WindowsOnly();
+		string strMsix = Path.Combine(AppContext.BaseDirectory, "msix");
+		string Shipped(string strKind) => File.ReadAllText(Path.Combine(strMsix, $"{BrowserRegistration.HostName}_{strKind}.json"));
+		bool Same(string a, string b) => System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.Nodes.JsonNode.Parse(a), System.Text.Json.Nodes.JsonNode.Parse(b));
+		Check(Same(Shipped("chrome"), BrowserRegistration.Manifest(false, "lockwren-proxy.exe")) &&
+			Same(Shipped("firefox"), BrowserRegistration.Manifest(true, "lockwren-proxy.exe")), "the package's manifests differ from the app's");
+		string[] vKeys = System.Xml.Linq.XDocument.Load(Path.Combine(strMsix, "AppxManifest.xml")).Descendants()
+			.Where(x => x.Name.LocalName == "ExcludedKey").Select(x => x.Value).Order().ToArray();
+		Check(vKeys.Length == 4, "the package asks for four keys");
+		if(Environment.OSVersion.Version.Build < 22000) throw new SkipException("Windows 11 only");
+
+		string strRoot = @"Software\Lockwren-Tests-" + Guid.NewGuid().ToString("N");
+		string strDir = Path.Combine(g_strDir, "store");
+		string strOld = Path.Combine(strDir, "WindowsApps", "Lockwren.LockwrenPasswordManager_26.3.1.0_x64__made-up");
+		string strNew = strOld.Replace("26.3.1", "26.3.2");
+		string strInstaller = Path.Combine(strDir, "installer-build"); // Where the other build keeps its files
+		string? Value(string strKey)
+		{
+			using Microsoft.Win32.RegistryKey? k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(strKey);
+			return k?.GetValue(null) as string;
+		}
+		string[] Written() // Every key with a value, as the manifest names them
+		{
+			var l = new List<string>();
+			void Walk(Microsoft.Win32.RegistryKey k)
+			{
+				if(k.ValueCount > 0) l.Add(k.Name.Replace(strRoot + @"\", string.Empty));
+				foreach(string s in k.GetSubKeyNames()) { using Microsoft.Win32.RegistryKey kSub = k.OpenSubKey(s)!; Walk(kSub); }
+			}
+			using(Microsoft.Win32.RegistryKey? k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(strRoot)) if(k != null) Walk(k);
+			return l.Order().ToArray();
+		}
+		try
+		{
+			foreach(string strPackage in new[] { strOld, strNew })
+			{
+				Directory.CreateDirectory(strPackage);
+				foreach(string f in Directory.GetFiles(strMsix, "*.json")) File.Copy(f, Path.Combine(strPackage, Path.GetFileName(f)));
+			}
+			Directory.CreateDirectory(Path.Combine(strInstaller, "proxy-kept"));
+			BrowserRegistration.KeyPrefix = strRoot + @"\";
+			BrowserRegistration.FolderForTests = strInstaller;
+			BrowserRegistration.StoreBuild = true;
+			BrowserRegistration.PackageForTests = strOld;
+			var s = new AppSettings();
+			string strEdge = strRoot + @"\Software\Microsoft\Edge\NativeMessagingHosts\" + BrowserRegistration.HostName;
+
+			Check(BrowserRegistration.Enable(s) == null && Value(strEdge)?.StartsWith(strOld) == true, "registered from the package");
+			Check(Written().SequenceEqual(vKeys), "writes other keys than the package asks for: " + string.Join(", ", Written()));
+
+			// An update: a new folder, and the old one is gone
+			Directory.Delete(strOld, true);
+			BrowserRegistration.PackageForTests = strNew;
+			Check(BrowserRegistration.Enable(s) == null && Value(strEdge)?.StartsWith(strNew) == true, "registered again after an update");
+			Check(s.BrowserReplaced.Count == 0, "the old version was taken for another app");
+
+			BrowserRegistration.Disable(s);
+			Check(Written().Length == 0, "switching off leaves keys behind");
+			Check(Directory.GetFiles(strNew).Length == Directory.GetFiles(strMsix, "*.json").Length && Directory.Exists(Path.Combine(strInstaller, "proxy-kept")) &&
+				Directory.GetFileSystemEntries(strInstaller).Length == 1, "files were written or deleted");
+		}
+		finally
+		{
+			BrowserRegistration.StoreBuild = false;
+			BrowserRegistration.PackageForTests = null;
+			BrowserRegistration.KeyPrefix = string.Empty;
+			BrowserRegistration.FolderForTests = null;
+			Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(strRoot, false);
+		}
+		return Task.CompletedTask;
+	}
+
 	/// <summary>A made-up home with Firefox as a Snap (only ~/snap/firefox,
 	/// no ~/.mozilla) and Firefox and Brave as Flatpaks, KeePassXC already
 	/// registered in Brave's.</summary>

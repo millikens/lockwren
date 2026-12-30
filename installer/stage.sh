@@ -3,14 +3,18 @@
 # be packaged: the app with its own .NET runtime (nothing to install first),
 # the browser proxy as one self-contained file, and the licences.
 #
-#   installer/stage.sh <rid> <folder>
+#   installer/stage.sh <rid> <folder> [store]
 #
 # <rid>: win-x64, win-arm64, linux-x64, linux-arm64, osx-x64 or osx-arm64.
+# "store" makes the Microsoft Store's build (LockwrenStore in Lockwren.csproj),
+# for installer/windows/make-msix.ps1.
 # Runs on Windows (Git Bash), macOS and Linux. Needs the .NET 11 SDK.
 set -euo pipefail
 
 rid=${1:?rid}
 out=${2:?folder}
+flavor=${3:-}
+[[ -z $flavor || ( $flavor == store && $rid == win-* ) ]] || { echo "Unknown build: $flavor for $rid" >&2; exit 1; }
 root=$(cd "$(dirname "$0")/.." && pwd)
 
 rm -rf "$out"
@@ -19,7 +23,9 @@ common=(-c Release -r "$rid" --self-contained -p:DebugType=none -nologo)
 
 # The app. Its .NET runtime comes with it: Microsoft's runtime packs are the
 # only thing the build downloads.
-dotnet publish "$root/Lockwren/Lockwren.csproj" "${common[@]}" -o "$out"
+app=()
+[[ $flavor == store ]] && app=(-p:LockwrenStore=true)
+dotnet publish "$root/Lockwren/Lockwren.csproj" "${common[@]}" ${app[@]+"${app[@]}"} -o "$out"
 
 # The proxy that browsers start. It's copied into the user's profile and run
 # from there, away from the app's runtime, so it carries its own: one file,
@@ -36,6 +42,9 @@ rm -rf "$tmp"
 # The app's own deps.json still lists lockwren-proxy.dll, so that stays
 rm -f "$out/lockwren-proxy.runtimeconfig.json" "$out/lockwren-proxy.deps.json"
 find "$out" -name '*.pdb' -delete
+
+# What the Store build points browsers to, instead of writing its own
+if [[ $flavor == store ]]; then cp "$root/installer/windows/msix/browser/"*.json "$out/"; fi
 
 # Licences: Lockwren's (GPL), KeePass's, the bundled libraries' and .NET's
 lic="$out/licenses"

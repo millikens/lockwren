@@ -1,0 +1,9 @@
+{
+  "name": "org.keepassxc.keepassxc_browser",
+  "description": "Lockwren, answering for KeePassXC (browser integration)",
+  "path": "lockwren-proxy.exe",
+  "type": "stdio",
+  "allowed_extensions": [
+    "keepassxc-browser@keepassxc.org"
+  ]
+}

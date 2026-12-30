@@ -99,28 +99,36 @@ Store installs update themselves.
 
 ### How the Store build differs
 
-It's the same staged build as the installer, packed differently. In
+It's built from the same source, with one switch:
+`installer/stage.sh win-x64 _stage-store store` passes
+`-p:LockwrenStore=true`, which defines `LOCKWREN_STORE`. The code asks
+`BrowserRegistration.StoreBuild` in the few places that differ, so both
+builds are compiled and tested from `main`. In
 `windows/msix/AppxManifest.xml`:
 
 - **`runFullTrust`:** Lockwren runs as an ordinary desktop program, as it does
   from the installer.
-- **`unvirtualizedResources`, with registry and file write virtualization
-  off:** by default an MSIX app's writes to `HKEY_CURRENT_USER` and AppData
-  go to a private copy only it sees. The browsers would then never find
-  Lockwren's registration, and its settings would differ from the installer
-  build's. With virtualization off, settings stay in `%APPDATA%\Lockwren`,
-  the proxy copy in `%LOCALAPPDATA%\Lockwren` and the browsers' keys in the
-  real registry, so switching between the two builds keeps everything.
-- **Windows 10 2004 or later:** turning virtualization off needs 1903, and
-  every Windows 10 Microsoft still supports (22H2) is newer than 2004.
+- **`unvirtualizedResources`, for four registry keys only:** Windows keeps
+  an MSIX app's writes to `HKEY_CURRENT_USER` and its new files in AppData in
+  a private copy only it sees. Browsers have to see which program answers the
+  extension, so `ExcludedKeys` lets through each browser's
+  `NativeMessagingHosts\org.keepassxc.keepassxc_browser` (Chrome, Edge,
+  Chromium, Firefox) and nothing else.
+- **No files for the browsers:** the keys name the manifests in the package
+  (`windows/msix/browser`), which name the proxy beside them. Users and
+  programs can't change files there. The installer build writes both to
+  `%LOCALAPPDATA%\Lockwren\browser`.
+- **Windows 10 2004 or later, but browsers need Windows 11:** Windows 10
+  doesn't know `ExcludedKeys`, so there the Store build leaves browser
+  integration off and says why. The installer build has it on both.
 - **Languages:** the package declares only `en-us`, so the Store listing can
   start in English. Lockwren itself still follows the system language.
 
 MSIX has no uninstall step, so removing the Store app can't run
 `Lockwren.exe --unregister-browsers` the way the installer's uninstaller
 does. Turning browser integration off in Lockwren first does the same. If
-it's left on, the browsers keep a registration that starts the proxy copy,
-which finds no Lockwren to answer.
+it's left on, the four keys may stay and name a file that's gone, which
+browsers treat as nothing being installed.
 
 ### Setting up the Store (once)
 
@@ -137,16 +145,7 @@ which finds no Lockwren to answer.
    (https://lockwren.org/privacy.html), and in the licence terms the GPL-2.0
    with a link to the source.
 4. In **Submission options › Restricted capabilities**, explain the two
-   capabilities. For example:
-   - `runFullTrust`: "Lockwren is a desktop password manager built with
-     Avalonia and .NET. It runs as a full-trust desktop app, as its own
-     installer build does."
-   - `unvirtualizedResources`: "Lockwren's browser integration registers a
-     native messaging host for Chrome, Edge and Firefox in
-     HKCU\Software\…\NativeMessagingHosts and writes its manifest under
-     %LOCALAPPDATA%\Lockwren. Browsers read these from outside the package,
-     so the writes must not be virtualized. Its settings are shared with the
-     installer build in %APPDATA%\Lockwren."
+   capabilities, with the text in `windows/msix/store-listing.md`.
 
 ### Each release
 
@@ -163,8 +162,8 @@ In an admin PowerShell, add `Lockwren-msix-test.cer` to Local Machine ›
 Trusted People
 (`Import-Certificate -FilePath Lockwren-msix-test.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople`),
 then open the `-test.msix`. CI does this on x64 with every build: it
-installs the package, checks that a registry write from inside it reaches
-the real registry, starts Lockwren and uninstalls it.
+installs the package, checks that only the browsers' four keys reach the
+real registry, starts Lockwren and its proxy, and uninstalls it.
 
 ## Signing
 

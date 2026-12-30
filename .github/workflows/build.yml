@@ -187,16 +187,22 @@ jobs:
           path: _out/*
           retention-days: 14
           if-no-files-found: error
-      # The MSIX package for the Microsoft Store (installer/README.md). It's
-      # unsigned, as the Store wants it, so it isn't part of the release.
+      # The MSIX package for the Microsoft Store (installer/README.md), from the
+      # same source built with LockwrenStore=true. It's unsigned, as the Store
+      # wants it, so it isn't part of the release.
+      - name: Build for the Store
+        shell: bash
+        run: bash installer/stage.sh win-${{ matrix.arch }} _stage-store store
       - name: Make the Store package
         shell: pwsh
         run: >-
-          installer\windows\make-msix.ps1 -Source _stage -Arch ${{ matrix.arch }}
+          installer\windows\make-msix.ps1 -Source _stage-store -Arch ${{ matrix.arch }}
           -Version ${{ needs.version.outputs.numeric }} -Out _msix -TestSign
-      # Installs the test-signed copy, starts Lockwren from it, checks that a
-      # registry write from inside the package reaches the real registry (the
-      # browsers must see Lockwren's registration), and uninstalls
+      # Installs the test-signed copy and checks that writes from inside the
+      # package stay private to it, except to the browsers' four keys. Then
+      # starts Lockwren with browser integration on, checks that it registers
+      # the proxy in its package and that the proxy starts from outside it, as
+      # a browser starts it, and uninstalls
       - name: Install the Store package and start Lockwren
         if: matrix.arch == 'x64'
         shell: powershell
@@ -206,13 +212,25 @@ jobs:
           Add-AppxPackage (Get-ChildItem _msix\*-test.msix).FullName
           $pkg = Get-AppxPackage -Name Lockwren.LockwrenPasswordManager
           if (-not $pkg) { throw 'The package was not installed' }
-          $key = 'HKCU:\Software\LockwrenMsixCheck'
+          $keys = 'Google\Chrome', 'Microsoft\Edge', 'Chromium', 'Mozilla' |
+            ForEach-Object { "Software\$_\NativeMessagingHosts\org.keepassxc.keepassxc_browser" }
+          function Get-Manifest([string] $k) { if (Test-Path "HKCU:\$k") { (Get-Item "HKCU:\$k").GetValue('') } }
+          # The private writes go first: once the last key is there, they're done
+          $private = 'Software\LockwrenMsixCheck', 'Software\Google\Chrome\NativeMessagingHosts\lockwren.msix.check'
+          $file = Join-Path $env:LOCALAPPDATA 'LockwrenMsixCheck.txt'
+          $cmd = (@($private + $keys | ForEach-Object { "reg add HKCU\$_ /ve /d check /f" }) -join ' & ')
           Invoke-CommandInDesktopPackage -PackageFamilyName $pkg.PackageFamilyName -AppId Lockwren `
-            -Command "$env:SystemRoot\System32\reg.exe" -Args 'add HKCU\Software\LockwrenMsixCheck /f'
-          for ($i = 0; $i -lt 30 -and -not (Test-Path $key); $i++) { Start-Sleep 1 }
-          if (-not (Test-Path $key)) { throw 'A registry write from inside the package was virtualized' }
-          Remove-Item $key
+            -Command "$env:SystemRoot\System32\cmd.exe" -Args "/c echo check> `"$file`" & $cmd"
+          for ($i = 0; $i -lt 30 -and (Get-Manifest $keys[-1]) -ne 'check'; $i++) { Start-Sleep 1 }
+          foreach ($k in $keys) { if ((Get-Manifest $k) -ne 'check') { throw "A write to $k was virtualized: browsers can't see it" } }
+          foreach ($k in $private) { if (Test-Path "HKCU:\$k") { throw "A write to $k reached the real registry" } }
+          if (Test-Path $file) { throw 'A new file in AppData reached the real folder' }
+          foreach ($k in $keys) { Remove-Item "HKCU:\$k" }
           Get-Process Lockwren -ErrorAction SilentlyContinue | Stop-Process -Force
+          # Settings from outside the package, as an installer build leaves them
+          $settings = Join-Path $env:APPDATA 'Lockwren\settings.json'
+          New-Item -ItemType Directory -Force (Split-Path $settings) | Out-Null
+          [IO.File]::WriteAllText($settings, '{ "BrowserIntegration": true }')
           Start-Process "shell:AppsFolder\$($pkg.PackageFamilyName)!Lockwren"
           for ($i = 0; $i -lt 30 -and -not (Get-Process Lockwren -ErrorAction SilentlyContinue); $i++) { Start-Sleep 1 }
           $p = Get-Process Lockwren -ErrorAction SilentlyContinue
@@ -220,9 +238,23 @@ jobs:
           Start-Sleep 5
           if ($p.HasExited) { throw "Lockwren exited soon after starting ($($p.ExitCode))" }
           if ($p.Path -notlike "$($pkg.InstallLocation)*") { throw "Lockwren ran from $($p.Path), not from the package" }
+          foreach ($k in $keys) {
+            $m = Get-Manifest $k
+            if (-not $m -or $m -notlike "$($pkg.InstallLocation)\*") { throw "$k names '$m', not a file in the package" }
+            $proxy = Join-Path (Split-Path $m) (Get-Content -Raw $m | ConvertFrom-Json).path
+            if (-not (Test-Path $proxy)) { throw "$m names $proxy, which isn't there" }
+          }
+          if (Test-Path (Join-Path $env:LOCALAPPDATA 'Lockwren\browser')) { throw 'The Store build wrote to the real AppData' }
+          $start = New-Object Diagnostics.ProcessStartInfo $proxy
+          $start.UseShellExecute = $false; $start.RedirectStandardInput = $true; $start.RedirectStandardOutput = $true
+          $px = [Diagnostics.Process]::Start($start)
+          Start-Sleep 3
+          if ($px.HasExited) { throw "The proxy exited when started from outside the package ($($px.ExitCode))" }
+          $px.Kill()
           Stop-Process $p -Force
           Remove-AppxPackage $pkg.PackageFullName
           if (Get-AppxPackage -Name Lockwren.LockwrenPasswordManager) { throw 'The package is still installed' }
+          foreach ($k in $keys) { "After uninstalling, $k is $(if (Test-Path "HKCU:\$k") { 'still there' } else { 'gone' })" }
           'Installed, started and uninstalled cleanly'
       - uses: actions/upload-artifact@v7
         with:

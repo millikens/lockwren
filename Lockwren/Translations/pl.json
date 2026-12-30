@@ -166,6 +166,7 @@
 	"{0} (Passkey)": "{0} (klucz dostępu)",
 	"lockwren-proxy is missing from Lockwren's folder.": "W folderze Lockwren brakuje lockwren-proxy.",
 	"Couldn't register with the browsers: {0}": "Nie udało się zarejestrować w przeglądarkach: {0}",
+	"The Microsoft Store version of Lockwren needs Windows 11 to work with browsers.": "Wersja Lockwren ze sklepu Microsoft Store wymaga systemu Windows 11 do współpracy z przeglądarkami.",
 	"lockwren-proxy is incomplete in Lockwren's folder: {0} is missing.": "lockwren-proxy w folderze Lockwren jest niekompletny: brakuje {0}.",
 	"Another Lockwren is already connected to your browsers.": "Inna kopia Lockwren jest już połączona z przeglądarkami.",
 	"Another program is using Lockwren's browser connection.": "Inny program używa połączenia Lockwren z przeglądarkami.",

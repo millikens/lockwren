@@ -18,4 +18,8 @@
     <ProjectReference Include="..\KeePassLib\Lockwren.KeePassLib.csproj" />
   </ItemGroup>
   <Import Project="..\ThirdParty\Avalonia.App.targets" />
+  <ItemGroup>
+    <!-- The Store package's own files, checked against the code (StoreBrowsers) -->
+    <None Include="..\installer\windows\msix\browser\*.json;..\installer\windows\msix\AppxManifest.xml" LinkBase="msix" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

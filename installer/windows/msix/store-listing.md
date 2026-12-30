@@ -19,7 +19,7 @@ update this file.
 ## Pricing and availability
 
 Free, all markets (and future ones), public and discoverable. No in-app
-purchases. Desktop only. Publishing waits for **Publish now** after
+purchases. Desktop only. It's published as soon as it passes
 certification.
 
 ## Age rating
@@ -52,7 +52,7 @@ elsewhere.
 
 **What's new in this version**
 
-Left blank for the first submission, as Partner Center asks.
+Left blank until the first version is published, as Partner Center asks.
 
 **Short description**
 
@@ -105,7 +105,7 @@ password manager, KeePass, kdbx, passkeys, KeePassXC, TOTP, password generator
 - `runFullTrust`:
   > Lockwren is a desktop password manager for KeePass .kdbx files, built with Avalonia and .NET. It runs as a full-trust desktop app, as its own installer build does. It needs full trust to open and save database files wherever the user keeps them, to auto-type usernames and passwords into the app in front (SendInput), to keep copied passwords out of clipboard history, and to lock when Windows locks or the PC sleeps.
 - `unvirtualizedResources`:
-  > Browser integration (off by default) registers a native messaging host for Chrome, Edge and Firefox in HKCU\\Software\\<browser>\\NativeMessagingHosts and writes its manifest and proxy under %LOCALAPPDATA%\\Lockwren. Browsers read these from outside the package, so these writes must not be virtualized. Settings in %APPDATA%\\Lockwren are shared with the app's installer build. Nothing else is written outside Lockwren's own folders.
+  > Narrowed since 26.3.0: only 4 registry keys, listed as ExcludedKeys. No file-system exemption. They are HKCU\Software\{Google\Chrome, Microsoft\Edge, Chromium, Mozilla}\NativeMessagingHosts\org.keepassxc.keepassxc_browser. Browsers find a native messaging host only through these keys, so they must be visible outside the package. Written only if the user turns on browser integration (off by default). Host and manifests stay in the package. Details are in the certification notes.
 
 **Notes for certification** (Additional Testing Information page)
 
@@ -113,6 +113,6 @@ password manager, KeePass, kdbx, passkeys, KeePassXC, TOTP, password generator
 > sign-in or internet connection is needed. To try it: on the first screen
 > click "Create a database", set a master password, then click "Create
 > database". Add an entry with "New entry". Browser integration is optional
-> and off by default (Database > Browser integration); it needs the free
+> and off by default (Database > Browser integration); it needs Windows 11 and the free
 > KeePassXC-Browser extension. Source code:
 > https://github.com/millikens/lockwren
