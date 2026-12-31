@@ -11,4 +11,7 @@ Test_db/
 # Installer builds (installer/stage.sh)
 /_stage/
 /_stage.proxy/
+/_stage-store/
+/_stage-store.proxy/
 /_out/
+/_msix/
