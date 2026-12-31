@@ -3,18 +3,17 @@
   Lockwren's MSIX package for the Microsoft Store. make-msix.ps1 fills in the
   @...@ values and packs it with a staged build (installer/stage.sh).
 
-  Lockwren runs as an ordinary desktop program (runFullTrust). Write
-  virtualization is off (unvirtualizedResources), so its settings, its copy
-  of the browser proxy and the browsers' registry keys go where the installer
-  build puts them. Otherwise the browsers would never see Lockwren's
-  registration, and settings would differ between the two builds.
+  Lockwren runs as an ordinary desktop program (runFullTrust), and that's
+  the only capability it asks for. Windows keeps its writes to AppData and
+  the registry private to it, as for any Store app. Browsers can't see a
+  registration made that way, so this build has browser integration off
+  (BrowserRegistration.StoreBuild).
 -->
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
-  xmlns:desktop6="http://schemas.microsoft.com/appx/manifest/desktop/windows10/6"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-  IgnorableNamespaces="uap desktop6 rescap">
+  IgnorableNamespaces="uap rescap">
 
   <Identity Name="@IDENTITY_NAME@" Publisher="@PUBLISHER@" Version="@VERSION@" ProcessorArchitecture="@ARCH@" />
 
@@ -24,11 +23,9 @@
     <DisplayName>Lockwren Password Manager</DisplayName>
     <PublisherDisplayName>@PUBLISHER_DISPLAY_NAME@</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
-    <desktop6:FileSystemWriteVirtualization>disabled</desktop6:FileSystemWriteVirtualization>
-    <desktop6:RegistryWriteVirtualization>disabled</desktop6:RegistryWriteVirtualization>
   </Properties>
 
-  <!-- Windows 10 2004 or later: the virtualization settings above need 1903 -->
+  <!-- Windows 10 2004 or later -->
   <Dependencies>
     <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
   </Dependencies>
@@ -52,6 +49,5 @@
 
   <Capabilities>
     <rescap:Capability Name="runFullTrust" />
-    <rescap:Capability Name="unvirtualizedResources" />
   </Capabilities>
 </Package>

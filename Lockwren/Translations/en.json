@@ -175,6 +175,7 @@
 	"The sequence is too long.": "The sequence is too long.",
 	"Recycle Bin": "Recycle Bin",
 	"{0} (Passkey)": "{0} (Passkey)",
+	"The Microsoft Store version of Lockwren doesn't work with browsers yet.": "The Microsoft Store version of Lockwren doesn't work with browsers yet.",
 	"lockwren-proxy is missing from Lockwren's folder.": "lockwren-proxy is missing from Lockwren's folder.",
 	"Couldn't register with the browsers: {0}": "Couldn't register with the browsers: {0}",
 	"lockwren-proxy is incomplete in Lockwren's folder: {0} is missing.": "lockwren-proxy is incomplete in Lockwren's folder: {0} is missing.",

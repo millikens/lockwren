@@ -104,6 +104,22 @@ internal static class BrowserRegistration
 
 	private static string Key(Target t) => KeyPrefix + t.WinKey;
 
+	/// <summary>The Microsoft Store's build. Windows keeps what a Store app
+	/// writes to the registry and AppData to itself, so browsers would never
+	/// see a registration made from it, and its package asks for no way around
+	/// that (installer/windows/msix). So this build registers nothing.</summary>
+	internal static bool StoreBuild { get; set; } =
+#if LOCKWREN_STORE
+		true;
+#else
+		false;
+#endif
+
+	/// <summary>Whether browsers can be connected from this build.</summary>
+	public static bool IsSupported => !StoreBuild;
+
+	internal static string NotSupported => T("The Microsoft Store version of Lockwren doesn't work with browsers yet.");
+
 	private static string Home => HomeForTests ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
 	/// <summary>For tests: the home folder browsers' folders are looked for in.</summary>
@@ -128,6 +144,7 @@ internal static class BrowserRegistration
 	/// null, or what went wrong.</summary>
 	public static string? Enable(AppSettings s)
 	{
+		if(!IsSupported) return NotSupported;
 		if(!File.Exists(ShippedProxy)) return T("lockwren-proxy is missing from Lockwren's folder.");
 		try
 		{
@@ -232,6 +249,8 @@ internal static class BrowserRegistration
 	/// <summary>Takes Lockwren out and puts back what it replaced.</summary>
 	public static void Disable(AppSettings s)
 	{
+		// Nothing of this build's is there; what is belongs to the installer's
+		if(!IsSupported) return;
 		try
 		{
 			if(OperatingSystem.IsWindows())

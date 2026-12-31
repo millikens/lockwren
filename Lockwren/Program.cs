@@ -19,6 +19,7 @@ internal static class Program
 	// Also used by the visual designer and the headless UI tests
 	public static AppBuilder BuildAvaloniaApp()
 	{
+		PasswordStrength.LoadCommonPasswords();
 		AppBuilder b = AppBuilder.Configure<App>()
 			.UsePlatformDetect()
 			// The session manager's address can name another computer

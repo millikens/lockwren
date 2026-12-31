@@ -166,6 +166,7 @@
 	"{0} (Passkey)": "{0} (prístupový kľúč)",
 	"lockwren-proxy is missing from Lockwren's folder.": "V priečinku Lockwren chýba lockwren-proxy.",
 	"Couldn't register with the browsers: {0}": "Nepodarilo sa zaregistrovať v prehliadačoch: {0}",
+	"The Microsoft Store version of Lockwren doesn't work with browsers yet.": "Verzia Lockwren z Microsoft Store zatiaľ s prehliadačmi nespolupracuje.",
 	"lockwren-proxy is incomplete in Lockwren's folder: {0} is missing.": "lockwren-proxy v priečinku Lockwren nie je úplný: chýba {0}.",
 	"Another Lockwren is already connected to your browsers.": "K vašim prehliadačom je už pripojená iná inštancia Lockwren.",
 	"Another program is using Lockwren's browser connection.": "Pripojenie Lockwren k prehliadačom používa iný program.",

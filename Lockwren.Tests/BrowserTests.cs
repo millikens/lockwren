@@ -423,6 +423,51 @@ internal static partial class Program
 		return Task.CompletedTask;
 	}
 
+	/// <summary>The Microsoft Store's build, under a made-up registry key: it
+	/// says browsers aren't for it yet, writes nothing, and leaves an installer
+	/// build's registration as it is.</summary>
+	private static Task StoreBrowsers()
+	{
+		WindowsOnly(); // The Store, and the registry
+		string strRoot = @"Software\Lockwren-Tests-" + Guid.NewGuid().ToString("N");
+		string strDir = Path.Combine(g_strDir, "store");
+		string strFolder = Path.Combine(strDir, "Lockwren", "browser");
+		string strEdge = strRoot + @"\Software\Microsoft\Edge\NativeMessagingHosts\" + BrowserRegistration.HostName;
+		string? Edge()
+		{
+			using Microsoft.Win32.RegistryKey? k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(strEdge);
+			return k?.GetValue(null) as string;
+		}
+		string[] Files() => Directory.GetFiles(strFolder, "*", SearchOption.AllDirectories).Order().ToArray();
+		BrowserRegistration.KeyPrefix = strRoot + @"\";
+		BrowserRegistration.FolderForTests = strFolder;
+		try
+		{
+			var s = new AppSettings();
+			BrowserRegistration.StoreBuild = true;
+			Check(!BrowserRegistration.IsSupported && BrowserRegistration.Enable(s) == BrowserRegistration.NotSupported, "the Store build says it can't");
+			using(Microsoft.Win32.RegistryKey? k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(strRoot))
+				Check(k == null && !Directory.Exists(strDir), "it wrote keys or files all the same");
+
+			// The installer's build is here too, and registered
+			BrowserRegistration.StoreBuild = false;
+			Check(BrowserRegistration.Enable(s) == null && Edge()?.StartsWith(strFolder) == true, "the installer build registers");
+			string[] vFiles = Files();
+			BrowserRegistration.StoreBuild = true;
+			Check(BrowserRegistration.Enable(s) == BrowserRegistration.NotSupported, "the Store build says it can't, beside the other");
+			BrowserRegistration.Disable(s);
+			Check(Edge()?.StartsWith(strFolder) == true && Files().SequenceEqual(vFiles), "the installer build's registration was changed");
+		}
+		finally
+		{
+			BrowserRegistration.StoreBuild = false;
+			BrowserRegistration.KeyPrefix = string.Empty;
+			BrowserRegistration.FolderForTests = null;
+			Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(strRoot, false);
+		}
+		return Task.CompletedTask;
+	}
+
 	/// <summary>A made-up home with Firefox as a Snap (only ~/snap/firefox,
 	/// no ~/.mozilla) and Firefox and Brave as Flatpaks, KeePassXC already
 	/// registered in Brave's.</summary>

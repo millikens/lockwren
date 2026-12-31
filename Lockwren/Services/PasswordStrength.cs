@@ -10,6 +10,17 @@ public static class PasswordStrength
 	/// <summary>Below this many bits a password is listed as weak.</summary>
 	public const uint WeakBelowBits = 60;
 
+	/// <summary>Gives KeePassLib its list of common passwords, as KeePass does at
+	/// start. Without it, "password1" and the like are rated far too strong.</summary>
+	public static void LoadCommonPasswords()
+	{
+		using Stream? s = typeof(PasswordStrength).Assembly.GetManifestResourceStream("MostPopularPasswords.txt.gz");
+		if(s == null) return;
+		using var ms = new MemoryStream();
+		s.CopyTo(ms);
+		PopularPasswords.Add(ms.ToArray(), true);
+	}
+
 	public static uint EstimateBits(string? strPassword)
 	{
 		if(string.IsNullOrEmpty(strPassword)) return 0;
