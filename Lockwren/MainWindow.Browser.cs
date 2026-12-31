@@ -21,10 +21,20 @@ public partial class MainWindow : IBrowserHost
 
 	private void StartBrowserIntegration()
 	{
-		if(!m_settings.BrowserIntegration || !BrowserRegistration.IsSupported) return;
-		// Again at each start, so a Lockwren that was moved is still found
-		m_strBrowserProblem = BrowserRegistration.Enable(m_settings) ?? StartBrowserServer();
-		m_settings.Save();
+		if(!m_settings.BrowserIntegration) return;
+		if(!BrowserRegistration.IsSupported)
+		{
+			// The Store build registers nothing and copies no proxy: it only
+			// answers. A browser reaches it once something outside its package
+			// has told the browser which proxy to start.
+			m_strBrowserProblem = StartBrowserServer();
+		}
+		else
+		{
+			// Again at each start, so a Lockwren that was moved is still found
+			m_strBrowserProblem = BrowserRegistration.Enable(m_settings) ?? StartBrowserServer();
+			m_settings.Save();
+		}
 		if(m_strBrowserProblem != null && m_vm != null) m_vm.StatusMessage = m_strBrowserProblem;
 	}
 
