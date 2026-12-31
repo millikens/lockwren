@@ -28,6 +28,9 @@ public partial class MainWindow : IBrowserHost
 			// answers. A browser reaches it once something outside its package
 			// has told the browser which proxy to start.
 			m_strBrowserProblem = StartBrowserServer();
+#if LOCKWREN_STORE
+			if(OperatingSystem.IsWindows()) StoreSpike.Log("browser-server", m_strBrowserProblem ?? "listening");
+#endif
 		}
 		else
 		{
