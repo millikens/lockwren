@@ -148,7 +148,10 @@ Lockwren is new. These features aren't there yet:
   [Can I make everything bigger?](#can-i-make-everything-bigger)
 - **Plugins.** Lockwren leaves them out on purpose: a plugin can read
   every password in an open database.
-- **Signed installers.** Your computer warns you before installing. See
+- **Browser integration and passkeys in the Microsoft Store version.** Use
+  the installer if you want them. See [Installing Lockwren](installing.md#windows).
+- **Signed installers.** Your computer warns you before installing, except
+  with the Microsoft Store version. See
   [Installing Lockwren](installing.md#why-you-see-a-warning).
 
 Keep a backup of your database while Lockwren grows up.
