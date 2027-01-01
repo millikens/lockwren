@@ -2,7 +2,12 @@
 
 [← Back to the guide](README.md)
 
-Download Lockwren from the
+On Windows, the easiest way is the
+[Microsoft Store](https://apps.microsoft.com/detail/9NB09HKF92HL), unless you want
+browser integration or passkeys: [the Store version](#from-the-microsoft-store)
+doesn't have those yet.
+
+For everything else, download Lockwren from the
 [Releases page](https://github.com/millikens/lockwren/releases). Pick the
 file for your computer:
 
@@ -30,15 +35,34 @@ needs.
 
 ## Why you see a warning
 
-Lockwren is new, and its downloads aren't signed with a publisher's
+The Microsoft Store version is signed by Microsoft, so it installs without
+this warning. The other downloads aren't signed with a publisher's
 certificate yet. (The Mac app has only an "ad hoc" signature, with no name
 in it.) Your computer can't tell who made the file, so it warns you. This is
-normal for new free apps. Only download Lockwren from the
-[official Releases page](https://github.com/millikens/lockwren/releases).
+normal for new free apps. Only download Lockwren from the Microsoft Store or
+the [official Releases page](https://github.com/millikens/lockwren/releases).
 Lockwren's [Code signing policy](../code-signing-policy.md) explains what's
 signed today and what's planned.
 
 ## Windows
+
+### From the Microsoft Store
+
+1. Open [Lockwren Password Manager](https://apps.microsoft.com/detail/9NB09HKF92HL)
+   in the Microsoft Store.
+2. Install it. It's free.
+3. Find Lockwren in the Start menu.
+
+It works on both x64 and Arm PCs, with Windows 11 or Windows 10 version 2004
+or later. Windows updates it for you.
+
+The Store version can't fill in logins in your browser or use passkeys yet.
+If you want those now, use the installer below.
+
+To uninstall, open **Settings › Apps › Installed apps**, find Lockwren
+Password Manager and click **Uninstall**. Your databases aren't touched.
+
+### With the installer
 
 1. Open the `setup.exe` file you downloaded.
 2. If Windows says **"Windows protected your PC"**, click **More info**, then
@@ -145,7 +169,8 @@ Auto-type isn't available on Linux yet.
 
 ## Hear about new versions
 
-Lockwren never checks the internet for updates by itself, so it won't tell
+If you installed Lockwren from the Microsoft Store, Windows updates it for
+you. Lockwren itself never checks the internet for updates, so it won't tell
 you when a new version is out. If you'd like to know, pick either way below.
 Both are free, and you can stop at any time.
 
