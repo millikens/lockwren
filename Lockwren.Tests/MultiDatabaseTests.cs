@@ -137,7 +137,11 @@ internal static partial class Program
 		Check(vm.SaveLabel == "Saved" && !vm.WindowTitle.StartsWith('*'), "all saved");
 
 		// Lock all locks both; the next unlock of personal shows the team's locked
-		Check(await w.LockAsync() && Host(w) is UnlockView && !vmTeam.Database.IsOpen && !vm.Database.IsOpen, "Lock all");
+		bool bLocked = await w.LockAsync();
+		Check(bLocked && Host(w) is UnlockView && !vm.Database.IsOpen,
+			$"Lock all: locked {bLocked}, showing {Host(w)?.GetType().Name}, personal open {vm.Database.IsOpen}");
+		// A save just ending (letting go of its lock file) closes it as it finishes
+		await Until(() => !vmTeam.Database.IsOpen, "Lock all left the team's open");
 		Unlock((UnlockView)Host(w)!, Master);
 		await Until(() => Host(w) is DatabaseView, "personal didn't unlock");
 		vm = (DatabaseViewModel)Field(w, "m_vm")!;
@@ -228,11 +232,9 @@ internal static partial class Program
 		pd.Close();
 		vmTeam.Database.RootGroup.AddEntry(NewEntry("From here"), true);
 		vm.Changed(vmTeam);
-		Window d = await Dialog(w);
-		Check(d.Title == "This file was changed somewhere else" &&
-			d.GetVisualDescendants().OfType<TextBlock>().Any(t => (t.Text ?? "").Contains("team-c.kdbx")), "the question names the team's file");
-		d.Close("Merge");
 		await Until(() => !vmTeam.IsModified, "not merged and saved");
+		Check(w.OwnedWindows.Count == 0, "asked");
+		Check(vm.StatusMessage == "Included 1 change made elsewhere in Team – Acme.", "status names the team's database: " + vm.StatusMessage);
 		Check(TeamTitles(strTeam).IsSupersetOf(new[] { "From a teammate", "From here" }), "merged");
 		Check(!Titles(strPersonal).Contains("From here") && !vm.IsModified, "personal untouched");
 
