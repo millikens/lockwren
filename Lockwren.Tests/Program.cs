@@ -165,6 +165,7 @@ internal static partial class Program
 		await Test("Databases: a second opens beside the first, each with its own password and file, and Lock all locks both", OpenSecondDatabase);
 		await Test("Databases: a new one is made and opened beside the first", NewSecondDatabase);
 		await Test("Databases: all entries, search and Needs attention cover every open one, labelled by database", ViewsAcrossDatabases);
+		await Test("Databases: a database's groups hide and show again, by its menu, its chevron and the arrow keys", HideAndShowGroups);
 		await Test("AutoOpen: IfDevice and paths are read as KeePassXC reads them", AutoOpenRules);
 		await Test("AutoOpen: \"Open it with Personal\" saves an entry, and one unlock then opens both", AutoOpenRemember);
 		await Test("AutoOpen: entries written in KeePassXC open, with no loops or chains", AutoOpenAsKeePassXC);

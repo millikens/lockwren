@@ -408,6 +408,85 @@ internal static partial class Program
 		await CloseWindow(w);
 	}
 
+	/// <summary>A database's groups fold away and come back, each database on
+	/// its own: from the menu on its row in the sidebar, by its chevron, and
+	/// with Left and Right.</summary>
+	private static async Task HideAndShowGroups()
+	{
+		string strPersonal = Create("personal-h"), strTeam = CreateTeam("team-h");
+		foreach((string strPath, string strMaster, string strGroup) in new[] { (strPersonal, Master, "Own group"), (strTeam, TeamMaster, "Team group") })
+		{
+			var pd = new PwDatabase();
+			pd.Open(KeePassLib.Serialization.IOConnectionInfo.FromPath(strPath), Key(strMaster), null);
+			pd.RootGroup.AddGroup(new PwGroup(true, true, strGroup, PwIcon.Folder), true);
+			pd.Save(null);
+			pd.Close();
+		}
+		(MainWindow w, DatabaseViewModel vm, _) = await OpenWindow(strPersonal);
+		await OpenTeam(w, vm, strTeam);
+		var view = (DatabaseView)Host(w)!;
+		var list = Find<ListBox>(view, "NavList");
+		DatabaseSlot slotOwn = vm.Slots[0], slotTeam = vm.Slots[1];
+		bool Shown(string strGroup) => vm.Nav.Any(n => n.Kind == NavKind.Group && n.Group?.Name == strGroup);
+		NavItem Row(DatabaseSlot slot) => vm.Nav.First(n => n.Kind == NavKind.Database && n.Slot == slot);
+
+		// Right-clicks the database's row and clicks its hide-or-show item; says what the item was called
+		async Task<string> ClickInMenu(DatabaseSlot slot)
+		{
+			ListBoxItem? lbi = null;
+			await Until(() => (lbi = list.ContainerFromIndex(vm.Nav.ToList().IndexOf(Row(slot))) as ListBoxItem) != null, "no row for " + slot.Name);
+			ContextMenu? menu = null;
+			using IDisposable sub = MenuBase.OpenedEvent.AddClassHandler<ContextMenu>((m, _) => menu = m);
+			Call(view, "OnNavContextRequested", list, new Avalonia.Input.ContextRequestedEventArgs { RoutedEvent = Control.ContextRequestedEvent, Source = lbi });
+			MenuItem mi = menu?.Items.OfType<MenuItem>().FirstOrDefault(m => m.Header is "Hide groups" or "Show groups")
+				?? throw new TestException("no hide-or-show item in the menu of " + slot.Name);
+			string strHeader = (string)mi.Header!;
+			menu!.Close();
+			mi.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+			return strHeader;
+		}
+		// Presses a key in the sidebar; says whether the sidebar took it
+		bool Press(Avalonia.Input.Key key)
+		{
+			var e = new Avalonia.Input.KeyEventArgs { RoutedEvent = Avalonia.Input.InputElement.KeyDownEvent, Key = key };
+			Call(view, "OnNavKeyDown", list, e);
+			return e.Handled;
+		}
+
+		Check(slotOwn.IsExpanded && slotTeam.IsExpanded && Shown("Own group") && Shown("Team group"), "both databases' groups aren't shown at first");
+
+		// The menu: Hide groups takes the team's groups out of the sidebar and leaves everything else
+		string strItem = await ClickInMenu(slotTeam);
+		Check(strItem == "Hide groups" && !slotTeam.IsExpanded && !Shown("Team group"), $"Hide groups: item \"{strItem}\", team's groups still shown {Shown("Team group")}");
+		Check(slotOwn.IsExpanded && Shown("Own group") && !Row(slotTeam).IsExpanded && Row(slotOwn).IsExpanded, "hiding the team's groups touched the other database");
+		vm.SelectedNav = vm.Nav.First(n => n.Kind == NavKind.All);
+		Check(vm.Entries.Any(e => e.Title == "Team login"), "hiding its groups hid the team's entries from All entries");
+
+		// The same item now shows them again
+		strItem = await ClickInMenu(slotTeam);
+		Check(strItem == "Show groups" && slotTeam.IsExpanded && Shown("Team group"), $"Show groups: item \"{strItem}\", team's groups shown {Shown("Team group")}");
+
+		// The chevron, with one of its groups selected: the database is selected instead
+		vm.SelectedNav = vm.Nav.First(n => n.Kind == NavKind.Group && n.Group?.Name == "Team group");
+		Call(view, "ToggleSection", slotTeam);
+		Check(!slotTeam.IsExpanded && !Shown("Team group") && vm.SelectedNav == Row(slotTeam),
+			"folding away the selected group: selected is " + vm.SelectedNav);
+
+		// Left and Right on the database's row, as in a tree: each only when there's something to do
+		Check(!Press(Avalonia.Input.Key.Left) && !slotTeam.IsExpanded, "Left on a folded database did something");
+		Check(Press(Avalonia.Input.Key.Right) && slotTeam.IsExpanded && Shown("Team group"), "Right didn't show the groups");
+		Check(!Press(Avalonia.Input.Key.Right) && slotTeam.IsExpanded, "Right on an open database did something");
+		Check(Press(Avalonia.Input.Key.Left) && !slotTeam.IsExpanded && !Shown("Team group"), "Left didn't hide the groups");
+
+		// The first database folds the same way, on its own; on a group's row the keys are left alone
+		vm.SelectedNav = Row(slotOwn);
+		Check(Press(Avalonia.Input.Key.Left) && !slotOwn.IsExpanded && !Shown("Own group") && !slotTeam.IsExpanded, "the first database didn't fold");
+		Check(Press(Avalonia.Input.Key.Right) && Shown("Own group") && !Shown("Team group"), "the first database didn't unfold on its own");
+		vm.SelectedNav = vm.Nav.First(n => n.Kind == NavKind.Group && n.Group?.Name == "Own group");
+		Check(!Press(Avalonia.Input.Key.Left) && slotOwn.IsExpanded, "Left on a group's row folded its database");
+		await CloseWindow(w);
+	}
+
 	/// <summary>Opens the entry menu on an entry's row, as a right-click does.</summary>
 	private static bool OpenEntryMenu(DatabaseView view, DatabaseViewModel vm, string strTitle, out ContextMenu? menu)
 	{
