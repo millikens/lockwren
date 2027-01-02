@@ -3,9 +3,8 @@
 [← Back to the guide](README.md)
 
 On Windows, the easiest way is the
-[Microsoft Store](https://apps.microsoft.com/detail/9NB09HKF92HL), unless you want
-browser integration or passkeys: [the Store version](#from-the-microsoft-store)
-doesn't have those yet.
+[Microsoft Store](https://apps.microsoft.com/detail/9NB09HKF92HL): see
+[From the Microsoft Store](#from-the-microsoft-store).
 
 For everything else, download Lockwren from the
 [Releases page](https://github.com/millikens/lockwren/releases). Pick the
@@ -56,11 +55,13 @@ signed today and what's planned.
 It works on both x64 and Arm PCs, with Windows 11 or Windows 10 version 2004
 or later. Windows updates it for you.
 
-The Store version can't fill in logins in your browser or use passkeys yet.
-If you want those now, use the installer below.
-
-To uninstall, open **Settings › Apps › Installed apps**, find Lockwren
-Password Manager and click **Uninstall**. Your databases aren't touched.
+To uninstall, first turn off browser integration if you turned it on: click
+**Database › Browser integration…** and untick **Let browsers fill in logins
+from Lockwren**. Windows removes a Store app without letting it undo that, so
+your browsers would stay set up for a Lockwren that's gone, and KeePassXC
+wouldn't get its place back. Then open **Settings › Apps › Installed apps**,
+find Lockwren Password Manager and click **Uninstall**. Your databases aren't
+touched.
 
 ### With the installer
 
