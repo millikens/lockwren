@@ -107,7 +107,9 @@ internal static class BrowserRegistration
 	/// <summary>The Microsoft Store's build. Windows keeps what a Store app
 	/// writes to the registry and AppData to itself, so browsers would never
 	/// see a registration made from it, and its package asks for no way around
-	/// that (installer/windows/msix). So this build registers nothing.</summary>
+	/// that (installer/windows/msix). So this build registers nothing. It
+	/// still answers a browser that was told to start its proxy from outside
+	/// the package (MainWindow.StartBrowserIntegration).</summary>
 	internal static bool StoreBuild { get; set; } =
 #if LOCKWREN_STORE
 		true;
@@ -115,7 +117,7 @@ internal static class BrowserRegistration
 		false;
 #endif
 
-	/// <summary>Whether browsers can be connected from this build.</summary>
+	/// <summary>Whether this build registers itself with browsers.</summary>
 	public static bool IsSupported => !StoreBuild;
 
 	internal static string NotSupported => T("The Microsoft Store version of Lockwren doesn't work with browsers yet.");

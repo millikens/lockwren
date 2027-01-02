@@ -425,8 +425,9 @@ internal static partial class Program
 
 	/// <summary>The Microsoft Store's build, under a made-up registry key: it
 	/// says browsers aren't for it yet, writes nothing, and leaves an installer
-	/// build's registration as it is.</summary>
-	private static Task StoreBrowsers()
+	/// build's registration as it is. With browser integration on in its
+	/// settings it answers browsers all the same, and still writes nothing.</summary>
+	private static async Task StoreBrowsers()
 	{
 		WindowsOnly(); // The Store, and the registry
 		string strRoot = @"Software\Lockwren-Tests-" + Guid.NewGuid().ToString("N");
@@ -449,6 +450,31 @@ internal static partial class Program
 			using(Microsoft.Win32.RegistryKey? k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(strRoot))
 				Check(k == null && !Directory.Exists(strDir), "it wrote keys or files all the same");
 
+			// Switched on in the settings (an installer build's, say): it listens
+			// for a proxy that something outside its package registered
+			Environment.SetEnvironmentVariable("LOCKWREN_BROWSER_PIPE", TestPipe());
+			var w = new MainWindow(new AppSettings { BrowserIntegration = true, WarnWeakKeySettings = false }, null)
+			{
+				ShowActivated = false, ShowInTaskbar = false,
+				WindowStartupLocation = WindowStartupLocation.Manual, Position = new Avalonia.PixelPoint(-4000, -4000)
+			};
+			try
+			{
+				w.Show();
+				await Task.Delay(250);
+				Check(Field(w, "m_browserServer") != null && Field(w, "m_strBrowserProblem") == null, "the Store build doesn't answer browsers");
+				using(var second = new BrowserServer(new BrowserProtocol(new FakeBrowserHost())))
+					Check(second.Start() != null, "the Store build isn't listening on the browsers' pipe");
+				using Microsoft.Win32.RegistryKey? k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(strRoot);
+				Check(k == null && !Directory.Exists(strDir), "it wrote keys or files when it started answering");
+			}
+			finally
+			{
+				(Field(w, "m_browserServer") as IDisposable)?.Dispose();
+				await CloseWindow(w);
+				Environment.SetEnvironmentVariable("LOCKWREN_BROWSER_PIPE", null);
+			}
+
 			// The installer's build is here too, and registered
 			BrowserRegistration.StoreBuild = false;
 			Check(BrowserRegistration.Enable(s) == null && Edge()?.StartsWith(strFolder) == true, "the installer build registers");
@@ -465,7 +491,6 @@ internal static partial class Program
 			BrowserRegistration.FolderForTests = null;
 			Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(strRoot, false);
 		}
-		return Task.CompletedTask;
 	}
 
 	/// <summary>A made-up home with Firefox as a Snap (only ~/snap/firefox,

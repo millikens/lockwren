@@ -198,12 +198,24 @@ jobs:
         run: >-
           installer\windows\make-msix.ps1 -Source _stage-store -Arch ${{ matrix.arch }}
           -Version ${{ needs.version.outputs.numeric }} -Out _msix -TestSign
+      # The browser's part in the experiment below (Tools/Lockwren.BrowserProbe),
+      # and the same Store build packed again as the next version, to update to
+      - name: Build the browser stand-in
+        if: matrix.arch == 'x64'
+        run: dotnet build Tools/Lockwren.BrowserProbe -c Release -o _probe
+      - name: Make a later version of the Store package
+        if: matrix.arch == 'x64'
+        shell: pwsh
+        run: |
+          $v = [version] '${{ needs.version.outputs.numeric }}'
+          installer\windows\make-msix.ps1 -Source _stage-store -Arch x64 -Version "$($v.Major).$($v.Minor).$($v.Build + 1)" -Out _msix-next -TestSign
       # Installs the test-signed copy and checks that it asks for full trust and
       # nothing else, and that what's written from inside the package stays
       # private to it: a file in AppData, a key, and the browsers' four keys.
       # Then starts Lockwren with browser integration on in settings from
-      # outside the package, as an installer build leaves them, checks that it
-      # registers nothing and copies no proxy, and uninstalls
+      # outside the package, as an installer build leaves them, and checks that
+      # it registers nothing and copies no proxy. Lockwren is left running for
+      # the experiment's steps; the last of them uninstalls
       - name: Install the Store package and start Lockwren
         if: matrix.arch == 'x64'
         shell: powershell
@@ -250,10 +262,44 @@ jobs:
           # (where an installer build packed by mistake would put one)
           $own = Get-ChildItem (Join-Path $env:LOCALAPPDATA "Packages\$($pkg.PackageFamilyName)") -Recurse -Force -Filter 'lockwren-proxy*' -ErrorAction SilentlyContinue
           if ($own -or (Test-Path (Join-Path $env:LOCALAPPDATA 'Lockwren\browser'))) { throw "The Store build copied the browser proxy: $($own.FullName)" }
-          Stop-Process $p -Force
-          Remove-AppxPackage $pkg.PackageFullName
-          if (Get-AppxPackage -Name Lockwren.LockwrenPasswordManager) { throw 'The package is still installed' }
-          'Installed, started and uninstalled cleanly'
+          'Installed and started cleanly'
+      # AN EXPERIMENT, NOT TO SHIP (installer/windows/store-browser-spike.ps1):
+      # can the Store build work with the browser extension while its package
+      # asks only for runFullTrust? Each step answers one question in the
+      # run's summary, and runs whatever the others found
+      - name: 'Experiment: start Lockwren again, reporting what it does'
+        if: ${{ !cancelled() && matrix.arch == 'x64' }}
+        shell: powershell
+        run: installer\windows\store-browser-spike.ps1 -Step restart
+      - name: 'Question 1: does a proxy outside the package reach Lockwren in it?'
+        if: ${{ !cancelled() && matrix.arch == 'x64' }}
+        shell: powershell
+        run: installer\windows\store-browser-spike.ps1 -Step outside-proxy
+      - name: "Question 2: does the proxy's alias start it, and reach Lockwren?"
+        if: ${{ !cancelled() && matrix.arch == 'x64' }}
+        shell: powershell
+        run: installer\windows\store-browser-spike.ps1 -Step alias
+      - name: 'Question 3: can a browser read a manifest the package wrote?'
+        if: ${{ !cancelled() && matrix.arch == 'x64' }}
+        shell: powershell
+        run: installer\windows\store-browser-spike.ps1 -Step manifest
+      - name: 'The whole chain from a .reg file, and question 4: where registry writes land'
+        if: ${{ !cancelled() && matrix.arch == 'x64' }}
+        shell: powershell
+        run: installer\windows\store-browser-spike.ps1 -Step registry
+      - name: 'After an update: does the same registration still work?'
+        if: ${{ !cancelled() && matrix.arch == 'x64' }}
+        shell: powershell
+        run: installer\windows\store-browser-spike.ps1 -Step update -NextPackage (Get-ChildItem _msix-next\*-test.msix).FullName
+      # The browsers themselves, each with a new profile and a test add-on
+      - name: 'Real browsers: do Edge and Firefox reach Lockwren in the package?'
+        if: ${{ !cancelled() && matrix.arch == 'x64' }}
+        shell: powershell
+        run: installer\windows\store-browser-spike.ps1 -Step browser
+      - name: Close Lockwren, check nothing answers, and uninstall
+        if: ${{ !cancelled() && matrix.arch == 'x64' }}
+        shell: powershell
+        run: installer\windows\store-browser-spike.ps1 -Step finish
       - uses: actions/upload-artifact@v7
         with:
           name: store-win-${{ matrix.arch }}

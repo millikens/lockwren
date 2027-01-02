@@ -11,6 +11,9 @@ internal static class Program
 		if(OperatingSystem.IsWindows()) SystemLibraries.Protect();
 		// Run by the Windows uninstaller, with no window
 		if(args is ["--unregister-browsers"]) { BrowserRegistration.Unregister(); return; }
+#if LOCKWREN_STORE
+		if(OperatingSystem.IsWindows()) Task.Run(StoreSpike.Run); // An experiment, not to ship (StoreSpike.cs)
+#endif
 		// Temporary files that saves cut short by a crash left behind
 		Task.Run(KeePassLib.Serialization.FileTransactionEx.ClearOld);
 		BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
