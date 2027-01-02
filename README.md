@@ -135,9 +135,10 @@ Lockwren 26.3.0 is built on **KeePass 2.62** by Dominik Reichl.
   with its own file and master password. Search and Needs attention cover
   them all, and one unlock can open them together, compatible with
   KeePassXC's AutoOpen ([how](docs/user-guide/several-databases.md)).
-- Passkeys, through the same extension: sites can create them in Lockwren
-  and sign you in with them, and they're kept in the database the way
-  KeePassXC keeps them.
+- Passkeys, through the same extension, once passkeys are turned on in its
+  settings ([how](docs/user-guide/browsers-and-passkeys.md#turn-on-passkeys-in-the-extension)):
+  sites can create them in Lockwren and sign you in with them, and they're
+  kept in the database the way KeePassXC keeps them.
 - 28 languages: most of Europe's, plus Swahili, Japanese, Chinese,
   Esperanto and Klingon. Lockwren follows the system's language or the one
   chosen in Settings. Where KeePass and KeePassXC have the language, the
