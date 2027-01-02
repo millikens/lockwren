@@ -116,7 +116,7 @@ Text**, which make only the text bigger. So Lockwren does it itself: every
 size of text is a resource (`KpSize14` and so on, and Fluent's own
 `ControlContentThemeFontSize`), set to its usual size times the text size
 (`Services/TextSize.cs`). **Settings › Text size** follows the system, or
-sets 100% to 200% for Lockwren alone. The letter in each entry's coloured
+sets 100% to 200% for Lockwren alone. The letter in each entry's colored
 circle stays its usual size, to fit the circle.
 
 The layout check also runs at 225%, the most Windows' Text size goes to
@@ -134,30 +134,30 @@ no room to grow:
 
 ## Contrast themes, 20 December 2026
 
-With a Windows contrast theme on, Lockwren now takes its colours from the
+With a Windows contrast theme on, Lockwren now takes its colors from the
 theme: text, backgrounds, borders, links, the selected row, buttons and
 disabled text, in every window, and again whenever the theme changes.
-Before, it kept its own light or dark colours, because Avalonia draws
-everything itself and Windows can't recolour it.
+Before, it kept its own light or dark colors, because Avalonia draws
+everything itself and Windows can't recolor it.
 
 Every window in the guide's pictures was drawn in two made-up contrast
 themes, one dark and one light (`--contrast=dark` and `--contrast=light`),
 and looked at. That found, and fixed:
 
-- **The selected row** kept Lockwren's own colour, and its text the
-  theme's text colour, which can be hard to read on the theme's highlight.
+- **The selected row** kept Lockwren's own color, and its text the
+  theme's text color, which can be hard to read on the theme's highlight.
   Now it's the theme's highlight, with everything in it in the highlight's
-  text colour, "Expires in 9 days" too.
-- **Warnings in dialogs** (orange and red) were fixed colours. They now use
-  Lockwren's warning colours, which follow the theme.
+  text color, "Expires in 9 days" too.
+- **Warnings in dialogs** (orange and red) were fixed colors. They now use
+  Lockwren's warning colors, which follow the theme.
 - **The unlock screen's blue panel** stays blue in a contrast theme no more:
-  it takes the theme's background and text colours.
+  it takes the theme's background and text colors.
 - **Icons** on a switched-on toggle, and on a highlighted button that's
   turned off, couldn't be seen. They now follow the theme too.
 
-Still Lockwren's own: the coloured circles with each entry's first letter
-(white on a colour chosen to be readable). The password strength bar uses
-the theme's text colour. Lockwren hasn't been tried with a real contrast theme by a person
+Still Lockwren's own: the colored circles with each entry's first letter
+(white on a color chosen to be readable). The password strength bar uses
+the theme's text color. Lockwren hasn't been tried with a real contrast theme by a person
 yet.
 
 ## Checked before

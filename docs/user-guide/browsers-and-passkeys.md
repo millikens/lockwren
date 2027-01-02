@@ -13,12 +13,6 @@ only to Lockwren on your own computer.
 
 You only need to do this once for each browser.
 
-**If you installed Lockwren from the Microsoft Store,** this doesn't work
-yet: the Store version can't connect to browsers for now, so it can't use
-passkeys either. Until it can, use the installer from
-[Lockwren's download page](https://github.com/millikens/lockwren/releases/latest)
-instead.
-
 **Step 1: Turn it on in Lockwren.**
 
 1. Open your database.
@@ -51,6 +45,9 @@ instead.
 > **Only connect when you've just clicked Connect in the extension.** If this
 > question pops up when you didn't ask for it, click **Cancel**. Another
 > program could be trying to get at your passwords.
+
+**For passkeys,** there's one more thing to turn on in the extension. See
+[Turn on passkeys in the extension](#turn-on-passkeys-in-the-extension).
 
 **On Linux,** a browser installed from your system's own packages, or from
 the browser maker's website, works as on Windows. A browser installed as a
@@ -128,6 +125,10 @@ Open **Database › Browser integration…** at any time:
 - **Remembered answers** lists the sites you said yes or no to. Click
   **Forget all** to make Lockwren ask again for every site.
 - Untick **Let browsers fill in logins from Lockwren** to turn it all off.
+  With the Microsoft Store version, do that before you uninstall Lockwren:
+  Windows removes a Store app without letting it undo this, so your browsers
+  would stay set up for a Lockwren that's gone, and KeePassXC wouldn't get
+  its place back.
 
 ## Passkeys
 
@@ -135,6 +136,30 @@ A **passkey** is a newer way to sign in, with no password to type or steal.
 Many sites now offer one. Lockwren can keep your passkeys in your database,
 through the same KeePassXC-Browser extension. Because they're in your
 database, they go with it to every computer you use.
+
+### Turn on passkeys in the extension
+
+The extension leaves passkeys to your browser until you turn them on in its
+settings. Until then, Lockwren isn't asked, and your browser offers to keep
+each passkey itself. Do this once for each browser, after you've
+[connected it](#set-it-up), with Lockwren open.
+
+1. Click the KeePassXC-Browser button in your browser's toolbar.
+2. Click the gear button (**Settings**). The extension's settings open in a
+   new tab.
+3. On the **General** page, scroll down to **Passkeys** and turn on
+   **Enable passkeys**.
+4. Reload any page that was already open. A page only picks up the change
+   when it loads.
+
+If there's no **Passkeys** section, the extension hasn't reached Lockwren
+yet. Make sure Lockwren is open, click the KeePassXC-Browser button, click
+**Reload**, and open the settings again.
+
+Leave **Enable passkeys fallback**, just below, turned on. Then when
+Lockwren can't answer, or you click **Cancel** in Lockwren, the browser's
+own passkey window opens, so you can still use a passkey kept somewhere
+else, such as on a security key.
 
 ### Save a passkey
 
@@ -162,8 +187,11 @@ When a site asks for your passkey, Lockwren shows which one it will use:
 Pick the account and click **Sign in**.
 
 If the browser shows its own passkey window instead (on Windows, a Windows
-Security window), the extension has lost its connection to Lockwren. This
-often happens right after Lockwren restarts. See
+Security window), or offers to save the passkey in its own password manager,
+Lockwren wasn't asked or couldn't answer. Most often, passkeys aren't
+[turned on in the extension](#turn-on-passkeys-in-the-extension) yet, or the
+extension has lost its connection to Lockwren, which often happens right
+after Lockwren restarts. See
 [The browser asks for my passkey instead of Lockwren](troubleshooting.md#the-browser-asks-for-my-passkey-instead-of-lockwren).
 
 ## Other questions you may see

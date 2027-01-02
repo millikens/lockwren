@@ -5,13 +5,15 @@ changed it after it was built.
 
 ## Today: no publisher signature
 
-Lockwren's downloads aren't signed with a publisher's certificate yet, so
-your computer can't tell who made them and warns you the first time.
+Apart from the Microsoft Store version, Lockwren's downloads aren't signed
+with a publisher's certificate yet, so your computer can't tell who made them
+and warns you the first time.
 [Installing Lockwren](user-guide/installing.md#why-you-see-a-warning)
 explains what to click.
 
 | Download | Signed today? |
 |---|---|
+| [Microsoft Store version](https://apps.microsoft.com/detail/9NB09HKF92HL) | Yes, by Microsoft. |
 | Windows installers (`.exe`) | No. Windows SmartScreen says "Windows protected your PC". |
 | Mac disk images (`.dmg`) | Only ad hoc: the build signs the app without a name, because Apple silicon Macs won't run an app with no signature at all. That isn't an Apple Developer ID signature, and Apple hasn't notarized it, so macOS asks before opening it the first time. |
 | Linux packages (`.deb`, `.tar.gz`) | No. |
@@ -28,7 +30,7 @@ What every release has today:
   so you can check that the file you got is the one that was built.
 - The maintainer checks the draft and publishes it by hand.
 
-Starting with the release after 26.3.0, every file also has a **build
+Starting with 27.1.0, every file also has a **build
 provenance attestation**: a record, signed through GitHub, that says which
 workflow run in this repository built the file, from which version tag. It
 proves where a download came from, not who made it, so it doesn't stop the

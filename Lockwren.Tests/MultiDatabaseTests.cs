@@ -137,7 +137,11 @@ internal static partial class Program
 		Check(vm.SaveLabel == "Saved" && !vm.WindowTitle.StartsWith('*'), "all saved");
 
 		// Lock all locks both; the next unlock of personal shows the team's locked
-		Check(await w.LockAsync() && Host(w) is UnlockView && !vmTeam.Database.IsOpen && !vm.Database.IsOpen, "Lock all");
+		bool bLocked = await w.LockAsync();
+		Check(bLocked && Host(w) is UnlockView && !vm.Database.IsOpen,
+			$"Lock all: locked {bLocked}, showing {Host(w)?.GetType().Name}, personal open {vm.Database.IsOpen}");
+		// A save just ending (letting go of its lock file) closes it as it finishes
+		await Until(() => !vmTeam.Database.IsOpen, "Lock all left the team's open");
 		Unlock((UnlockView)Host(w)!, Master);
 		await Until(() => Host(w) is DatabaseView, "personal didn't unlock");
 		vm = (DatabaseViewModel)Field(w, "m_vm")!;
@@ -228,11 +232,9 @@ internal static partial class Program
 		pd.Close();
 		vmTeam.Database.RootGroup.AddEntry(NewEntry("From here"), true);
 		vm.Changed(vmTeam);
-		Window d = await Dialog(w);
-		Check(d.Title == "This file was changed somewhere else" &&
-			d.GetVisualDescendants().OfType<TextBlock>().Any(t => (t.Text ?? "").Contains("team-c.kdbx")), "the question names the team's file");
-		d.Close("Merge");
 		await Until(() => !vmTeam.IsModified, "not merged and saved");
+		Check(w.OwnedWindows.Count == 0, "asked");
+		Check(vm.StatusMessage == "Included 1 change made elsewhere in Team – Acme.", "status names the team's database: " + vm.StatusMessage);
 		Check(TeamTitles(strTeam).IsSupersetOf(new[] { "From a teammate", "From here" }), "merged");
 		Check(!Titles(strPersonal).Contains("From here") && !vm.IsModified, "personal untouched");
 
@@ -403,6 +405,85 @@ internal static partial class Program
 		miCopyClients.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
 		Check(vmTeam.Database.RootGroup.GetEntries(true).Any(e => e.Strings.ReadSafe(PwDefs.TitleField) == "Client portal" && e.ParentGroup?.Name == "Clients"),
 			"Copy to › Team – Acme › Clients");
+		await CloseWindow(w);
+	}
+
+	/// <summary>A database's groups fold away and come back, each database on
+	/// its own: from the menu on its row in the sidebar, by its chevron, and
+	/// with Left and Right.</summary>
+	private static async Task HideAndShowGroups()
+	{
+		string strPersonal = Create("personal-h"), strTeam = CreateTeam("team-h");
+		foreach((string strPath, string strMaster, string strGroup) in new[] { (strPersonal, Master, "Own group"), (strTeam, TeamMaster, "Team group") })
+		{
+			var pd = new PwDatabase();
+			pd.Open(KeePassLib.Serialization.IOConnectionInfo.FromPath(strPath), Key(strMaster), null);
+			pd.RootGroup.AddGroup(new PwGroup(true, true, strGroup, PwIcon.Folder), true);
+			pd.Save(null);
+			pd.Close();
+		}
+		(MainWindow w, DatabaseViewModel vm, _) = await OpenWindow(strPersonal);
+		await OpenTeam(w, vm, strTeam);
+		var view = (DatabaseView)Host(w)!;
+		var list = Find<ListBox>(view, "NavList");
+		DatabaseSlot slotOwn = vm.Slots[0], slotTeam = vm.Slots[1];
+		bool Shown(string strGroup) => vm.Nav.Any(n => n.Kind == NavKind.Group && n.Group?.Name == strGroup);
+		NavItem Row(DatabaseSlot slot) => vm.Nav.First(n => n.Kind == NavKind.Database && n.Slot == slot);
+
+		// Right-clicks the database's row and clicks its hide-or-show item; says what the item was called
+		async Task<string> ClickInMenu(DatabaseSlot slot)
+		{
+			ListBoxItem? lbi = null;
+			await Until(() => (lbi = list.ContainerFromIndex(vm.Nav.ToList().IndexOf(Row(slot))) as ListBoxItem) != null, "no row for " + slot.Name);
+			ContextMenu? menu = null;
+			using IDisposable sub = MenuBase.OpenedEvent.AddClassHandler<ContextMenu>((m, _) => menu = m);
+			Call(view, "OnNavContextRequested", list, new Avalonia.Input.ContextRequestedEventArgs { RoutedEvent = Control.ContextRequestedEvent, Source = lbi });
+			MenuItem mi = menu?.Items.OfType<MenuItem>().FirstOrDefault(m => m.Header is "Hide groups" or "Show groups")
+				?? throw new TestException("no hide-or-show item in the menu of " + slot.Name);
+			string strHeader = (string)mi.Header!;
+			menu!.Close();
+			mi.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+			return strHeader;
+		}
+		// Presses a key in the sidebar; says whether the sidebar took it
+		bool Press(Avalonia.Input.Key key)
+		{
+			var e = new Avalonia.Input.KeyEventArgs { RoutedEvent = Avalonia.Input.InputElement.KeyDownEvent, Key = key };
+			Call(view, "OnNavKeyDown", list, e);
+			return e.Handled;
+		}
+
+		Check(slotOwn.IsExpanded && slotTeam.IsExpanded && Shown("Own group") && Shown("Team group"), "both databases' groups aren't shown at first");
+
+		// The menu: Hide groups takes the team's groups out of the sidebar and leaves everything else
+		string strItem = await ClickInMenu(slotTeam);
+		Check(strItem == "Hide groups" && !slotTeam.IsExpanded && !Shown("Team group"), $"Hide groups: item \"{strItem}\", team's groups still shown {Shown("Team group")}");
+		Check(slotOwn.IsExpanded && Shown("Own group") && !Row(slotTeam).IsExpanded && Row(slotOwn).IsExpanded, "hiding the team's groups touched the other database");
+		vm.SelectedNav = vm.Nav.First(n => n.Kind == NavKind.All);
+		Check(vm.Entries.Any(e => e.Title == "Team login"), "hiding its groups hid the team's entries from All entries");
+
+		// The same item now shows them again
+		strItem = await ClickInMenu(slotTeam);
+		Check(strItem == "Show groups" && slotTeam.IsExpanded && Shown("Team group"), $"Show groups: item \"{strItem}\", team's groups shown {Shown("Team group")}");
+
+		// The chevron, with one of its groups selected: the database is selected instead
+		vm.SelectedNav = vm.Nav.First(n => n.Kind == NavKind.Group && n.Group?.Name == "Team group");
+		Call(view, "ToggleSection", slotTeam);
+		Check(!slotTeam.IsExpanded && !Shown("Team group") && vm.SelectedNav == Row(slotTeam),
+			"folding away the selected group: selected is " + vm.SelectedNav);
+
+		// Left and Right on the database's row, as in a tree: each only when there's something to do
+		Check(!Press(Avalonia.Input.Key.Left) && !slotTeam.IsExpanded, "Left on a folded database did something");
+		Check(Press(Avalonia.Input.Key.Right) && slotTeam.IsExpanded && Shown("Team group"), "Right didn't show the groups");
+		Check(!Press(Avalonia.Input.Key.Right) && slotTeam.IsExpanded, "Right on an open database did something");
+		Check(Press(Avalonia.Input.Key.Left) && !slotTeam.IsExpanded && !Shown("Team group"), "Left didn't hide the groups");
+
+		// The first database folds the same way, on its own; on a group's row the keys are left alone
+		vm.SelectedNav = Row(slotOwn);
+		Check(Press(Avalonia.Input.Key.Left) && !slotOwn.IsExpanded && !Shown("Own group") && !slotTeam.IsExpanded, "the first database didn't fold");
+		Check(Press(Avalonia.Input.Key.Right) && Shown("Own group") && !Shown("Team group"), "the first database didn't unfold on its own");
+		vm.SelectedNav = vm.Nav.First(n => n.Kind == NavKind.Group && n.Group?.Name == "Own group");
+		Check(!Press(Avalonia.Input.Key.Left) && slotOwn.IsExpanded, "Left on a group's row folded its database");
 		await CloseWindow(w);
 	}
 

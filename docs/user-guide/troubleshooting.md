@@ -63,9 +63,9 @@ To make everything bigger, icons too, use your system's display scaling:
 ### Does Lockwren work with Windows' contrast themes?
 
 Yes. With a contrast theme on (**Settings › Accessibility › Contrast
-themes**), Lockwren uses the theme's colours for text, backgrounds, links
-and the selected row. The coloured circles with each entry's first letter
-keep their colours.
+themes**), Lockwren uses the theme's colors for text, backgrounds, links
+and the selected row. The colored circles with each entry's first letter
+keep their colors.
 
 ## Problems
 
@@ -116,9 +116,33 @@ Lockwren and opens the new version.
 
 ### The browser asks for my passkey instead of Lockwren
 
-If the extension isn't connected to Lockwren, it lets the browser handle the
-passkey. On Windows, you'll see the Windows Security passkey window instead of
-Lockwren's question. This often happens right after you restart Lockwren.
+When Lockwren isn't asked about a passkey, or can't answer, the browser
+handles it itself. On Windows, you'll see the Windows Security passkey window
+instead of Lockwren's question. When you create a passkey, the browser may
+offer to save it in its own password manager instead, such as Microsoft
+Password Manager in Edge or Google Password Manager in Chrome.
+
+The causes, most likely first:
+
+- **Passkeys aren't turned on in the extension.** They're off until you turn
+  them on, once in each browser. If Lockwren has never asked you about a
+  passkey in this browser, this is why. See
+  [Turn on passkeys in the extension](browsers-and-passkeys.md#turn-on-passkeys-in-the-extension).
+- **The page was open before you turned passkeys on.** Reload the page and
+  try again.
+- **The extension isn't connected to Lockwren.** This often happens right
+  after you restart Lockwren. Follow the steps below.
+- **You clicked Cancel in Lockwren's question.** When you save a passkey,
+  **Cancel** is the main button on purpose. After a cancel, the extension
+  passes the request on to the browser. Close the browser's window and try
+  again.
+- **Your database has no passkey for this site.** Lockwren only asks when it
+  has one to sign in with. A passkey you saved in the browser or in Windows
+  before you turned passkeys on is still there, so sign in with the browser's
+  window. To keep one in Lockwren too, create another passkey in the site's
+  security settings.
+
+To connect the extension again:
 
 1. Close the Windows passkey window.
 2. Make sure Lockwren is open and unlocked.
@@ -155,7 +179,8 @@ Lockwren is new. These features aren't there yet:
 - **Auto-type on Mac and Linux.**
 - **Plugins.** Lockwren leaves them out on purpose: a plugin can read
   every password in an open database.
-- **Signed installers.** Your computer warns you before installing. See
+- **Signed installers.** Your computer warns you before installing, except
+  with the Microsoft Store version. See
   [Installing Lockwren](installing.md#why-you-see-a-warning).
 
 Keep a backup of your database while Lockwren grows up.

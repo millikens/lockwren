@@ -110,23 +110,47 @@ builds are compiled and tested from `main`. In
   program, as it does from the installer. 26.3.0's package also asked for
   `unvirtualizedResources`, to turn off registry and file virtualization,
   and failed certification on policy 10.6.3.
-- **No browser integration, for now:** Windows keeps an MSIX app's writes to
-  `HKEY_CURRENT_USER` and its new files in AppData in a private copy only it
-  sees. Browsers find the program that answers the extension through a
-  registry key, and would never see one written from the package. So the
-  Store build registers nothing, and **Database › Browser integration** says
-  it doesn't work with browsers yet. Passkeys come through the extension, so
-  they wait with it. The installer build has both. Another way for the Store
-  build to reach browsers is to follow.
+- **Browser integration, registered another way:** Windows keeps an MSIX
+  app's own writes to `HKEY_CURRENT_USER` and its new files in AppData in a
+  private copy only it sees. Browsers find the program that answers the
+  extension through a registry key, and would never see one the package
+  wrote itself. So when browser integration is switched on, the Store build
+  (`BrowserRegistration.cs`):
+  - reads and writes the browsers' four keys through `reg.exe`, which it
+    starts. Windows runs a program that a packaged app starts as an ordinary
+    program, outside the package (the default, documented under
+    `PROC_THREAD_ATTRIBUTE_DESKTOP_APP_POLICY`), so `reg.exe` works on the
+    registry the browsers read. It reads a key with `reg export`, whose file
+    keeps every letter of a path. Each of those gets a folder of its own as
+    its `TEMP`: `reg export` writes to a file in `TEMP` first, under a name
+    it takes from the clock, and two that start together can end up with
+    each other's key. What comes back is only used if it is that key's
+    file, whole;
+  - keeps its manifests and its copy of `lockwren-proxy.exe` in the package's
+    own folder, `%LOCALAPPDATA%\Packages\<family name>\LocalCache\Lockwren\browser`,
+    named by that full path. It's the same path for every program, has no
+    version in it, and the browsers can start the copy from there. The
+    proxy reaches Lockwren over a named pipe, which Windows doesn't keep to
+    the package.
+
+  With it off, the Store build writes nothing outside its package. The
+  workflow's Windows job checks all of this on an installed package, with a
+  stand-in for a browser and with Edge, Firefox and Chrome
+  (`windows/store-browsers.ps1`). Whether Store certification accepts
+  registering this way isn't known until a submission with it has passed.
 - **Windows 10 2004 or later:** every Windows 10 Microsoft still supports
   (22H2) is newer.
 - **Languages:** the package declares only `en-us`, so the Store listing can
   start in English. Lockwren itself still follows the system language.
 
-MSIX has no uninstall step, so removing the Store app couldn't run
+MSIX has no uninstall step, so removing the Store app can't run
 `Lockwren.exe --unregister-browsers` the way the installer's uninstaller
-does. While the Store build registers nothing, there's nothing to take out.
-Whatever reaches browsers next has to allow for that.
+does. Windows deletes the package's folder, and with it the manifests and
+the copy of the proxy, but the four registry keys stay, naming a manifest
+that's gone, and a registration Lockwren replaced (KeePassXC's) isn't put
+back. Browsers treat that as no host being there. Switching browser
+integration off before uninstalling leaves nothing behind, and the guide
+says so.
 
 ### Setting up the Store (once)
 
@@ -135,7 +159,7 @@ Whatever reaches browsers next has to allow for that.
    an ID and a selfie.
 2. Reserve the app's name. Done: "Lockwren" was taken, so it's **Lockwren
    Password Manager** (Store ID 9NB09HKF92HL,
-   https://apps.microsoft.com/detail/9NB09HKF92HL once published). Its
+   https://apps.microsoft.com/detail/9NB09HKF92HL, live since January 2027). Its
    **Product identity** values are the defaults at the top of
    `windows/make-msix.ps1`, and the manifest's `DisplayName` is that name.
    Start and the taskbar still say "Lockwren".
@@ -155,15 +179,18 @@ Whatever reaches browsers next has to allow for that.
 The Store wants a version newer than the last one it published. The script
 uses `<Version>` from `Directory.Build.props` plus `.0`, such as `26.3.0.0`.
 
-To try a package on a test PC first, run `make-msix.ps1` with `-TestSign`.
-In an admin PowerShell, add `Lockwren-msix-test.cer` to Local Machine ›
-Trusted People
+To try a package on a test PC first, take `store-test-win-x64` (or
+`-arm64`) from any run's **Artifacts**, or run `make-msix.ps1` with
+`-TestSign`. In an admin PowerShell, add `Lockwren-msix-test.cer` to Local
+Machine › Trusted People
 (`Import-Certificate -FilePath Lockwren-msix-test.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople`),
-then open the `-test.msix`. CI does this on x64 with every build: it
-installs the package, checks that it asks only for full trust and that
-nothing written from inside it reaches the real registry or AppData, starts
-Lockwren, checks that it registered nothing with the browsers, and
-uninstalls it.
+then open the `-test.msix`. The certificate is made for that one build, so
+take it out of Trusted People again afterwards. CI does this on x64 with
+every build: it installs the package, checks that it asks only for full
+trust and that nothing written from inside it reaches the real registry or
+AppData, starts Lockwren, checks that it registers nothing with the
+browsers while browser integration is off, and then checks browser
+integration as described above, before uninstalling.
 
 ## Signing
 
@@ -203,6 +230,46 @@ Lockwren stands:
 - Two-step verification on GitHub and SignPath for everyone with a role.
   Check it's on before applying.
 - Each release approved for signing by hand.
+- A "verifiable reputation". SignPath judges this case by case: no number
+  of stars or downloads is required, and a new project may be told "not
+  yet". It's the weakest part of Lockwren's application, so give real
+  evidence: release and download counts, links to any discussions or
+  mentions, and, once a release has them, its
+  [build provenance attestations](https://github.com/millikens/lockwren/issues/22),
+  which let anyone check where each file came from.
+
+#### Applying
+
+The form is at <https://signpath.org/apply>. Keep a copy of your answers
+outside the repository: the form asks for personal details, and it's easy to
+lose a half-filled browser tab.
+
+| Field | What to put |
+|---|---|
+| Project name | Lockwren |
+| Repository URL | https://github.com/millikens/lockwren |
+| Homepage URL | https://lockwren.org |
+| Download URL | https://lockwren.org (it must mention SignPath Foundation: see below) |
+| Privacy policy URL | https://lockwren.org/privacy.html |
+| Tagline | One sentence; it may be shown on signpath.org |
+| Category | Productivity (there's no Security category) |
+| Description | What Lockwren is, its licence, how releases are built, which files would be signed and that third-party libraries ship unsigned. Ask them to confirm the KeePassLib and Avalonia point. |
+| Reputation | The evidence described above, with today's numbers |
+| Maintainer type | Individual maintainer(s) |
+| Build system | GitHub Actions |
+| Name and email | The maintainer's; they become the SignPath account |
+
+Then tick the Code of Conduct box, the box allowing SignPath to store your
+details, and the CAPTCHA, and submit.
+
+The download page has to mention SignPath Foundation, but it must stay
+true at each stage. lockwren.org's download note says:
+
+1. Before applying: "We're planning to apply to SignPath Foundation to sign
+   the Windows downloads; until then they're unsigned."
+2. After applying: "We've applied to SignPath Foundation…", with the same
+   "until then they're unsigned".
+3. After a signed release is out: see step 3 below.
 
 Lockwren signs only its own files: the setup `.exe`, `Lockwren.exe`,
 `Lockwren.dll` and `lockwren-proxy.exe`. KeePassLib, Avalonia and the other
@@ -218,7 +285,9 @@ page describes SignPath as planned. Once Lockwren is accepted:
    certificate by [SignPath Foundation](https://signpath.org)".
 2. Add signing to the `windows` job, for version tags: the staged program
    files go to SignPath before Inno Setup packs them, then the installer
-   itself. Each waits for the approval.
+   itself. Each waits for the approval. If the release job attests its
+   files, that step must still run on the final, signed files, since
+   signing changes a file's checksum.
 3. Once a signed release is out, move SignPath from "Planned" to "Today" in
    the policy page, and reword everything that says the Windows downloads
    aren't signed: the warning sections of `release-notes.md`, this page and

@@ -62,7 +62,7 @@ been run on those systems (see [Limits](#limits)).
 **Origin** says whether a problem is new in Lockwren or came from what it
 builds on. Unmarked findings are in Lockwren's own code.
 
-- **Classic:** KeePass 2.x has the same behaviour.
+- **Classic:** KeePass 2.x has the same behavior.
 - **KeePassLib:** the problem is in KeePass's library code.
 - **KeePassXC:** KeePassXC behaves the same way.
 - **Regression:** classic KeePass handled it and Lockwren didn't.

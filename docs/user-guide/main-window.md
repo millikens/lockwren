@@ -15,7 +15,8 @@ the top and three columns below it.
 2. **Database**: a menu for bigger jobs, such as changing your master
    password, importing, exporting and settings.
 3. **Lock**: locks the database right away. You'll need your master password
-   to get back in.
+   to get back in. With several databases open, it reads **Lock all** and
+   locks them all.
 4. **Search**: type here to find entries. See
    [Groups, search and Needs attention](groups-and-search.md).
 
@@ -59,12 +60,18 @@ Click **Database** (1) to open this menu:
 
 | Menu item | What it does | Learn more |
 |---|---|---|
+| Open another database… | Opens another database beside this one. The databases you used last are listed under it. | [Several databases at once](several-databases.md) |
+| New database… | Makes a new database and opens it beside this one. | [Several databases at once](several-databases.md#opening-another-database) |
 | Change master key… | Changes your master password or key file. | [Locking and security](locking-and-security.md#change-your-master-password-or-key-file) |
 | Import passwords from CSV… | Brings in passwords saved from another password manager. | [Importing and exporting](import-export.md) |
 | Import another KeePass database… | Copies in, or merges, another `.kdbx` file. | [Importing and exporting](import-export.md#import-or-merge-another-keepass-database) |
 | Export to CSV… | Saves your passwords to a plain, unlocked file. | [Importing and exporting](import-export.md#export-to-a-csv-file) |
 | Browser integration… | Lets web browsers fill in your logins. | [Browsers and passkeys](browsers-and-passkeys.md) |
 | Settings… | Changes how Lockwren behaves. | [Settings](settings.md) |
+| Close, with a database's name | Closes a database you opened beside your first one. | [Several databases at once](several-databases.md#opening-another-database) |
+
+With several databases open, the menu names the one you're looking at. The
+items from **Change master key…** down are for that database.
 
 ## Light and dark
 

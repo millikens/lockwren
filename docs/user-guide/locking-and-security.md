@@ -20,7 +20,7 @@ between Windows, Mac and Linux.
 | Protection | Windows | Mac | Linux |
 |---|---|---|---|
 | Locks after a time without use, counting time asleep | Yes | Yes | Yes |
-| Locks when the computer locks, sleeps or turns off its screen | Yes | Not yet | Not yet |
+| Locks when the computer locks, sleeps or turns off its screen | Yes | Yes | Yes, on most desktops |
 | Unlocks with your face or finger, if you turn it on | Yes: [Windows Hello](#unlock-with-windows-hello-or-touch-id) | Yes: [Touch ID](#unlock-with-windows-hello-or-touch-id) | No |
 | Clears copied passwords after 12 seconds, and when it locks | Yes | Yes | Yes |
 | Keeps copied passwords out of clipboard history | Yes | Only in apps that respect it | Only in KDE's clipboard |
@@ -129,7 +129,7 @@ database. It's encrypted, and what decrypts it is kept by the system:
   in between.
 - **Mac:** it's in your login keychain, which your Mac password protects.
   Other apps can't read it without your Mac password. Lockwren itself
-  uses it only after Touch ID recognises your finger, and not if the
+  uses it only after Touch ID recognizes your finger, and not if the
   fingerprints have changed since. But macOS doesn't tie it to your
   finger (see below), so **on a Mac it's your Mac password that really
   protects it**, not Touch ID.

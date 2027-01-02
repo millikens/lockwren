@@ -27,6 +27,11 @@ close it again.
 To close one database, click it in the sidebar, click **Database**, then
 click **Close** with its name. You can also right-click it in the sidebar.
 
+To fold a database's groups away, click the arrow beside its name in the
+sidebar, or right-click it and choose **Hide groups**. **Show groups** brings
+them back. With the keyboard, select the database and press the Left or
+Right arrow key.
+
 ## Finding things across databases
 
 - **All entries**, **search** and **Needs attention** cover every open
@@ -73,6 +78,10 @@ If someone changed the other database's master password, it shows
 **Didn't open** in the sidebar. Click it. Type the new master password and
 click **Unlock and update**. Lockwren opens it and saves the new password
 in Personal. The old one stays in the entry's history.
+
+A database also shows **Didn't open** when its file isn't where it was, or
+when its key settings would make it take very long to open. Click it to see
+why.
 
 ### Databases on another computer
 
