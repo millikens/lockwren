@@ -291,6 +291,11 @@ jobs:
         if: ${{ !cancelled() && matrix.arch == 'x64' }}
         shell: powershell
         run: installer\windows\store-browser-spike.ps1 -Step update -NextPackage (Get-ChildItem _msix-next\*-test.msix).FullName
+      # The browsers themselves, each with a new profile and a test add-on
+      - name: 'Real browsers: do Edge and Firefox reach Lockwren in the package?'
+        if: ${{ !cancelled() && matrix.arch == 'x64' }}
+        shell: powershell
+        run: installer\windows\store-browser-spike.ps1 -Step browser
       - name: Close Lockwren, check nothing answers, and uninstall
         if: ${{ !cancelled() && matrix.arch == 'x64' }}
         shell: powershell

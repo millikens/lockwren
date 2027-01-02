@@ -18,16 +18,21 @@
     registry       The whole chain from a .reg file, and for information
                    4. where registry writes from the packaged Lockwren land
     update         A later version over this one: does the registration hold?
+    browser        Real browsers (Edge, Firefox, and Chrome if it takes the
+                   test add-on): do they reach Lockwren in the package?
     finish         Nothing answers once Lockwren is closed; uninstall
 
-  The browser's part is played by Tools/Lockwren.BrowserProbe, an ordinary
-  program outside the package. Each step prints what it found and adds a
-  line to the run's summary; a "no" to its own question fails the step.
+  Up to the browser step the browser's part is played by
+  Tools/Lockwren.BrowserProbe, an ordinary program outside the package. The
+  browser step starts the browsers themselves, each with a new profile and a
+  test add-on made here, which asks for Lockwren's key as KeePassXC-Browser
+  does when it starts. Each step prints what it found and adds a line to the
+  run's summary; a "no" to its own question fails the step.
   Windows PowerShell 5.1 (the Appx cmdlets need it).
 #>
 param(
   [Parameter(Mandatory)]
-  [ValidateSet('restart', 'outside-proxy', 'alias', 'manifest', 'registry', 'update', 'finish')] [string] $Step,
+  [ValidateSet('restart', 'outside-proxy', 'alias', 'manifest', 'registry', 'update', 'browser', 'finish')] [string] $Step,
   [string] $Probe = '_probe\Lockwren.BrowserProbe.exe',
   # The installer build, staged: its proxy is the one put outside the package
   [string] $Stage = '_stage',
@@ -105,6 +110,254 @@ function Get-SeenInPackage([string] $key) {
   }
   if (Test-Path $seen) { return (Get-Content -Raw $seen) }
   return ''
+}
+
+# ---- The browser step: a real browser with a test add-on ----
+
+# Fixes the test extension's ID in Chrome and Edge, which the manifest from
+# Lockwren/Services/StoreSpike.cs allows. A public key only: nothing is
+# signed with it, and its private half wasn't kept
+$checkKey = 'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1jzjy1FQQmSEwXZCLwuLfluy69AMkUpFJxPfbLvKvYYH9teKnMGLYw+o4Iwjr9QdMseu9/3JR2uFyDhZAJrLzvwkdRdUROi1Qmc2Y5s6ODGhdRf19jK1JIYEMDrry6JV58UxU0jFsgKpbW+X1lWwaiGhCH0pf8NnYoCOGlB1WgL4HuF0dM5pF5sTD2USTZRCNNEAZM8He9p++A+5dj+1LpNnxq3oMQmJpM7NYkaHhNZRNA2D9rik90kq3Aq1nDJV6NqU8IyT5vPfgHoX0O0dpdHfO27Vk8xUZK3ZvizKNK/A/sWycLz0wjEf0iuY7OEv1Xi+axcX8x7FqNSC9aghxQIDAQAB'
+# In Firefox a temporary add-on takes the ID its manifest gives:
+# KeePassXC-Browser's own, which Lockwren's manifest for Firefox allows
+$checkFirefoxId = 'keepassxc-browser@keepassxc.org'
+# A second host name, registered by the step for the proxy outside the
+# package, and one that nothing registers
+$outsideHost = 'org.lockwren.check_outside'
+$missingHost = 'org.lockwren.check_missing'
+
+# The add-on: asks each host for Lockwren's key, and tells the listener in
+# this script what came back. A message sent before the proxy has found
+# Lockwren is dropped, so it asks again. After an answer it keeps the host
+# open for a few seconds, for the step to look at the host's process
+$checkScript = @'
+const HOSTS = [__HOSTS__];
+const report = (o) => fetch('http://127.0.0.1:__PORT__/?r=' + encodeURIComponent(JSON.stringify(o))).catch(() => {});
+const random = (n) => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(n))));
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+function ask(host) {
+  return new Promise((resolve) => {
+    let port = null, timer = null, settled = false, sent = 0;
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      clearInterval(timer);
+      resolve({ port, result });
+    };
+    try {
+      port = chrome.runtime.connectNative(host);
+      port.onMessage.addListener((m) => finish({ reply: m }));
+      port.onDisconnect.addListener((p) => {
+        const e = chrome.runtime.lastError || (p && p.error);
+        finish({ error: (e && e.message) || 'the host closed without answering' });
+      });
+      const send = () => {
+        if (sent >= 6) return finish({ error: 'no answer to ' + sent + ' messages' });
+        sent++;
+        try {
+          port.postMessage({ action: 'change-public-keys', publicKey: random(32), nonce: random(24), clientID: 'browser-check' });
+        } catch (e) { finish({ error: String(e) }); }
+      };
+      send();
+      timer = setInterval(send, 2000);
+    } catch (e) { finish({ error: String(e) }); }
+  });
+}
+(async () => {
+  await report({ stage: 'loaded', browser: navigator.userAgent, id: chrome.runtime.id });
+  for (const host of HOSTS) {
+    const { port, result } = await ask(host);
+    await report(Object.assign({ stage: 'result', host }, result));
+    if (result.reply) await wait(5000);
+    try { if (port) port.disconnect(); } catch (e) { }
+  }
+  await report({ stage: 'done' });
+})();
+'@
+
+function Get-Field($object, [string] $field) {
+  if ($null -eq $object) { return $null }
+  $p = $object.PSObject.Properties[$field]
+  if ($p) { return $p.Value }
+  return $null
+}
+# The ID Chrome and Edge give an extension with this key in its manifest
+function Get-ExtensionId([string] $publicKey) {
+  $hash = [Security.Cryptography.SHA256]::Create().ComputeHash([Convert]::FromBase64String($publicKey))
+  -join ($hash[0..15] | ForEach-Object { [char](97 + ($_ -shr 4)); [char](97 + ($_ -band 15)) })
+}
+function Find-Browser([string] $relative) {
+  foreach ($root in $env:ProgramFiles, ${env:ProgramFiles(x86)}) {
+    if ($root -and (Test-Path (Join-Path $root $relative))) { return (Join-Path $root $relative) }
+  }
+  return $null
+}
+function Set-HostKey([string] $key, [string] $value) {
+  [Microsoft.Win32.Registry]::SetValue("HKEY_CURRENT_USER\$key", '', $value)
+  Write-Host "HKCU\$key = $value"
+}
+function New-CheckExtension([string] $dir, [int] $port, [string[]] $hosts, [bool] $firefox) {
+  New-Item -ItemType Directory -Force $dir | Out-Null
+  $utf8 = New-Object Text.UTF8Encoding $false
+  $script = $checkScript.Replace('__PORT__', "$port").Replace('__HOSTS__', (($hosts | ForEach-Object { "'$_'" }) -join ', '))
+  [IO.File]::WriteAllText((Join-Path $dir 'background.js'), $script, $utf8)
+  $about = if ($firefox) {
+    @{ manifest_version = 2; name = 'Lockwren browser check'; version = '1.0'
+       browser_specific_settings = @{ gecko = @{ id = $checkFirefoxId } }
+       permissions = @('nativeMessaging', 'http://127.0.0.1/*'); background = @{ scripts = @('background.js') } }
+  } else {
+    @{ manifest_version = 3; name = 'Lockwren browser check'; version = '1.0'; key = $checkKey
+       permissions = @('nativeMessaging'); host_permissions = @('http://127.0.0.1/*'); background = @{ service_worker = 'background.js' } }
+  }
+  [IO.File]::WriteAllText((Join-Path $dir 'manifest.json'), ($about | ConvertTo-Json -Depth 5), $utf8)
+}
+# The running programs of that name: where each runs from and what started it
+function Get-HostProcesses([string] $image) {
+  @(Get-CimInstance Win32_Process -Filter "Name = '$image'" | ForEach-Object {
+    $path = $_.ExecutablePath
+    if (-not $path) { try { $path = (Get-Process -Id $_.ProcessId -ErrorAction Stop).Path } catch { } }
+    $text = "$path"
+    $parent = $_.ParentProcessId
+    for ($i = 0; $i -lt 2 -and $parent; $i++) {
+      $above = Get-CimInstance Win32_Process -Filter "ProcessId = $parent"
+      if (-not $above) { break }
+      $text += ", started by $($above.Name)"
+      $parent = $above.ParentProcessId
+    }
+    $text
+  })
+}
+# What the add-on reports, until it says it is done. Stops early if the
+# add-on never says it was loaded
+function Receive-Reports([Net.Sockets.TcpListener] $listener, [int] $loadSeconds = 60, [int] $seconds = 150, [string] $image = 'lockwren-proxy.exe') {
+  $got = New-Object Collections.ArrayList
+  $start = Get-Date
+  while (((Get-Date) - $start).TotalSeconds -lt $seconds) {
+    if (-not $listener.Pending()) {
+      if ($got.Count -eq 0 -and ((Get-Date) - $start).TotalSeconds -gt $loadSeconds) { break }
+      Start-Sleep -Milliseconds 100
+      continue
+    }
+    $client = $listener.AcceptTcpClient()
+    $o = $null
+    try {
+      $stream = $client.GetStream()
+      $stream.ReadTimeout = 5000
+      $line = (New-Object IO.StreamReader($stream, [Text.Encoding]::ASCII)).ReadLine()
+      $ok = [Text.Encoding]::ASCII.GetBytes("HTTP/1.1 200 OK`r`nAccess-Control-Allow-Origin: *`r`nContent-Length: 0`r`nConnection: close`r`n`r`n")
+      $stream.Write($ok, 0, $ok.Length)
+      if ($line -match '^GET /\?r=(\S+) ') { $o = [Uri]::UnescapeDataString($Matches[1]) | ConvertFrom-Json }
+    } catch { Write-Host "  (a report couldn't be read: $($_.Exception.Message))" } finally { $client.Close() }
+    if (-not $o) { continue }
+    if (Get-Field $o 'reply') { $o | Add-Member -NotePropertyName processes -NotePropertyValue @(Get-HostProcesses $image) }
+    Write-Host "  $($o | ConvertTo-Json -Compress -Depth 5)"
+    [void] $got.Add($o)
+    if ((Get-Field $o 'stage') -eq 'done') { break }
+  }
+  return $got
+}
+function Stop-Browser([string] $exe, [string] $profile) {
+  Get-CimInstance Win32_Process -Filter "Name = '$(Split-Path -Leaf $exe)'" |
+    Where-Object { $_.CommandLine -and $_.CommandLine.Contains($profile) } |
+    ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+}
+# Chrome or Edge with the test extension, in a new profile
+function Test-Chromium([string] $exe, [string[]] $hosts, [string] $mode) {
+  $work = Join-Path $env:RUNNER_TEMP "lockwren-browser-check\$([Guid]::NewGuid().ToString('N'))"
+  $listener = New-Object Net.Sockets.TcpListener ([Net.IPAddress]::Loopback), 0
+  $listener.Start()
+  try {
+    New-CheckExtension "$work\extension" $listener.LocalEndpoint.Port $hosts $false
+    $a = @("--user-data-dir=`"$work\profile`"", "--load-extension=`"$work\extension`"",
+      '--disable-features=DisableLoadExtensionCommandLineSwitch', '--no-first-run', '--no-default-browser-check', '--disable-sync')
+    if ($mode) { $a += $mode }
+    $a += 'about:blank'
+    Write-Host "> $exe $a"
+    Start-Process $exe -ArgumentList $a
+    return @(Receive-Reports $listener)
+  } finally {
+    $listener.Stop()
+    Stop-Browser $exe "$work\profile"
+  }
+}
+# Firefox is told what to do over its Marionette port: length:[0, id, command, parameters]
+function Read-Marionette([IO.Stream] $stream) {
+  $digits = ''
+  while ($true) {
+    $b = $stream.ReadByte()
+    if ($b -lt 0) { throw 'Firefox closed the connection' }
+    if ($b -eq 58) { break }
+    $digits += [char] $b
+  }
+  $buffer = New-Object byte[] ([int] $digits)
+  $read = 0
+  while ($read -lt $buffer.Length) {
+    $n = $stream.Read($buffer, $read, $buffer.Length - $read)
+    if ($n -le 0) { throw 'Firefox closed the connection' }
+    $read += $n
+  }
+  return [Text.Encoding]::UTF8.GetString($buffer)
+}
+function Send-Marionette([IO.Stream] $stream, [int] $id, [string] $command, $parameters) {
+  $body = [Text.Encoding]::UTF8.GetBytes((ConvertTo-Json -InputObject @(0, $id, $command, $parameters) -Compress -Depth 6))
+  $head = [Text.Encoding]::ASCII.GetBytes("$($body.Length):")
+  $stream.Write($head, 0, $head.Length)
+  $stream.Write($body, 0, $body.Length)
+  $stream.Flush()
+  return Read-Marionette $stream
+}
+# Firefox with the test add-on installed as a temporary one, in a new profile
+function Test-Firefox([string] $exe, [string[]] $hosts) {
+  $work = Join-Path $env:RUNNER_TEMP "lockwren-browser-check\$([Guid]::NewGuid().ToString('N'))"
+  $profile = "$work\profile"
+  New-Item -ItemType Directory -Force $profile | Out-Null
+  $free = New-Object Net.Sockets.TcpListener ([Net.IPAddress]::Loopback), 0
+  $free.Start(); $marionette = $free.LocalEndpoint.Port; $free.Stop()
+  [IO.File]::WriteAllText("$profile\user.js", @"
+user_pref("marionette.port", $marionette);
+user_pref("browser.shell.checkDefaultBrowser", false);
+user_pref("datareporting.policy.dataSubmissionEnabled", false);
+user_pref("app.update.enabled", false);
+"@)
+  $listener = New-Object Net.Sockets.TcpListener ([Net.IPAddress]::Loopback), 0
+  $listener.Start()
+  $client = $null
+  try {
+    New-CheckExtension "$work\extension" $listener.LocalEndpoint.Port $hosts $true
+    $a = @('-marionette', '-no-remote', '-headless', '-profile', "`"$profile`"")
+    Write-Host "> $exe $a"
+    Start-Process $exe -ArgumentList $a
+    for ($i = 0; $i -lt 180 -and -not $client; $i++) {
+      try { $client = New-Object Net.Sockets.TcpClient('127.0.0.1', $marionette) } catch { Start-Sleep -Milliseconds 500 }
+    }
+    if (-not $client) { throw "Firefox's Marionette port didn't open" }
+    $stream = $client.GetStream()
+    $stream.ReadTimeout = 120000
+    Write-Host "  Firefox: $(Read-Marionette $stream)"
+    $session = Send-Marionette $stream 1 'WebDriver:NewSession' @{}
+    Write-Host "  session: $($session.Substring(0, [Math]::Min(100, $session.Length)))"
+    Write-Host "  add-on: $(Send-Marionette $stream 2 'Addon:Install' @{ path = "$work\extension"; temporary = $true })"
+    return @(Receive-Reports $listener)
+  } catch {
+    Write-Host "  Firefox couldn't be driven: $($_.Exception.Message)"
+    return @()
+  } finally {
+    if ($client) { $client.Close() }
+    $listener.Stop()
+    Stop-Browser $exe $profile
+  }
+}
+# What the add-on found for one host name: @{ Yes; Text }
+function Get-Route($reports, [string] $asked) {
+  $r = @($reports | Where-Object { (Get-Field $_ 'stage') -eq 'result' -and (Get-Field $_ 'host') -eq $asked }) | Select-Object -First 1
+  if (-not $r) { return @{ Yes = $false; Text = 'no report from the add-on' } }
+  $reply = Get-Field $r 'reply'
+  if (-not $reply) { return @{ Yes = $false; Text = 'no answer: "' + "$(Get-Field $r 'error')".TrimEnd('.') + '"' } }
+  $yes = ((Get-Field $reply 'action') -eq 'change-public-keys') -and ((Get-Field $reply 'success') -eq 'true') -and [bool] (Get-Field $reply 'publicKey')
+  $text = if ($yes) { "Lockwren answered with its key, as KeePassXC $(Get-Field $reply 'version')" } else { 'an answer, but not the one asked for: ' + ($reply | ConvertTo-Json -Compress) }
+  $ran = @(Get-Field $r 'processes' | Where-Object { $_ } | ForEach-Object { '`' + $_ + '`' })
+  if ($ran) { $text += '; the proxy ran as ' + ($ran -join ' and ') }
+  return @{ Yes = $yes; Text = $text }
 }
 
 switch ($Step) {
@@ -250,6 +503,108 @@ switch ($Step) {
       "Version $($now.Version) installed over $($pkg.Version). The registry key, the manifest (unchanged: $same) and the alias (there: $aliasThere) were left as they were; from Chrome's key: $(if ($chrome) { "Lockwren $($now.Version) answered, through the proxy of $($now.Version)" } else { 'no answer' })."
     foreach ($k in $browserKeys[2..3]) { if (Test-Path "HKCU:\$k") { throw "$k is in the real registry: the Store build registered with a browser" } }
     if (-not ($same -and $aliasThere -and $chrome)) { throw 'The registration did not survive the update' }
+  }
+
+  'browser' {
+    if (-not (Get-Process Lockwren -ErrorAction SilentlyContinue)) { Start-Lockwren | Out-Null; Start-Sleep 5 }
+    Write-Host "Lockwren $($pkg.Version) runs from $((Get-Process Lockwren | Select-Object -First 1).Path)"
+    $id = Get-ExtensionId $checkKey
+    $origin = "chrome-extension://$id/"
+    $work = Join-Path $env:RUNNER_TEMP 'lockwren-browser-check'
+    New-Item -ItemType Directory -Force $work | Out-Null
+    $utf8 = New-Object Text.UTF8Encoding $false
+
+    # What the packaged Lockwren wrote for the browsers, both naming the alias
+    $firefoxManifest = Join-Path $privateFolder "${hostName}_firefox.json"
+    $allows = (Test-Path $manifest) -and (@((Get-Content -Raw $manifest | ConvertFrom-Json).allowed_origins) -contains $origin)
+    Write-Host "The manifest the package wrote allows the test extension ${id}: $allows"
+    Write-Host "The manifest the package wrote for Firefox is there: $(Test-Path $firefoxManifest)"
+    if (Test-Path $firefoxManifest) { Get-Content -Raw $firefoxManifest | Out-Host }
+
+    # A second host name, whose manifests name the proxy outside the package
+    if (-not (Test-Path $outsideProxy)) {
+      New-Item -ItemType Directory -Force (Split-Path $outsideProxy) | Out-Null
+      Copy-Item (Join-Path $Stage 'lockwren-proxy.exe') $outsideProxy -Force
+    }
+    $outsideChrome = Join-Path $work "${outsideHost}_chrome.json"
+    $outsideFirefox = Join-Path $work "${outsideHost}_firefox.json"
+    $about = @{ name = $outsideHost; description = 'Lockwren, for the browser check'; path = $outsideProxy; type = 'stdio' }
+    [IO.File]::WriteAllText($outsideChrome, (($about + @{ allowed_origins = @($origin) }) | ConvertTo-Json), $utf8)
+    [IO.File]::WriteAllText($outsideFirefox, (($about + @{ allowed_extensions = @($checkFirefoxId) }) | ConvertTo-Json), $utf8)
+    Get-Content -Raw $outsideChrome | Out-Host
+
+    # The registry, written here outside the package as a connector or a
+    # .reg file would. Chrome's and Edge's keys for Lockwren's own host name
+    # are the ones the registry step's .reg file left
+    $mozilla = 'Software\Mozilla\NativeMessagingHosts'
+    if (Test-Path "HKCU:\$mozilla\$hostName") { throw "$mozilla\$hostName is in the real registry: the Store build registered with a browser" }
+    $mine = @()
+    $problems = @()
+    try {
+      foreach ($vendor in 'Microsoft\Edge', 'Google\Chrome') {
+        $root = "Software\$vendor\NativeMessagingHosts"
+        if (-not (Test-Path "HKCU:\$root\$hostName")) { Set-HostKey "$root\$hostName" $manifest }
+        Set-HostKey "$root\$outsideHost" $outsideChrome
+        $mine += "$root\$outsideHost"
+      }
+      Set-HostKey "$mozilla\$hostName" $firefoxManifest
+      Set-HostKey "$mozilla\$outsideHost" $outsideFirefox
+      $mine += "$mozilla\$hostName", "$mozilla\$outsideHost"
+
+      $hosts = $hostName, $outsideHost, $missingHost
+      foreach ($browser in @(
+          @{ Name = 'Microsoft Edge'; Exe = (Find-Browser 'Microsoft\Edge\Application\msedge.exe'); Firefox = $false; Counts = $true
+             Via = 'the key the `.reg` file wrote, the manifest the package wrote and the alias' },
+          @{ Name = 'Mozilla Firefox'; Exe = (Find-Browser 'Mozilla Firefox\firefox.exe'); Firefox = $true; Counts = $true
+             Via = 'a key written outside the package, the manifest the package wrote and the alias' },
+          @{ Name = 'Google Chrome'; Exe = (Find-Browser 'Google\Chrome\Application\chrome.exe'); Firefox = $false; Counts = $false
+             Via = 'the key the `.reg` file wrote, the manifest the package wrote and the alias' })) {
+        Write-Host ''
+        if (-not $browser.Exe) {
+          Say "$($browser.Name) isn't on this runner, so it wasn't checked."
+          if (-not $browser.Firefox -and $browser.Counts) { $problems += "$($browser.Name) isn't installed" }
+          continue
+        }
+        $label = "$($browser.Name) $((Get-Item $browser.Exe).VersionInfo.ProductVersion)"
+        Write-Host "== $label"
+        $how = 'headless, in a new profile'
+        if ($browser.Firefox) {
+          $reports = @(Test-Firefox $browser.Exe $hosts)
+        } else {
+          $reports = @(Test-Chromium $browser.Exe $hosts '--headless=new')
+          if (-not $reports) {
+            Write-Host 'Nothing from the add-on; once more with a window'
+            $how = 'in a new profile'
+            $reports = @(Test-Chromium $browser.Exe $hosts '')
+          }
+        }
+        $loaded = @($reports | Where-Object { (Get-Field $_ 'stage') -eq 'loaded' }) | Select-Object -First 1
+        if (-not $loaded) {
+          Say "$(if ($browser.Counts) { '**Not checked:**' } else { 'For information:' }) $label didn't load the test add-on$(if (-not $browser.Firefox) { ' from the command line' }), so it wasn't checked."
+          if ($browser.Counts) { $problems += "$($browser.Name) didn't load the test add-on" }
+          continue
+        }
+        Write-Host "The add-on runs as $(Get-Field $loaded 'id') in $(Get-Field $loaded 'browser')"
+        $inPackage = Get-Route $reports $hostName
+        $outside = Get-Route $reports $outsideHost
+        $missing = Get-Route $reports $missingHost
+        $intro = "A test add-on in $label ($how) asked for ``$hostName`` by name, as KeePassXC-Browser does when it starts."
+        if ($browser.Counts) {
+          Answer "Does $label itself reach Lockwren in the package, through the alias?" $inPackage.Yes "$intro Through $($browser.Via): $($inPackage.Text)."
+          Answer "Does $label itself reach Lockwren in the package, through a proxy outside the package?" $outside.Yes "The same add-on asked for a second host name, whose key and manifest were written outside the package and name the proxy outside it: $($outside.Text)."
+          Say "Control: asked for a host name that nothing registers, the add-on in $label got $($missing.Text)."
+          if (-not $inPackage.Yes) { $problems += "$($browser.Name) didn't reach Lockwren through the alias" }
+          if (-not $outside.Yes) { $problems += "$($browser.Name) didn't reach Lockwren through the proxy outside the package" }
+          if ($missing.Yes) { $problems += "$($browser.Name) got an answer from a host that isn't registered" }
+        } else {
+          Say "For information: $intro Through $($browser.Via): $($inPackage.Text). Through a second host name, registered outside the package for the proxy outside it: $($outside.Text). A host name that nothing registers: $($missing.Text)."
+        }
+      }
+    } finally {
+      foreach ($k in $mine) { Remove-Item "HKCU:\$k" -Force -ErrorAction SilentlyContinue }
+      Get-Process lockwren-proxy -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    }
+    if ($problems) { throw ($problems -join '; ') }
   }
 
   'finish' {

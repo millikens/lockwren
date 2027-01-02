@@ -3,6 +3,8 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Win32;
 
 namespace Lockwren.Services;
@@ -25,6 +27,18 @@ internal static class StoreSpike
 	private static bool g_bRead;
 
 	private static string Local => Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+
+	// The workflow's browser step loads a test extension of its own in Chrome
+	// and Edge (installer/windows/store-browser-spike.ps1). This is its ID,
+	// allowed beside KeePassXC-Browser's in the manifests written here.
+	private const string TestOrigin = "chrome-extension://kkdnlghajngndlnbafffekodhniedebe/";
+
+	private static string ChromeManifest(string strPath)
+	{
+		JsonNode o = JsonNode.Parse(BrowserRegistration.Manifest(false, strPath))!;
+		o["allowed_origins"]!.AsArray().Add((JsonNode)TestOrigin);
+		return o.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
+	}
 
 	/// <summary>The file to report to, or null when the experiment isn't asked for.</summary>
 	private static string? LogFile
@@ -92,8 +106,16 @@ internal static class StoreSpike
 		Try("manifest-written", () =>
 		{
 			Directory.CreateDirectory(strFolder);
-			File.WriteAllText(strManifest, BrowserRegistration.Manifest(false, strAlias));
+			File.WriteAllText(strManifest, ChromeManifest(strAlias));
 			return strManifest;
+		});
+		// And Firefox's, for the browser step
+		Try("firefox-manifest-written", () =>
+		{
+			string strFile = Path.Combine(strFolder, BrowserRegistration.HostName + "_firefox.json");
+			Directory.CreateDirectory(strFolder);
+			File.WriteAllText(strFile, BrowserRegistration.Manifest(true, strAlias));
+			return strFile;
 		});
 
 		// The same, with a copy of the proxy beside it for the browser to start
@@ -106,7 +128,7 @@ internal static class StoreSpike
 			Directory.CreateDirectory(Path.GetDirectoryName(strCopy)!);
 			File.Copy(Path.Combine(AppContext.BaseDirectory, "lockwren-proxy.exe"), strCopy, true);
 			string strOutside = Path.Combine(Local, "Packages", strFamily, "LocalCache", "Local", "Lockwren", "browser", "proxy-spike", "lockwren-proxy.exe");
-			File.WriteAllText(Path.Combine(strFolder, BrowserRegistration.HostName + "_copy.json"), BrowserRegistration.Manifest(false, strOutside));
+			File.WriteAllText(Path.Combine(strFolder, BrowserRegistration.HostName + "_copy.json"), ChromeManifest(strOutside));
 			return strCopy + " named as " + strOutside;
 		});
 
@@ -117,7 +139,7 @@ internal static class StoreSpike
 			string strState = Path.Combine(Local, "Packages", strFamily, "LocalState", "browser");
 			Directory.CreateDirectory(strState);
 			string strFile = Path.Combine(strState, BrowserRegistration.HostName + "_chrome.json");
-			File.WriteAllText(strFile, BrowserRegistration.Manifest(false, strAlias));
+			File.WriteAllText(strFile, ChromeManifest(strAlias));
 			return strFile;
 		});
 
