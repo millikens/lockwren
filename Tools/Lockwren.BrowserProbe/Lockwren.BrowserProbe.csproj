@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Dev tool: plays a browser's part towards Lockwren on Windows. It finds
+       the native messaging host as a browser does (the registry, then the
+       manifest file), starts it the way Chrome or Firefox starts it, and
+       does the KeePassXC-Browser key exchange. The Build workflow uses it to
+       check what reaches a Lockwren installed from its Store package.
+       Usage: see the top of Program.cs -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <NuGetAudit>false</NuGetAudit>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+</Project>

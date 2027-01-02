@@ -116,9 +116,7 @@ public static class BrowserDialogs
 	{
 		var w = NewWindow(T("Browser integration"), 520);
 
-		// Where it can't work the box is off, whatever the settings say (they
-		// may be an installer build's)
-		var enable = new CheckBox { IsChecked = s.BrowserIntegration && BrowserRegistration.IsSupported, Content = T("Let browsers fill in logins from Lockwren"), IsEnabled = BrowserRegistration.IsSupported };
+		var enable = new CheckBox { IsChecked = s.BrowserIntegration, Content = T("Let browsers fill in logins from Lockwren") };
 		var status = Text(string.Empty);
 		status.Opacity = 0.8;
 		var problem = Text(strProblem ?? string.Empty);
@@ -128,7 +126,6 @@ public static class BrowserDialogs
 
 		void ShowStatus()
 		{
-			if(!BrowserRegistration.IsSupported) { status.Text = BrowserRegistration.NotSupported; return; }
 			bool bOther = !s.BrowserIntegration && BrowserRegistration.OtherAppRegistered();
 			status.Text = s.BrowserIntegration
 				? T("On. In Chrome, Edge, Brave, Vivaldi or Firefox, install the KeePassXC-Browser extension, open it and choose Connect.")

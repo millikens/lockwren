@@ -158,7 +158,6 @@
 	"{0} (Passkey)": "{0} (jelkulcs)",
 	"lockwren-proxy is missing from Lockwren's folder.": "A lockwren-proxy hiányzik a Lockwren mappájából.",
 	"Couldn't register with the browsers: {0}": "Nem sikerült regisztrálni a böngészőkben: {0}",
-	"The Microsoft Store version of Lockwren doesn't work with browsers yet.": "A Lockwren Microsoft Store-ból telepített változata még nem működik együtt a böngészőkkel.",
 	"lockwren-proxy is incomplete in Lockwren's folder: {0} is missing.": "A Lockwren mappájában lévő lockwren-proxy hiányos, ez a fájl hiányzik: {0}.",
 	"Another Lockwren is already connected to your browsers.": "Már egy másik Lockwren kapcsolódik a böngészőihez.",
 	"Another program is using Lockwren's browser connection.": "Egy másik program használja a Lockwren böngészőkapcsolatát.",

@@ -158,7 +158,6 @@
 	"{0} (Passkey)": "{0} (passkey)",
 	"lockwren-proxy is missing from Lockwren's folder.": "lockwren-proxy manca nella cartella di Lockwren.",
 	"Couldn't register with the browsers: {0}": "Impossibile registrarsi presso i browser: {0}",
-	"The Microsoft Store version of Lockwren doesn't work with browsers yet.": "La versione di Lockwren del Microsoft Store non funziona ancora con i browser.",
 	"lockwren-proxy is incomplete in Lockwren's folder: {0} is missing.": "lockwren-proxy è incompleto nella cartella di Lockwren: manca {0}.",
 	"Another Lockwren is already connected to your browsers.": "Un’altra istanza di Lockwren è già connessa ai tuoi browser.",
 	"Another program is using Lockwren's browser connection.": "Un altro programma sta usando la connessione di Lockwren ai browser.",

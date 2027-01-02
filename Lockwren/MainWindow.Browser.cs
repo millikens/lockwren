@@ -21,7 +21,7 @@ public partial class MainWindow : IBrowserHost
 
 	private void StartBrowserIntegration()
 	{
-		if(!m_settings.BrowserIntegration || !BrowserRegistration.IsSupported) return;
+		if(!m_settings.BrowserIntegration) return;
 		// Again at each start, so a Lockwren that was moved is still found
 		m_strBrowserProblem = BrowserRegistration.Enable(m_settings) ?? StartBrowserServer();
 		m_settings.Save();

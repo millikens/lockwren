@@ -198,13 +198,25 @@ jobs:
         run: >-
           installer\windows\make-msix.ps1 -Source _stage-store -Arch ${{ matrix.arch }}
           -Version ${{ needs.version.outputs.numeric }} -Out _msix -TestSign
+      # For the Store package's browser checks: a program that plays a browser's
+      # part, and a package of a later version to update to
+      - name: Build the browser stand-in
+        if: matrix.arch == 'x64'
+        run: dotnet build Tools/Lockwren.BrowserProbe -c Release -o _probe
+      - name: Make a later version of the Store package
+        if: matrix.arch == 'x64'
+        shell: pwsh
+        run: |
+          $v = [version] '${{ needs.version.outputs.numeric }}'
+          installer\windows\make-msix.ps1 -Source _stage-store -Arch x64 -Version "$($v.Major).$($v.Minor).$($v.Build + 1)" -Out _msix-next -TestSign
       # Installs the test-signed copy and checks that it asks for full trust and
       # nothing else, and that what's written from inside the package stays
       # private to it: a file in AppData, a key, and the browsers' four keys.
-      # Then starts Lockwren with browser integration on in settings from
-      # outside the package, as an installer build leaves them, checks that it
-      # registers nothing and copies no proxy, and uninstalls
+      # Then starts Lockwren as it is at first, with browser integration off,
+      # and checks that it registers nothing and copies no proxy. The package
+      # stays installed for the steps that follow; the last of them uninstalls
       - name: Install the Store package and start Lockwren
+        id: store
         if: matrix.arch == 'x64'
         shell: powershell
         run: |
@@ -234,10 +246,6 @@ jobs:
           foreach ($k in $written) { if (Test-Path "HKCU:\$k") { throw "A write to $k reached the real registry" } }
           if (Test-Path $file) { throw 'A new file in AppData reached the real folder' }
           Get-Process Lockwren -ErrorAction SilentlyContinue | Stop-Process -Force
-          # Settings from outside the package, as an installer build leaves them
-          $settings = Join-Path $env:APPDATA 'Lockwren\settings.json'
-          New-Item -ItemType Directory -Force (Split-Path $settings) | Out-Null
-          [IO.File]::WriteAllText($settings, '{ "BrowserIntegration": true }')
           Start-Process "shell:AppsFolder\$($pkg.PackageFamilyName)!Lockwren"
           for ($i = 0; $i -lt 30 -and -not (Get-Process Lockwren -ErrorAction SilentlyContinue); $i++) { Start-Sleep 1 }
           $p = Get-Process Lockwren -ErrorAction SilentlyContinue
@@ -245,15 +253,33 @@ jobs:
           Start-Sleep 5
           if ($p.HasExited) { throw "Lockwren exited soon after starting ($($p.ExitCode))" }
           if ($p.Path -notlike "$($pkg.InstallLocation)*") { throw "Lockwren ran from $($p.Path), not from the package" }
-          foreach ($k in $keys) { if (Test-Path "HKCU:\$k") { throw "$k is in the real registry: the Store build registered with a browser" } }
+          foreach ($k in $keys) { if (Test-Path "HKCU:\$k") { throw "$k is in the real registry: the Store build registered with a browser while browser integration is off" } }
           # Nor a copy of the proxy, in the real AppData or in the package's own
-          # (where an installer build packed by mistake would put one)
           $own = Get-ChildItem (Join-Path $env:LOCALAPPDATA "Packages\$($pkg.PackageFamilyName)") -Recurse -Force -Filter 'lockwren-proxy*' -ErrorAction SilentlyContinue
-          if ($own -or (Test-Path (Join-Path $env:LOCALAPPDATA 'Lockwren\browser'))) { throw "The Store build copied the browser proxy: $($own.FullName)" }
+          if ($own -or (Test-Path (Join-Path $env:LOCALAPPDATA 'Lockwren\browser'))) { throw "The Store build copied the browser proxy while browser integration is off: $($own.FullName)" }
           Stop-Process $p -Force
-          Remove-AppxPackage $pkg.PackageFullName
-          if (Get-AppxPackage -Name Lockwren.LockwrenPasswordManager) { throw 'The package is still installed' }
-          'Installed, started and uninstalled cleanly'
+          'Installed and started cleanly'
+      # Browser integration in the Store build (installer/windows/store-browsers.ps1).
+      # Switched on, Lockwren registers with the browsers through reg.exe, which
+      # Windows runs outside the package, and keeps its files in the package's
+      # own folder. These steps look from outside the package: at the real
+      # registry, with a stand-in for a browser, and with the browsers
+      - name: 'Store build: is Lockwren registered with the browsers?'
+        if: ${{ !cancelled() && steps.store.outcome == 'success' }}
+        shell: powershell
+        run: installer\windows\store-browsers.ps1 -Step registered
+      - name: 'Store build: do Edge, Firefox and Chrome reach Lockwren?'
+        if: ${{ !cancelled() && steps.store.outcome == 'success' }}
+        shell: powershell
+        run: installer\windows\store-browsers.ps1 -Step browser
+      - name: 'Store build: does the registration hold after an update?'
+        if: ${{ !cancelled() && steps.store.outcome == 'success' }}
+        shell: powershell
+        run: installer\windows\store-browsers.ps1 -Step update -NextPackage (Get-ChildItem _msix-next\*-test.msix).FullName
+      - name: 'Store build: switched off, is it all taken out again? Uninstall'
+        if: ${{ !cancelled() && steps.store.outcome == 'success' }}
+        shell: powershell
+        run: installer\windows\store-browsers.ps1 -Step finish
       - uses: actions/upload-artifact@v7
         with:
           name: store-win-${{ matrix.arch }}
