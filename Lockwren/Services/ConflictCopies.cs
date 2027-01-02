@@ -14,7 +14,10 @@ namespace Lockwren.Services;
 /// - Nextcloud: "Passwords (conflicted copy 2026-12-01 101530).kdbx";
 ///   ownCloud and older Nextcloud "Passwords_conflict-20261201-101530.kdbx"
 /// - Syncthing: "Passwords.sync-conflict-20261201-101530-ABCDEFG.kdbx"
-/// - OneDrive: the computer's name added, "Passwords-DESKTOP-7GH2K4L.kdbx"
+/// - OneDrive: the name of the computer the copy was made on added,
+///   "Passwords-DESKTOP-7GH2K4L.kdbx". A backup someone named themselves,
+///   "Passwords-BACKUP.kdbx", looks the same, and must never be merged and
+///   removed on a guess: only some computer names count (see IsCopyName)
 /// - Lockwren itself: "Passwords (saved elsewhere).kdbx", a version saved
 ///   by a program that ignores the lock at the moment Lockwren saved, which
 ///   couldn't be merged then (see DatabaseFile.Write); and a version kept
@@ -39,6 +42,29 @@ public static class ConflictCopies
 		catch(Exception) { return new List<string>(); } // Can't be listed: nothing to offer
 	}
 
+	/// <summary>This computer's name, which OneDrive adds to the copies it
+	/// makes here. The tests set it.</summary>
+	internal static string ThisComputer { get; set; } = Environment.MachineName;
+
+	// The names Windows gives a computer nobody named, each 15 characters long.
+	// With a digit in the made-up part, as nine in ten have: "DESKTOP-ARCHIVE"
+	// could be someone's words
+	private const string MadeUpNames = @"DESKTOP-(?=[A-Z]*\d)[A-Z0-9]{7}|LAPTOP-(?=[A-Z]*\d)[A-Z0-9]{8}|WIN-(?=[A-Z]*\d)[A-Z0-9]{11}";
+
+	/// <summary>The computer names that mark a OneDrive copy, as a pattern.
+	/// OneDrive adds the name of the computer the copy was made on, and
+	/// "Passwords-BACKUP.kdbx" or "Passwords-2026-Q4.kdbx" could as well be a
+	/// backup its owner named. So a name only counts if nobody would type it:
+	/// one Windows made up, or this computer's own, unless that reads like a
+	/// word (WORK, HOME). A copy made on another computer with a name someone
+	/// chose isn't found; it's left alone, and can be merged by hand.</summary>
+	private static string OneDriveNames()
+	{
+		string strOwn = ThisComputer;
+		bool bOwn = strOwn.Length > 1 && strOwn.Any(c => c == '-' || char.IsAsciiDigit(c));
+		return bOwn ? $"{MadeUpNames}|(?i:{Regex.Escape(strOwn)})" : MadeUpNames;
+	}
+
 	/// <summary>True if strCandidate is named as a sync service names a copy
 	/// of strDatabase (both file names, without folders).</summary>
 	public static bool IsCopyName(string strDatabase, string strCandidate)
@@ -55,9 +81,8 @@ public static class ConflictCopies
 			$@"^{strStem}_conflict-\d{{8}}-\d{{6}}{strExt}$",
 			// Syncthing
 			$@"^{strStem}\.sync-conflict-\d{{8}}-\d{{6}}(-[A-Z0-9]{{7}})?{strExt}$",
-			// OneDrive: a Windows computer name (capitals, digits and hyphens, with a
-			// letter: not a year), then perhaps a number
-			$@"^{strStem}-(?=[A-Z0-9-]*[A-Z])[A-Z0-9][A-Z0-9-]{{0,14}}(-\d+)?{strExt}$",
+			// OneDrive: a computer's name, then perhaps a number
+			$@"^{strStem}-(?:{OneDriveNames()})(-\d+)?{strExt}$",
 			// Lockwren
 			$@"^{strStem} \(saved elsewhere( \d+)?\){strExt}$",
 			$@"^{strFile}\.[0-9a-f]{{8}}\.replaced$"

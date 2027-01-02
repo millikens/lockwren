@@ -76,7 +76,7 @@ one is saved as a copy next to the database, with a name like one of these:
 
 | Service | Copy's name |
 |---|---|
-| OneDrive | `Passwords-LAPTOP.kdbx` (the computer's name) |
+| OneDrive | `Passwords-DESKTOP-7GH2K4L.kdbx` (the computer's name) |
 | Dropbox | `Passwords (Alex's conflicted copy 2026-12-18).kdbx` |
 | Nextcloud | `Passwords (conflicted copy 2026-12-18 101500).kdbx` |
 | ownCloud | `Passwords_conflict-20261218-101500.kdbx` |
@@ -99,6 +99,23 @@ Lockwren tells you which files it left alone, and why.
 
 Click **Not now** to leave the copies for later. Lockwren asks again the
 next time you open the database.
+
+### Backups you named yourself are left alone
+
+OneDrive adds only a computer's name to its copies, so a copy can look just
+like a backup you named yourself, such as `Passwords-BACKUP.kdbx` or
+`Passwords-2026-Q4.kdbx`. Lockwren never asks about those, and never merges
+or removes them. It takes a file for a OneDrive copy only when the name
+added is one of these:
+
+- A name Windows gave a computer by itself, such as `DESKTOP-7GH2K4L` or
+  `LAPTOP-5RK2M9QD`.
+- The name of the computer you're using, unless that name is a single word
+  such as `WORK`.
+
+If OneDrive made a copy on another computer whose name someone chose,
+Lockwren leaves it alone too. You can still merge it by hand: see
+[Merge two copies by hand](saving-and-sync.md#merge-two-copies-by-hand).
 
 ## When Lockwren can't merge
 

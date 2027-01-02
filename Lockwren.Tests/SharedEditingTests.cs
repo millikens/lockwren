@@ -528,8 +528,13 @@ internal static partial class Program
 			"Passwords_conflict-20261201-101530.kdbx",                       // ownCloud
 			"Passwords.sync-conflict-20261201-101530-ABCDEFG.kdbx",          // Syncthing
 			"Passwords.sync-conflict-20261201-101530.kdbx",
-			"Passwords-DESKTOP-7GH2K4L.kdbx",                                // OneDrive
+			"Passwords-DESKTOP-7GH2K4L.kdbx",                                // OneDrive: a name Windows made up
 			"Passwords-DESKTOP-7GH2K4L-2.kdbx",
+			"Passwords-LAPTOP-5RK2M9QD.kdbx",
+			"Passwords-WIN-8KQ2L1B7H3M.kdbx",
+			"Passwords-ANAS-PC.kdbx",                                        // OneDrive: this computer's name
+			"Passwords-Anas-PC.kdbx",
+			"Passwords-ANAS-PC-2.kdbx",
 			"Passwords (saved elsewhere).kdbx",                              // Lockwren
 			"Passwords (saved elsewhere 2).kdbx",
 			"Passwords.kdbx.1a2b3c4d.replaced"
@@ -537,10 +542,34 @@ internal static partial class Program
 		string[] vOthers =
 		{
 			"Passwords.kdbx", "Passwords-old.kdbx", "Passwords-2024.kdbx", "Passwords backup.kdbx", "Passwords2.kdbx",
-			"Other (conflicted copy).kdbx", "Passwords.kdbx.lock", "Passwords (conflicted copy).kdbx.tmp", "Passwords.kdbx.tmp"
+			"Other (conflicted copy).kdbx", "Passwords.kdbx.lock", "Passwords (conflicted copy).kdbx.tmp", "Passwords.kdbx.tmp",
+			// Backups someone named, which look like a computer's name added
+			"Passwords-BACKUP.kdbx", "Passwords-OLD.kdbx", "Passwords-WORK.kdbx", "Passwords-2026-Q4.kdbx", "Passwords-USB.kdbx",
+			"Passwords-OLD-PC.kdbx", "Passwords-DESKTOP.kdbx", "Passwords-LAPTOP.kdbx", "Passwords-DESKTOP-ARCHIVE.kdbx",
+			"Passwords-LAPTOP-PERSONAL.kdbx", "Passwords-BACKUP-2.kdbx", "Passwords-ANAS-PC-OLD.kdbx",
+			// Another computer's name that someone chose: can't be told from those
+			"Passwords-JANES-PC.kdbx", "Passwords-SURFACE-7.kdbx",
+			// Not quite a name Windows makes up
+			"Passwords-DESKTOP-7GH2K4.kdbx", "Passwords-DESKTOP-7GH2K4LM.kdbx", "Passwords-desktop-7gh2k4l.kdbx", "Passwords-LAPTOP-5RK2M9Q.kdbx"
 		};
-		foreach(string s in vCopies) Check(ConflictCopies.IsCopyName("Passwords.kdbx", s), "not a copy: " + s);
-		foreach(string s in vOthers) Check(!ConflictCopies.IsCopyName("Passwords.kdbx", s), "taken for a copy: " + s);
+		string strComputer = ConflictCopies.ThisComputer;
+		try
+		{
+			ConflictCopies.ThisComputer = "ANAS-PC";
+			foreach(string s in vCopies) Check(ConflictCopies.IsCopyName("Passwords.kdbx", s), "not a copy: " + s);
+			foreach(string s in vOthers) Check(!ConflictCopies.IsCopyName("Passwords.kdbx", s), "taken for a copy: " + s);
+			Check(!ConflictCopies.IsCopyName("Team.kdbx", "Team-ACME.kdbx"), "taken for a copy: Team-ACME.kdbx");
+
+			// This computer's own name doesn't count if it reads like a word
+			foreach(string s in new[] { "WORK", "HOME", "BACKUP", "OLD" })
+			{
+				ConflictCopies.ThisComputer = s;
+				Check(!ConflictCopies.IsCopyName("Passwords.kdbx", $"Passwords-{s}.kdbx"), $"on a computer named {s}, taken for a copy: Passwords-{s}.kdbx");
+				Check(!ConflictCopies.IsCopyName("Passwords.kdbx", "Passwords-ANAS-PC.kdbx"), "another computer's name counted");
+				Check(ConflictCopies.IsCopyName("Passwords.kdbx", "Passwords-DESKTOP-7GH2K4L.kdbx"), "not a copy any more: Passwords-DESKTOP-7GH2K4L.kdbx");
+			}
+		}
+		finally { ConflictCopies.ThisComputer = strComputer; }
 		return Task.CompletedTask;
 	}
 
@@ -557,13 +586,28 @@ internal static partial class Program
 	/// <summary>Opening a database with copies from Dropbox, OneDrive and
 	/// Syncthing beside it offers to merge them; merging saves everything in
 	/// them and removes them. One with another master password, and another
-	/// database named like a copy, are left alone, and the user is told.</summary>
+	/// database named like a copy, are left alone, and the user is told.
+	/// Backups of the database that its owner named, much as OneDrive names
+	/// its copies, aren't asked about, merged or touched.</summary>
 	private static async Task SharedCopies()
 	{
 		string strDir = Path.Combine(g_strDir, "sync");
 		Directory.CreateDirectory(strDir);
 		string strPath = Path.Combine(strDir, "Passwords.kdbx");
 		File.Move(Create("sync-passwords"), strPath);
+
+		// Backups: the same database with the same master password, each with
+		// something the database no longer has. Nothing is asked about them
+		string[] vBackups = new[] { "Passwords-BACKUP.kdbx", "Passwords-OLD.kdbx", "Passwords-WORK.kdbx", "Passwords-2026-Q4.kdbx" }
+			.Select(s => MakeCopy(strPath, s, "Only in a backup")).ToArray();
+		byte[][] vBackupBytes = vBackups.Select(File.ReadAllBytes).ToArray();
+		bool BackupsUntouched() => vBackups.Select((s, i) => File.Exists(s) && File.ReadAllBytes(s).AsSpan().SequenceEqual(vBackupBytes[i])).All(b => b);
+		Check(ConflictCopies.Find(strPath).Count == 0, "a backup was taken for a copy: " + string.Join(", ", ConflictCopies.Find(strPath).Select(Path.GetFileName)));
+		(MainWindow w, DatabaseViewModel vm, _) = await OpenWindow(strPath);
+		await Task.Delay(1500);
+		Check(w.OwnedWindows.Count == 0, "asked about a backup");
+		await CloseWindow(w);
+
 		string[] vGood =
 		{
 			MakeCopy(strPath, "Passwords (Ana's conflicted copy 2026-12-01).kdbx", "From Dropbox"),
@@ -577,14 +621,15 @@ internal static partial class Program
 		pd.Close();
 		string strNotACopy = Path.Combine(strDir, "Passwords (conflicted copy).kdbx");
 		File.Move(Create("sync-another"), strNotACopy);
-		File.WriteAllText(Path.Combine(strDir, "Passwords-old.kdbx"), "not a copy");
+		File.WriteAllText(Path.Combine(strDir, "Passwords-older.kdbx"), "not a copy");
 
 		// Not now: nothing changes, and it isn't asked again while open
-		(MainWindow w, DatabaseViewModel vm, _) = await OpenWindow(strPath);
+		(w, vm, _) = await OpenWindow(strPath);
 		Window d = await Dialog(w);
 		Check(d.Title == "Copies made by a sync service", d.Title ?? string.Empty);
 		string strText = string.Join("\n", d.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text));
-		Check(vGood.All(s => strText.Contains(Path.GetFileName(s))) && !strText.Contains("Passwords-old.kdbx"), "the copies aren't listed: " + strText);
+		Check(vGood.All(s => strText.Contains(Path.GetFileName(s))) && !strText.Contains("Passwords-older.kdbx"), "the copies aren't listed: " + strText);
+		Check(!vBackups.Any(s => strText.Contains(Path.GetFileName(s))), "a backup is listed as a copy: " + strText);
 		d.Close("Not now");
 		await Task.Delay(1500);
 		Check(w.OwnedWindows.Count == 0 && vGood.All(File.Exists) && !vm.IsModified, "changed something");
@@ -603,8 +648,10 @@ internal static partial class Program
 		Check(Titles(strPath).IsSupersetOf(new[] { "First", "From Dropbox", "From OneDrive", "From Syncthing" }), "not saved");
 		Check(!Titles(strPath).Contains("Other key"), "merged the wrong one");
 		Check(vGood.All(s => !File.Exists(s)), "a merged copy is still there");
-		Check(File.Exists(strOtherKey) && File.Exists(strNotACopy) && File.Exists(Path.Combine(strDir, "Passwords-old.kdbx")), "removed one it couldn't merge");
+		Check(File.Exists(strOtherKey) && File.Exists(strNotACopy) && File.Exists(Path.Combine(strDir, "Passwords-older.kdbx")), "removed one it couldn't merge");
 		Check(vm.StatusMessage == "Merged 3 copies made by a sync service, and removed them.", "status: " + vm.StatusMessage);
+		Check(BackupsUntouched(), "changed or removed a backup");
+		Check(!Titles(strPath).Contains("Only in a backup") && !Has(vm, "Only in a backup"), "merged a backup");
 
 		// One made while it's open is found too
 		string strLater = MakeCopy(strPath, "Passwords (conflicted copy 2026-12-02 090000).kdbx", "From Nextcloud");
