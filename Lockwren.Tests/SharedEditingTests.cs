@@ -536,6 +536,9 @@ internal static partial class Program
 		d.Close("Merge");
 		await Until(() => !File.Exists(strLater), "not merged");
 		Check(Titles(strPath).Contains("From Nextcloud") && Has(vm, "From Nextcloud"), "not saved");
+		// The copy is gone a moment before the window is done with it, and
+		// closing a window that's still busy asks instead
+		await Until(() => vm.StatusMessage == "Merged 1 copy made by a sync service, and removed it." && (int)Field(w, "m_nBusy")! == 0, "still busy");
 		await CloseWindow(w);
 	}
 }
