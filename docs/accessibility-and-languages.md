@@ -108,6 +108,30 @@ it can be measured against what it's in. Text there is still checked
 against its own width, and the same panel is checked properly in the next
 window (creating a database).
 
+## Larger text, 20 December 2026
+
+Avalonia follows the system's display scaling, which makes everything
+bigger, but not Windows' **Accessibility › Text size** or GNOME's **Large
+Text**, which make only the text bigger. So Lockwren does it itself: every
+size of text is a resource (`KpSize14` and so on, and Fluent's own
+`ControlContentThemeFontSize`), set to its usual size times the text size
+(`Services/TextSize.cs`). **Settings › Text size** follows the system, or
+sets 100% to 200% for Lockwren alone. The letter in each entry's coloured
+circle stays its usual size, to fit the circle.
+
+The layout check also runs at 225%, the most Windows' Text size goes to
+(`--text-size=225`), in every language. At first it found 16 problems in
+English and some 60 more across the other languages, all of them text with
+no room to grow:
+
+- four dialogs got taller than a small screen. Every dialog laid out as one
+  panel now scrolls above its buttons, which stay in sight
+  (`Dialogs.FitScreen`);
+- buttons' words, sidebar headings, two hints and a few notes were cut off.
+  They now go onto a second line;
+- the search box couldn't get narrow enough on a small screen; it can now,
+  with its hint ending in "…".
+
 ## Contrast themes, 20 December 2026
 
 With a Windows contrast theme on, Lockwren now takes its colours from the
@@ -156,12 +180,9 @@ never told a hidden password (`Accessibility` and `InputMethods` in
   above). Nobody has used Lockwren for real with Narrator, NVDA or JAWS on
   Windows, VoiceOver on a Mac, or Orca on Linux. The check reads the names
   Avalonia gives screen readers, but not what a screen reader actually says.
-- **Bigger text.** Lockwren follows the system's display scaling (Windows
-  **Settings › System › Display › Scale**, and the Mac and Linux
-  equivalents), which makes everything bigger. It doesn't follow Windows'
-  separate **Accessibility › Text size** setting, because Avalonia, the
-  toolkit it's built with, doesn't support it yet. GNOME's **Large Text** on
-  Linux hasn't been tried.
+- **GNOME's Large Text by a person.** Lockwren reads it through the
+  desktop portal, as Avalonia reads the light or dark setting, but nobody
+  has turned it on and looked.
 - **The focus outline.** It comes from Avalonia's standard theme, which
   draws one around whatever has keyboard focus; text boxes and drop-down
   menus show focus with their border instead. Lockwren doesn't turn either

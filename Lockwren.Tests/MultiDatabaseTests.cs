@@ -338,15 +338,17 @@ internal static partial class Program
 	{
 		string strPersonal = Create("personal-m"), strTeam = CreateTeam("team-m");
 		EditDatabase(strTeam, TeamMaster, pd => pd.RootGroup.AddGroup(new PwGroup(true, true, "Clients", PwIcon.Folder), true));
-		var uIcon = new PwUuid(true);
+		PwUuid uIcon = new PwUuid(true), uIconOld = new PwUuid(true);
 		EditDatabase(strPersonal, Master, pd =>
 		{
+			pd.CustomIcons.Add(new PwCustomIcon(uIconOld, Png(8, 8, (_, _) => Avalonia.Media.Colors.Navy)));
 			pd.CustomIcons.Add(new PwCustomIcon(uIcon, Convert.FromBase64String(
 				"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")));
 			PwEntry pe = NewEntry("Client portal");
-			pe.CustomIconUuid = uIcon;
+			pe.CustomIconUuid = uIconOld;
 			pd.RootGroup.AddEntry(pe, true);
 			pe.CreateBackup(pd);
+			pe.CustomIconUuid = uIcon;
 			pe.Strings.Set(PwDefs.PasswordField, new ProtectedString(true, "second version"));
 		});
 		(MainWindow w, DatabaseViewModel vm, _) = await OpenWindow(strPersonal);
@@ -366,7 +368,8 @@ internal static partial class Program
 		PwEntry? peMoved = vmTeam.Database.RootGroup.GetEntries(true).FirstOrDefault(e => e.Strings.ReadSafe(PwDefs.TitleField) == "Client portal");
 		Check(peMoved != null && peMoved.ParentGroup?.Name == "Clients" && !peMoved.Uuid.Equals(uOld), "moved, as a new entry there");
 		Check(peMoved!.History.UCount == 1 && peMoved.Strings.ReadSafe(PwDefs.PasswordField) == "second version" &&
-			vmTeam.Database.GetCustomIconIndex(uIcon) >= 0 && peMoved.CustomIconUuid.Equals(uIcon), "history and icon went with it");
+			vmTeam.Database.GetCustomIconIndex(uIcon) >= 0 && peMoved.CustomIconUuid.Equals(uIcon) &&
+			vmTeam.Database.GetCustomIconIndex(uIconOld) >= 0 && peMoved.History.GetAt(0).CustomIconUuid.Equals(uIconOld), "history and icons went with it");
 		Check(vm.Database.RootGroup.FindEntry(uOld, true) == null && vm.Database.DeletedObjects.Any(d => d.Uuid.Equals(uOld)),
 			"gone from Personal, recorded as deleted");
 		Check(vm.StatusMessage == "Moved “Client portal” to Clients in Team – Acme." && vm.ShowUndo, "said: " + vm.StatusMessage);

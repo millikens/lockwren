@@ -40,6 +40,8 @@ public partial class MainWindow : Window
 		m_settings = s;
 		m_autoTypeTrust = new AutoTypeTrust(s);
 		g_bExcludeOthers = s.ProtectFromCapture;
+		BrandLogos.Show = s.ShowLogos;
+		GenericIcons.Show = s.ShowGenericIcons;
 		m_strInitialPath = strInitialPath;
 		InitializeComponent();
 		ShowUnlock();
@@ -61,11 +63,21 @@ public partial class MainWindow : Window
 			{
 				if(OperatingSystem.IsWindows())
 				{
-					WinSession.Watch(this, () => { if(m_settings.LockWithSystem) _ = LockUnattendedAsync(); });
+					WinSession.Watch(this, LeftBySystem);
 					WinAutoType.Watch(); // Remembers the window auto-type should type into
 					RegisterAutoTypeHotkey();
 				}
 			};
+		// The same on a Mac and on Linux, told on the system's own thread
+		void Leaving(string _) => Dispatcher.UIThread.Post(LeftBySystem);
+		if(OperatingSystem.IsMacOS()) Opened += (_, _) => { if(OperatingSystem.IsMacOS()) MacNative.WatchSession(Leaving); };
+		if(OperatingSystem.IsLinux()) Opened += (_, _) => { if(OperatingSystem.IsLinux()) _ = LinuxSession.WatchAsync(Leaving); };
+	}
+
+	/// <summary>The computer was locked, went to sleep or switched user.</summary>
+	private void LeftBySystem()
+	{
+		if(m_settings.LockWithSystem) _ = LockUnattendedAsync();
 	}
 
 	private static bool g_bWindowsProtected;
@@ -106,7 +118,12 @@ public partial class MainWindow : Window
 	{
 		if(m_vm == null || m_nBusy > 0) return;
 		bool bQuickWasOn = m_settings.QuickUnlock;
+		var logosBefore = BrandLogos.All;
 		if(!await SettingsDialog.ShowAsync(this, m_settings)) return;
+		bool bIcons = BrandLogos.All != logosBefore || BrandLogos.Show != m_settings.ShowLogos || GenericIcons.Show != m_settings.ShowGenericIcons;
+		BrandLogos.Show = m_settings.ShowLogos;
+		GenericIcons.Show = m_settings.ShowGenericIcons;
+		if(bIcons && m_vm is { IsEditing: false }) m_vm.Reload(); // New icons, or none any more
 		// Quick unlock just switched on: this database can use it from now
 		if(!bQuickWasOn && m_settings.QuickUnlock && m_vm is DatabaseViewModel vm && m_cover == null)
 		{

@@ -22,6 +22,7 @@ public partial class App : Application
 
 			// Command line: [database.kdbx] [--theme=system|light|dark] [--lang=de]
 			AppSettings s = AppSettings.Load();
+			TextSize.Start(this, s.TextSize);
 			string? strTheme = s.Theme;
 			string? strLang = s.Language;
 			string? strPath = null;

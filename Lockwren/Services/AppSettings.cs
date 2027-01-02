@@ -59,6 +59,14 @@ public sealed class AppSettings
 	/// has opened a database (see QuickUnlock). Off until switched on in Settings.</summary>
 	public bool QuickUnlock { get; set; }
 
+	/// <summary>Show the logos the user imported (see BrandLogos). Icons kept
+	/// in a database are shown either way.</summary>
+	public bool ShowLogos { get; set; } = true;
+
+	/// <summary>Show a plain icon for an entry that has nothing better but
+	/// fits one (see GenericIcons).</summary>
+	public bool ShowGenericIcons { get; set; } = true;
+
 	/// <summary>Write the file a moment after each change.</summary>
 	public bool AutoSave { get; set; } = true;
 
@@ -67,6 +75,10 @@ public sealed class AppSettings
 
 	/// <summary>A code from Lang.Languages, or empty to follow the system.</summary>
 	public string Language { get; set; } = string.Empty;
+
+	/// <summary>The size of text in percent (see TextSize.Choices), or 0 to
+	/// follow the system's text size.</summary>
+	public int TextSize { get; set; }
 
 	private static readonly string g_strDefaultPath = Path.Combine(
 		Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),

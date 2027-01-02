@@ -207,14 +207,34 @@
   <Application.Styles>
     <FluentTheme />
     <Style Selector="TextBlock.caption">
-      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontSize" Value="{DynamicResource KpSize12}" />
       <Setter Property="Foreground" Value="{DynamicResource KpSubtle}" />
     </Style>
     <Style Selector="TextBlock.section">
-      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontSize" Value="{DynamicResource KpSize12}" />
       <Setter Property="FontWeight" Value="SemiBold" />
       <Setter Property="Foreground" Value="{DynamicResource KpSubtle}" />
       <Setter Property="Margin" Value="12,14,0,4" />
+    </Style>
+    <!-- Sizes of text are resources (see TextSize), so they follow the text size -->
+    <!-- A button's words go onto a second line rather than being cut off
+         (large text, or a long language), where it has no room to grow -->
+    <Style Selector="Button /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="MenuItem /template/ ContentPresenter#PART_HeaderPresenter">
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.heading">
+      <Setter Property="FontSize" Value="{DynamicResource KpSize18}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.small">
+      <Setter Property="FontSize" Value="{DynamicResource KpSize12}" />
+    </Style>
+    <Style Selector="TextBlock.code">
+      <Setter Property="FontSize" Value="{DynamicResource KpSize22}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
     <Style Selector="Path.icon">
       <Setter Property="Width" Value="16" />
@@ -233,7 +253,7 @@
     </Style>
     <Style Selector="TextBox.large">
       <Setter Property="MinHeight" Value="40" />
-      <Setter Property="FontSize" Value="14" />
+      <Setter Property="FontSize" Value="{DynamicResource KpSize14}" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
     <Style Selector=":is(Button).iconButton">

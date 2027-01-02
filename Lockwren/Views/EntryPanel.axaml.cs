@@ -77,9 +77,14 @@ public partial class EntryPanel : UserControl
 			"{USERNAME}{TAB}{TAB}{PASSWORD}{ENTER}"));
 
 		TitleBox.TextChanged += (_, _) => UpdateAvatar();
+		UrlBox.TextChanged += (_, _) => UpdateAvatar(); // Its logo, as soon as the website is typed
 		PasswordBox.TextChanged += (_, _) => { if(m_bEditing) UpdateStrength(PasswordStrength.EstimateBits(PasswordBox.Text)); };
 		RevealToggle.IsCheckedChanged += (_, _) => ApplyReveal();
 		GenerateButton.Flyout!.Opened += (_, _) => Regenerate();
+		IconButton.Flyout!.Opened += (_, _) =>
+		{
+			IconAutomaticItem.IsEnabled = m_iconChange == IconChange.Set || (m_iconChange == IconChange.None && HasOwnIcon);
+		};
 		ExpiresSwitch.IsCheckedChanged += (_, _) =>
 		{
 			ExpiryPicker.IsEnabled = ExpiresSwitch.IsChecked == true;
@@ -152,6 +157,7 @@ public partial class EntryPanel : UserControl
 		NotesBox.Text = pe.Strings.ReadSafe(PwDefs.NotesField);
 		TagsBox.Text = string.Join(", ", pe.Tags);
 		SubtitleText.Text = pe.ParentGroup?.GetFullPath(" · ", false) ?? string.Empty;
+		UpdateAvatar(); // Two entries can have the same title and different icons
 
 		uint uHist = pe.History.UCount;
 		string strVersions = uHist == 0 ? string.Empty : " · " + N(uHist, "{0} earlier version", "{0} earlier versions");
@@ -252,7 +258,7 @@ public partial class EntryPanel : UserControl
 		{
 			m_otpTimer?.Stop();
 			OtpCodeText.Text = bHasStored ? T("Can't read this code's setup") : string.Empty;
-			OtpCodeText.FontSize = bHasStored ? 13 : 20;
+			OtpCodeText.FontSize = TextSize.Px(bHasStored ? 13 : 20);
 			OtpSecondsText.Text = string.Empty;
 			OtpBar.Value = 0;
 			return;
@@ -261,7 +267,7 @@ public partial class EntryPanel : UserControl
 		try
 		{
 			int nLeft = Totp.SecondsLeft(s);
-			OtpCodeText.FontSize = 20;
+			OtpCodeText.FontSize = TextSize.Px(20);
 			// Like a password, the code stays hidden until asked for: it's
 			// enough, with the password, to sign in
 			OtpCodeText.Text = m_bOtpShown ? Totp.Format(Totp.Generate(s)) : Totp.Format(new string('•', s.Digits));
@@ -323,6 +329,114 @@ public partial class EntryPanel : UserControl
 		m_otpNew?.Clear();
 		m_otpNew = null;
 		m_otpChange = OtpChange.None;
+	}
+
+	// ---- Icon ----------------------------------------------------------
+
+	private enum IconChange { None, Set, Automatic }
+
+	private IconChange m_iconChange; // While editing: what Save will do
+	private byte[]? m_pbIconNew; // With IconChange.Set: a PNG file
+	private EntryIcon? m_iconNew; // And how it looks
+
+	private bool HasOwnIcon => m_entry != null && !m_entry.CustomIconUuid.IsZero;
+
+	/// <summary>Asks for a picture: its name and contents, or null if none
+	/// was chosen. Set by the tests.</summary>
+	internal static Func<TopLevel, Task<(string Name, Stream Contents)?>> PickPicture { get; set; } = async tl =>
+	{
+		IReadOnlyList<IStorageFile> l = await tl.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+		{
+			Title = T("Choose a picture…").TrimEnd('…'),
+			AllowMultiple = false,
+			FileTypeFilter = new[] { new FilePickerFileType("PNG, JPEG, WebP, GIF, BMP")
+				{ Patterns = new[] { "*.png", "*.jpg", "*.jpeg", "*.webp", "*.gif", "*.bmp" } }, AllFiles }
+		});
+		return l.Count == 0 ? null : (l[0].Name, await l[0].OpenReadAsync());
+	};
+
+	private async void OnIconFile(object? sender, RoutedEventArgs e)
+	{
+		if(!m_bEditing || TopLevel.GetTopLevel(this) is not TopLevel tl) return;
+		PwEntry? pe = m_entry;
+		string strName = string.Empty;
+		try
+		{
+			if(await PickPicture(tl) is not (string, Stream) file) return;
+			strName = file.Name;
+			byte[]? pb;
+			await using(file.Contents) pb = await IconPicture.ReadAsync(file.Contents);
+			// Saved, cancelled or locked meanwhile, and perhaps another entry since
+			if(!m_bEditing || m_entry != pe || TopLevel.GetTopLevel(this) == null) return;
+			ErrorText.IsVisible = false;
+			if(pb == null || !SetPendingIcon(pb))
+				ShowError(T("Lockwren can't use “{0}” as an icon. Choose a PNG, JPEG, WebP, GIF or BMP picture of up to {1} MB.",
+					strName, IconPicture.MaxFileBytes / (1024 * 1024)));
+		}
+		catch(Exception ex) { ShowError(T("“{0}” couldn't be read: {1}", strName, ex.Message)); }
+	}
+
+	private async void OnIconPick(object? sender, RoutedEventArgs e)
+	{
+		if(!m_bEditing || TopLevel.GetTopLevel(this) is not Window w) return;
+		PwEntry? pe = m_entry;
+		EntryIcon? icon = await IconPickDialog.ShowAsync(w);
+		if(icon == null || !m_bEditing || m_entry != pe) return;
+		ErrorText.IsVisible = false;
+		SetPendingIcon(icon.ToPng());
+	}
+
+	private void OnIconAutomatic(object? sender, RoutedEventArgs e)
+	{
+		if(!m_bEditing) return;
+		ResetPendingIcon();
+		if(HasOwnIcon) m_iconChange = IconChange.Automatic;
+		UpdateAvatar();
+	}
+
+	/// <summary>While editing: Save will give the entry this picture. False
+	/// if it can't be shown.</summary>
+	private bool SetPendingIcon(byte[] pbPng)
+	{
+		if(EntryIcon.Load(pbPng) is not EntryIcon icon) return false;
+		m_iconChange = IconChange.Set;
+		m_pbIconNew = pbPng;
+		m_iconNew = icon;
+		UpdateAvatar();
+		return true;
+	}
+
+	private void ResetPendingIcon()
+	{
+		m_iconChange = IconChange.None;
+		m_pbIconNew = null;
+		m_iconNew = null;
+	}
+
+	/// <summary>The picture's icon in this database, if it's there already:
+	/// it's stored once, however many entries use it.</summary>
+	private PwUuid? FindIcon(byte[] pbPng) => m_db.GetCustomIconIndex(pbPng) is int i and >= 0 ? m_db.CustomIcons[i].Uuid : null;
+
+	private bool IconChanged(PwEntry? pe) => m_iconChange switch
+	{
+		IconChange.Set => pe == null || !pe.CustomIconUuid.Equals(FindIcon(m_pbIconNew!)),
+		IconChange.Automatic => pe != null && !pe.CustomIconUuid.IsZero,
+		_ => false
+	};
+
+	private void SaveIcon(PwEntry pe)
+	{
+		if(m_iconChange == IconChange.Automatic) pe.CustomIconUuid = PwUuid.Zero;
+		if(m_iconChange != IconChange.Set) return;
+		PwUuid? pu = FindIcon(m_pbIconNew!);
+		if(pu == null)
+		{
+			// As KeePass adds one: with a name or date, the file would need its newest format
+			pu = new PwUuid(true);
+			m_db.CustomIcons.Add(new PwCustomIcon(pu, m_pbIconNew!));
+			m_db.UINeedsIconUpdate = true;
+		}
+		pe.CustomIconUuid = pu;
 	}
 
 	// ---- Attachments ---------------------------------------------------
@@ -796,6 +910,7 @@ public partial class EntryPanel : UserControl
 	{
 		m_bEditing = true;
 		ResetPendingOtp();
+		ResetPendingIcon();
 		ErrorText.IsVisible = false;
 		LoadGroups(m_entry?.ParentGroup ?? pgDefault);
 		SetEditable(true);
@@ -811,6 +926,7 @@ public partial class EntryPanel : UserControl
 	{
 		m_bEditing = false;
 		ResetPendingOtp();
+		ResetPendingIcon();
 		m_strNewPassword = string.Empty;
 		m_lGroups.Clear(); // Only needed while editing; would keep the tree alive
 		GroupBox.ItemsSource = null;
@@ -856,7 +972,11 @@ public partial class EntryPanel : UserControl
 		string strTitle = TitleBox.Text ?? string.Empty;
 		char ch = strTitle.FirstOrDefault(char.IsLetterOrDigit);
 		AvatarText.Text = ch == default ? "?" : char.ToUpperInvariant(ch).ToString();
-		Avatar.Background = EntryItem.AvatarBrushFor(strTitle);
+		EntryIcon? icon = m_iconChange == IconChange.Set ? m_iconNew :
+			EntryIcon.For(m_db, m_iconChange == IconChange.Automatic ? null : m_entry, strTitle, UrlBox.Text ?? string.Empty);
+		AvatarText.IsVisible = icon == null;
+		AvatarIcon.Source = icon?.Image;
+		Avatar.Background = icon?.Background ?? EntryItem.AvatarBrushFor(strTitle);
 	}
 
 	private void UpdateStrength(uint u)
@@ -955,6 +1075,7 @@ public partial class EntryPanel : UserControl
 		m_bOtpShown = false;
 		UpdateOtp();
 		GenerateButton.Flyout!.Hide();
+		IconButton.Flyout!.Hide();
 		RevealToggle.IsChecked = false;
 		foreach(FieldRow r in m_lFields) if(r.Reveal != null) r.Reveal.IsChecked = false;
 	}
@@ -970,14 +1091,14 @@ public partial class EntryPanel : UserControl
 			if(m_entry == null)
 				return new[] { TitleBox, UserNameBox, UrlBox, TagsBox, NotesBox }.Any(tb => !string.IsNullOrEmpty(tb.Text)) ||
 					(PasswordBox.Text ?? string.Empty) != m_strNewPassword || lFields.Count > 0 || m_lFiles.Count > 0 ||
-					m_otpChange != OtpChange.None || ReadAutoType().Length > 0;
+					m_otpChange != OtpChange.None || ReadAutoType().Length > 0 || IconChanged(null);
 
 			DateTime? odt = ExpiresSwitch.IsChecked == true ? ExpiryPicker.SelectedDate?.Date : null;
 			if(ExpiresSwitch.IsChecked == true && odt == null) return true;
 			return IsChanged(m_entry, TitleBox.Text ?? string.Empty, UserNameBox.Text ?? string.Empty,
 				PasswordBox.Text ?? string.Empty, UrlBox.Text ?? string.Empty, NotesBox.Text ?? string.Empty,
 				ReadTags(), odt, m_lGroups[Math.Max(0, GroupBox.SelectedIndex)]) || CustomFieldsChanged(m_entry, lFields) ||
-				AttachmentsChanged(m_entry) || m_otpChange != OtpChange.None || m_entry.AutoType.DefaultSequence.Trim() != ReadAutoType();
+				AttachmentsChanged(m_entry) || m_otpChange != OtpChange.None || IconChanged(m_entry) || m_entry.AutoType.DefaultSequence.Trim() != ReadAutoType();
 		}
 	}
 
@@ -1022,7 +1143,7 @@ public partial class EntryPanel : UserControl
 		PwEntry? pe = m_entry;
 
 		if(pe != null && !IsChanged(pe, strTitle, strUser, strPassword, strUrl, strNotes, lTags, odtExpiry, pgTarget) &&
-			!CustomFieldsChanged(pe, lFields) && !AttachmentsChanged(pe) && m_otpChange == OtpChange.None &&
+			!CustomFieldsChanged(pe, lFields) && !AttachmentsChanged(pe) && m_otpChange == OtpChange.None && !IconChanged(pe) &&
 			pe.AutoType.DefaultSequence.Trim() == strAutoType)
 		{
 			Saved?.Invoke(null);
@@ -1063,6 +1184,7 @@ public partial class EntryPanel : UserControl
 			pe.Binaries.Clear();
 			foreach(AttachmentRow r in m_lFiles) pe.Binaries.Set(r.Name, r.Data);
 		}
+		SaveIcon(pe);
 		pe.Tags = lTags;
 		// Typed here, so it needn't be asked about when used. Only when it
 		// changed: saving other fields doesn't accept one that came with the file

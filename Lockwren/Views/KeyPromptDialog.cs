@@ -85,7 +85,7 @@ public static class KeyPromptDialog
 		w.Closed += (_, _) => pw.Text = string.Empty;
 
 		var panel = new StackPanel { Margin = new Thickness(24), Spacing = 8 };
-		panel.Children.Add(new TextBlock { Text = strTitle, FontSize = 18, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap });
+		panel.Children.Add(new TextBlock { Text = strTitle, Classes = { "heading" }, TextWrapping = TextWrapping.Wrap });
 		panel.Children.Add(new TextBlock { Text = strMessage, TextWrapping = TextWrapping.Wrap });
 		panel.Children.Add(new TextBlock { Text = T("Master password"), FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) });
 		panel.Children.Add(pw);
@@ -106,6 +106,7 @@ public static class KeyPromptDialog
 		});
 		w.Content = panel;
 
+		Dialogs.FitScreen(w);
 		return w.ShowDialog<KeyPromptResult?>(owner);
 	}
 }

@@ -72,6 +72,8 @@ jobs:
           dotnet-version: ${{ env.DOTNET_VERSION }}
       - name: Check the translations
         run: dotnet run --project Tools/Lockwren.Strings -c Release -- --check
+      - name: Check the brand list
+        run: dotnet run --project Tools/Lockwren.Logos -c Release -- --check
       - name: Run the tests
         run: dotnet run --project Lockwren.Tests -c Release
 
@@ -86,7 +88,7 @@ jobs:
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
       - name: Run the tests
-        run: xvfb-run --auto-servernum dotnet run --project Lockwren.Tests -c Release
+        run: dbus-run-session -- xvfb-run --auto-servernum dotnet run --project Lockwren.Tests -c Release
 
   # Every window and dialog in every language: text that's cut off, a dialog
   # too big for a small screen, a control Tab can't reach or a screen reader
@@ -120,6 +122,15 @@ jobs:
         run: >-
           xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24"
           dotnet run --project Lockwren.Tests -c Release -- --check-layout=${{ matrix.languages }}
+      # Again with text at 225%, the most Windows' Text size goes to
+      - name: Check every window with large text
+        if: (success() || failure()) && runner.os != 'Linux'
+        run: dotnet run --project Lockwren.Tests -c Release --no-build -- --check-layout=${{ matrix.languages }} --text-size=225
+      - name: Check every window with large text
+        if: (success() || failure()) && runner.os == 'Linux'
+        run: >-
+          xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24"
+          dotnet run --project Lockwren.Tests -c Release --no-build -- --check-layout=${{ matrix.languages }} --text-size=225
 
   windows:
     name: Windows ${{ matrix.arch }}
@@ -176,16 +187,23 @@ jobs:
           path: _out/*
           retention-days: 14
           if-no-files-found: error
-      # The MSIX package for the Microsoft Store (installer/README.md). It's
-      # unsigned, as the Store wants it, so it isn't part of the release.
+      # The MSIX package for the Microsoft Store (installer/README.md), from the
+      # same source built with LockwrenStore=true. It's unsigned, as the Store
+      # wants it, so it isn't part of the release.
+      - name: Build for the Store
+        shell: bash
+        run: bash installer/stage.sh win-${{ matrix.arch }} _stage-store store
       - name: Make the Store package
         shell: pwsh
         run: >-
-          installer\windows\make-msix.ps1 -Source _stage -Arch ${{ matrix.arch }}
+          installer\windows\make-msix.ps1 -Source _stage-store -Arch ${{ matrix.arch }}
           -Version ${{ needs.version.outputs.numeric }} -Out _msix -TestSign
-      # Installs the test-signed copy, starts Lockwren from it, checks that a
-      # registry write from inside the package reaches the real registry (the
-      # browsers must see Lockwren's registration), and uninstalls
+      # Installs the test-signed copy and checks that it asks for full trust and
+      # nothing else, and that what's written from inside the package stays
+      # private to it: a file in AppData, a key, and the browsers' four keys.
+      # Then starts Lockwren with browser integration on in settings from
+      # outside the package, as an installer build leaves them, checks that it
+      # registers nothing and copies no proxy, and uninstalls
       - name: Install the Store package and start Lockwren
         if: matrix.arch == 'x64'
         shell: powershell
@@ -195,13 +213,31 @@ jobs:
           Add-AppxPackage (Get-ChildItem _msix\*-test.msix).FullName
           $pkg = Get-AppxPackage -Name Lockwren.LockwrenPasswordManager
           if (-not $pkg) { throw 'The package was not installed' }
-          $key = 'HKCU:\Software\LockwrenMsixCheck'
-          Invoke-CommandInDesktopPackage -PackageFamilyName $pkg.PackageFamilyName -AppId Lockwren `
-            -Command "$env:SystemRoot\System32\reg.exe" -Args 'add HKCU\Software\LockwrenMsixCheck /f'
-          for ($i = 0; $i -lt 30 -and -not (Test-Path $key); $i++) { Start-Sleep 1 }
-          if (-not (Test-Path $key)) { throw 'A registry write from inside the package was virtualized' }
-          Remove-Item $key
+          $asks = @((Get-AppxPackageManifest $pkg).Package.Capabilities.ChildNodes |
+            Where-Object { $_ -is [Xml.XmlElement] } | ForEach-Object { $_.GetAttribute('Name') }) -join ', '
+          if ($asks -ne 'runFullTrust') { throw "The package asks for: $asks" }
+          $keys = 'Google\Chrome', 'Microsoft\Edge', 'Chromium', 'Mozilla' |
+            ForEach-Object { "Software\$_\NativeMessagingHosts\org.keepassxc.keepassxc_browser" }
+          $written = @('Software\LockwrenMsixCheck') + $keys
+          $file = Join-Path $env:LOCALAPPDATA 'LockwrenMsixCheck.txt'
+          # The last key as the package sees it, written where Windows redirects
+          # nothing: it's there once every write is done. PreventBreakaway keeps
+          # reg, which cmd starts, inside the package too; without it reg would
+          # run as an ordinary program and write to the real registry
+          $seen = Join-Path $env:RUNNER_TEMP 'lockwren-msix-seen.txt'
+          function Test-Seen { try { (Test-Path $seen) -and ((Get-Content -Raw $seen -ErrorAction Stop) -match 'check') } catch { $false } }
+          $cmd = (@($written | ForEach-Object { "reg add HKCU\$_ /ve /d check /f" }) -join ' & ')
+          Invoke-CommandInDesktopPackage -PackageFamilyName $pkg.PackageFamilyName -AppId Lockwren -PreventBreakaway `
+            -Command "$env:SystemRoot\System32\cmd.exe" -Args "/c echo check> `"$file`" & $cmd & reg query HKCU\$($keys[-1]) /ve > `"$seen`""
+          for ($i = 0; $i -lt 30 -and -not (Test-Seen); $i++) { Start-Sleep 1 }
+          if (-not (Test-Seen)) { throw "The package doesn't see its own registry writes" }
+          foreach ($k in $written) { if (Test-Path "HKCU:\$k") { throw "A write to $k reached the real registry" } }
+          if (Test-Path $file) { throw 'A new file in AppData reached the real folder' }
           Get-Process Lockwren -ErrorAction SilentlyContinue | Stop-Process -Force
+          # Settings from outside the package, as an installer build leaves them
+          $settings = Join-Path $env:APPDATA 'Lockwren\settings.json'
+          New-Item -ItemType Directory -Force (Split-Path $settings) | Out-Null
+          [IO.File]::WriteAllText($settings, '{ "BrowserIntegration": true }')
           Start-Process "shell:AppsFolder\$($pkg.PackageFamilyName)!Lockwren"
           for ($i = 0; $i -lt 30 -and -not (Get-Process Lockwren -ErrorAction SilentlyContinue); $i++) { Start-Sleep 1 }
           $p = Get-Process Lockwren -ErrorAction SilentlyContinue
@@ -209,6 +245,11 @@ jobs:
           Start-Sleep 5
           if ($p.HasExited) { throw "Lockwren exited soon after starting ($($p.ExitCode))" }
           if ($p.Path -notlike "$($pkg.InstallLocation)*") { throw "Lockwren ran from $($p.Path), not from the package" }
+          foreach ($k in $keys) { if (Test-Path "HKCU:\$k") { throw "$k is in the real registry: the Store build registered with a browser" } }
+          # Nor a copy of the proxy, in the real AppData or in the package's own
+          # (where an installer build packed by mistake would put one)
+          $own = Get-ChildItem (Join-Path $env:LOCALAPPDATA "Packages\$($pkg.PackageFamilyName)") -Recurse -Force -Filter 'lockwren-proxy*' -ErrorAction SilentlyContinue
+          if ($own -or (Test-Path (Join-Path $env:LOCALAPPDATA 'Lockwren\browser'))) { throw "The Store build copied the browser proxy: $($own.FullName)" }
           Stop-Process $p -Force
           Remove-AppxPackage $pkg.PackageFullName
           if (Get-AppxPackage -Name Lockwren.LockwrenPasswordManager) { throw 'The package is still installed' }
@@ -336,7 +377,7 @@ jobs:
           dotnet-version: ${{ env.DOTNET_VERSION }}
       - name: Run the tests
         if: ${{ matrix.arch == 'arm64' }}
-        run: xvfb-run --auto-servernum dotnet run --project Lockwren.Tests -c Release
+        run: dbus-run-session -- xvfb-run --auto-servernum dotnet run --project Lockwren.Tests -c Release
       - uses: actions/download-artifact@v8
         if: ${{ !cancelled() }}
         with:

@@ -38,6 +38,7 @@ internal static partial class Program
 		g_strDir = Directory.CreateTempSubdirectory("kptests_").FullName;
 		AppSettings.FilePath = Path.Combine(g_strDir, "settings.json");
 		QuickUnlock.FilePath = Path.Combine(g_strDir, "quick-unlock.json");
+		BrandLogos.FilePath = Path.Combine(g_strDir, "logos.json");
 		Lockwren.Program.BuildAvaloniaApp().SetupWithoutStarting();
 		SecureClipboard.RouteTextBoxes();
 		SecureInput.Start();
@@ -54,6 +55,9 @@ internal static partial class Program
 			// Screenshots and layout checks in a contrast theme: --contrast=dark or light
 			string? strContrast = args.FirstOrDefault(a => a.StartsWith("--contrast=", StringComparison.Ordinal))?[11..];
 			if(strContrast != null) HighContrast.Apply(strContrast == "light" ? ContrastLight : ContrastDark);
+			// And at a larger text size, as Windows' Text size makes it: --text-size=225 (percent)
+			string? strTextSize = args.FirstOrDefault(a => a.StartsWith("--text-size=", StringComparison.Ordinal))?[12..];
+			TextSize.Apply(strTextSize != null ? double.Parse(strTextSize, System.Globalization.CultureInfo.InvariantCulture) / 100 : 1);
 			string? strLayout = args.FirstOrDefault(a => a.StartsWith("--check-layout", StringComparison.Ordinal))?[14..].TrimStart('=');
 			if(strLayout != null) await CheckLayouts(strLayout);
 			else if(strShots != null) await TakeScreenshots(strShots, Shots());
@@ -70,6 +74,8 @@ internal static partial class Program
 
 	private static async Task RunAll(bool bClipboard)
 	{
+		await Test("The cost check sees what KeePassLib would run, however the header is written", CostCheckBypasses);
+		await Test("Common passwords are rated weak", CommonPasswords);
 		await Test("A failed save leaves the old file as it was", FailedSave);
 		await Test("Waiting for an automatic save waits for all of it", SaveFinishesFirst);
 		await Test("Key files aren't replaced, a late change stops a save, costly files are caught", DataSafety);
@@ -112,6 +118,9 @@ internal static partial class Program
 		await Test("Typing in a password box is kept from other programs only while it has focus", SecureInputFollowsFocus);
 		await Test("On a Mac, windows stay out of screen capture and copied passwords stay on this Mac", MacProtections);
 		await Test("A contrast theme's colours are used, and Lockwren's own again without one", ContrastTheme);
+		await Test("Text gets larger with the text size, and nothing else does", TextSizeFollows);
+		await Test("On a Mac, locking, sleep and switching user lock Lockwren", MacLocksWithSystem);
+		await Test("On Linux, locking, sleep and the screensaver lock Lockwren", LinuxLocksWithSystem);
 		await Test("Quick unlock is switched on and off in Settings, and follows a new master key", QuickUnlockSettings);
 		await Test("Windows Hello and Touch ID are found where the system has them", QuickUnlockSystem);
 		await Test("CSV: quotes, line breaks, delimiters and byte order marks", CsvParsing);
@@ -126,6 +135,8 @@ internal static partial class Program
 		await Test("Browsers reach Lockwren through the proxy", BrowserThroughProxy);
 		await Test("The proxy finds a Lockwren that starts later, and ends when it closes", BrowserProxyLifetime);
 		await Test("Uninstalling takes Lockwren out of the browsers and puts KeePassXC back", BrowserUninstall);
+		await Test("The Store build leaves the browsers alone, and an installer build's registration", StoreBrowsers);
+		await Test("On Linux, Snap Firefox and Flatpak browsers are registered too, and put back", BrowserSandboxed);
 		await Test("Passkeys register and sign in as websites check them", BrowserPasskeys);
 		await Test("A browser goes through the proxy to the real window and its questions", BrowserRealWindow);
 		await Test("Browsers: logins come from every connected database, marked, and saves go where chosen", BrowserSeveralDatabases);
@@ -133,7 +144,22 @@ internal static partial class Program
 		await Test("Accessibility tools aren't told a hidden password", Accessibility);
 		await Test("Screen readers are told errors and notices as they appear", Announcements);
 		await Test("Typing in a list goes to the row that starts with it", TypingInLists);
+		await Test("Entries' own icons are shown only if whole and within limits, on a background they stand out on", EntryIconChecks);
+		await Test("Entries' own icons are shown in the list and details, and the letter without one", EntryIconsShown);
+		await Test("Logos: only those on the list are taken from a Simple Icons file, whatever else it holds", LogoFileChecks);
+		await Test("Logos: a file is chosen in Settings, and kept only on OK", LogoImportInSettings);
+		await Test("Logos: a website gets its brand's logo, a lookalike doesn't", LogoMatching);
+		await Test("Logos: shown in the list and details once imported, never stored in the database", LogosShown);
+		await Test("Logos: switched off or removed in Settings, only on OK; the entries' own icons stay", LogosOffAndRemoved);
+		await Test("Entry icons: a picture is made small, square and upright, and damaged or huge ones are refused", IconPictures);
+		await Test("Entry icons: chosen, changed and taken away in the editor, stored once, with history", IconInEditor);
+		await Test("Entry icons: a plain icon or an imported logo is found by name and becomes the entry's own", IconPicked);
+		await Test("Plain icons: every one can be drawn, in every language, and no business is also a brand", PlainIconData);
+		await Test("Plain icons: whole words of a title and real websites get one, nothing else does", PlainIconMatching);
+		await Test("Plain icons: shown when there's nothing better, never stored, and can be turned off", PlainIconsShown);
 		await Test("Input methods can't read a hidden password", InputMethods);
+		await Test("No network: web addresses are refused without connecting", WebAddressesRefused);
+		await Test("No network: the programs contain no network code", NoNetworkCode);
 		await Test("Toolkit: sizes, bus addresses and network paths are checked", Toolkit);
 		await Test("With one database open, the sidebar, saving and undo are as before", OneDatabaseAsBefore);
 		await Test("Databases: a second opens beside the first, each with its own password and file, and Lock all locks both", OpenSecondDatabase);
@@ -324,6 +350,58 @@ internal static partial class Program
 		try { Check(KdfCost.Warning(strNormal, pdOpen) == null, "nor one like the open database"); }
 		finally { pdOpen.Close(); }
 		Check(KdfCost.Read(Path.Combine(g_strDir, "nothing-here.kdbx")) == null, "no file, no cost");
+	}
+
+	/// <summary>Headers that KdfCost once read differently from KeePassLib, so
+	/// that a file could ask for any cost without a warning (LW-A05).</summary>
+	private static Task CostCheckBypasses()
+	{
+		string strFile = Path.Combine(g_strDir, "cost.kdbx");
+		KdfCost.Cost? Cost(uint uVersion, uint uSig2, params (byte Id, byte[] Data)[] v)
+		{
+			using(var bw = new BinaryWriter(File.Create(strFile)))
+			{
+				bw.Write(0x9AA2D903u); bw.Write(uSig2); bw.Write(uVersion);
+				foreach(var (bId, pb) in v.Append(((byte)0, new byte[] { 13, 10, 13, 10 })))
+				{
+					bw.Write(bId);
+					if(uVersion >= 0x00040000) bw.Write(pb.Length); else bw.Write((ushort)pb.Length);
+					bw.Write(pb);
+				}
+			}
+			return KdfCost.Read(strFile);
+		}
+		byte[] Argon(ulong uMiB, ulong uPasses, uint uLanes = 2, ulong uAes = 0)
+		{
+			KdfParameters p = new Argon2Kdf().GetDefaultParameters();
+			p.SetUInt64(Argon2Kdf.ParamMemory, uMiB << 20);
+			p.SetUInt64(Argon2Kdf.ParamIterations, uPasses);
+			p.SetUInt32(Argon2Kdf.ParamParallelism, uLanes);
+			if(uAes > 0) p.SetUInt64(AesKdf.ParamRounds, uAes);
+			return KdfParameters.SerializeExt(p);
+		}
+		const uint V3 = 0x00030001, V4 = 0x00040001, Sig = 0xB54BFB67, SigPre = 0xB54BFB66;
+		byte[] pbHuge = Argon(65536, 1000), pbSmall = Argon(1, 2);
+		bool Warned() => KdfCost.Warning(strFile) != null;
+
+		Check(Cost(V4, Sig, (11, pbSmall))?.Memory == 1 << 20 && !Warned(), "a small cost isn't warned about");
+		Check(Cost(V4, Sig, (11, Argon(1, 2, 1 << 20)))?.Memory == 8UL << 30 && Warned(), "lanes use memory of their own");
+		Check(Cost(V4, Sig, (11, Argon(65536, 1000, 2, 1)))?.Memory == 64UL << 30 && Warned(), "AES rounds don't hide Argon2");
+		Check(Cost(V4, Sig, (11, pbSmall), (11, pbHuge))?.Iterations == 1000 && Warned(), "the last parameters count");
+		Check(Cost(V3, Sig, (11, pbHuge))?.Iterations == 1000 && Warned(), "a version 3 file with version 4's field");
+		Check(Cost(V4, Sig, (11, pbSmall), (6, BitConverter.GetBytes(5_000_000_000UL)))?.AesRounds == 5_000_000_000 && Warned(), "and the other way round");
+		Check(Cost(V4, Sig, Enumerable.Repeat(((byte)1, new byte[1]), 200).Append(((byte)11, pbHuge)).ToArray())?.Iterations == 1000 && Warned(), "after many other fields");
+		Check(Cost(V4, Sig, (12, new byte[2 << 20]), (11, pbHuge))?.Iterations == 1000 && Warned(), "after a very large one");
+		Check(Cost(V4, SigPre, (11, pbHuge))?.Iterations == 1000 && Warned(), "the pre-release signature");
+		Check(Cost(V4, Sig, (11, new byte[2 << 20])) != null && Warned(), "parameters of an absurd size");
+		return Task.CompletedTask;
+	}
+
+	private static Task CommonPasswords()
+	{
+		uint uCommon = PasswordStrength.EstimateBits("password1"), uOther = PasswordStrength.EstimateBits("pqzxwvrk1");
+		Check(uCommon < 20 && uCommon * 2 < uOther, $"password1 is rated {uCommon} bits, pqzxwvrk1 {uOther}");
+		return Task.CompletedTask;
 	}
 
 	private static Task ImportBounds()
@@ -1630,6 +1708,7 @@ internal static partial class Program
 		Check(Affinity(d) == Expect(0x11), "the Settings window itself can be captured");
 		ComboBox Combo(string strName) => d.GetVisualDescendants().OfType<ComboBox>().Single(c => c.Name == strName);
 		Combo("AutoLockBox").SelectedIndex = 3; // 10 minutes
+		Combo("TextSizeBox").SelectedIndex = Array.IndexOf(TextSize.Choices, 150);
 		// The language takes effect from the next start, and says so
 		int iGerman = Array.FindIndex(Lang.Languages, l => l.Code == "de") + 1;
 		Combo("LanguageBox").SelectedIndex = iGerman;
@@ -1652,12 +1731,14 @@ internal static partial class Program
 		else
 		{
 			// Not offered where they don't work (a Mac can hide from screen capture)
-			Check((Box("Hide Lockwren") != null) == MainWindow.CanExcludeFromCapture && Box("Lock when the computer") == null &&
+			Check((Box("Hide Lockwren") != null) == MainWindow.CanExcludeFromCapture && Box("Lock when the computer") != null &&
 				!d.GetVisualDescendants().OfType<TextBox>().Any(t => t.PlaceholderText == "None"), "Windows-only settings shown");
 		}
 		Btn("OK").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
 		await tShow;
 		var s = AppSettings.Load();
+		Check(s.TextSize == 150 && TextSize.Factor == 1.5, "the text size not saved and used");
+		TextSize.Apply(1);
 		Check(s.AutoLockMinutes == 10 && s.Language == "de" && (!bWindows || (!s.ProtectFromCapture && s.AutoTypeHotkey == "Ctrl+Alt+K")),
 			"settings not saved");
 		Check(Lang.Code == "en", "the language changed before the next start");
@@ -1670,8 +1751,11 @@ internal static partial class Program
 		if(bWindows) Box("Hide Lockwren")!.IsChecked = true;
 		Check(Combo("LanguageBox").SelectedIndex == iGerman, "the chosen language isn't shown");
 		Combo("LanguageBox").SelectedIndex = 0; // Same as the system
+		Check(Combo("TextSizeBox").SelectedIndex == Array.IndexOf(TextSize.Choices, 150), "the chosen text size isn't shown");
+		Combo("TextSizeBox").SelectedIndex = 0;
 		Btn("OK").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
 		await tShow;
+		TextSize.Apply(1); // Not this computer's own size, for the tests after
 		Check(Affinity(w) == Expect(0x11), "not kept out of screenshots after switching it back on");
 		Check(AppSettings.Load().Language == "", "following the system language not saved");
 		await CloseWindow(w);

@@ -318,10 +318,7 @@ namespace KeePassLib.Serialization
 
 		public bool CanProbablyAccess()
 		{
-			if(IsLocalFile())
-				return IOConnection.FileExists(this, false); // Raises event
-
-			return true;
+			return IOConnection.FileExists(this, false); // Raises event
 		}
 
 		public bool IsLocalFile()

@@ -15,6 +15,15 @@ internal static class BrowserUrl
 		return u != null && u.Host.Length > 0 ? u.IdnHost.ToLowerInvariant() : null;
 	}
 
+	/// <summary>The names a site can be known by, the most exact first:
+	/// www.example.com, then example.com. It stops at a public suffix: anyone
+	/// can have a site under one, whoever owns the name above it.</summary>
+	public static IEnumerable<string> OwnNames(string strUrl)
+	{
+		if(Host(strUrl)?.TrimEnd('.') is not string strHost) yield break;
+		for(; !PublicSuffix.IsPublicSuffix(strHost); strHost = strHost[(strHost.IndexOf('.') + 1)..]) yield return strHost;
+	}
+
 	internal static Uri? Parse(string strUrl)
 	{
 		strUrl = strUrl.Trim();

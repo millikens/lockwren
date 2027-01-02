@@ -28,35 +28,45 @@ internal static class KdfCost
 	private const ulong MaxAesRounds = 500_000_000, MaxMemory = 2UL * 1024 * 1024 * 1024, MaxIterations = 200;
 	private const double MaxWork = 600;
 
-	/// <summary>The cost in the file's header; null if it can't be read (it
-	/// then fails to open in the usual way).</summary>
+	// Parameters are a few hundred bytes; anything near this is no usual file
+	private const int MaxParameters = 1024 * 1024;
+	private static readonly Cost g_cExtreme = new(0, ulong.MaxValue, ulong.MaxValue);
+
+	/// <summary>The cost KeePassLib would run for the file; null if it can't be
+	/// read (it then fails to open in the usual way). The header is followed
+	/// exactly as KdbxFile.ReadHeaderField does, oddities included: any version
+	/// may carry any field, the last one counts, and there's no limit on how
+	/// many there are. Being stricter here would only hide a cost from the
+	/// user that KeePassLib then runs (LW-A05).</summary>
 	public static Cost? Read(string strPath)
 	{
 		try
 		{
 			using FileStream fs = File.OpenRead(strPath);
 			using var br = new BinaryReader(fs);
-			if(br.ReadUInt32() != 0x9AA2D903 || br.ReadUInt32() != 0xB54BFB67) return null;
-			uint uVersion = br.ReadUInt32();
-			bool bV4 = (uVersion & 0xFFFF0000) >= 0x00040000;
-			long cbTotal = 0;
-			for(int i = 0; i < 64; ++i)
+			// The second is the pre-release format's, which KeePassLib opens too
+			if(br.ReadUInt32() != 0x9AA2D903 || br.ReadUInt32() is not (0xB54BFB67 or 0xB54BFB66)) return null;
+			bool bV4 = br.ReadUInt32() >= 0x00040000;
+			KdfParameters? p = new PwDatabase().KdfParameters; // What KeePassLib starts from
+			while(true)
 			{
 				byte bId = br.ReadByte();
 				int cb = bV4 ? br.ReadInt32() : br.ReadUInt16();
-				if(cb < 0 || (cbTotal += cb) > 1024 * 1024) return null;
+				if(cb < 0 || cb > fs.Length - fs.Position) return null;
+				if(bId is not (5 or 6 or 11)) fs.Seek(cb, SeekOrigin.Current);
+				if(bId == 0) return p != null ? Of(p) : null;
+				if(bId is not (5 or 6 or 11)) continue;
+				if(cb > MaxParameters) return g_cExtreme;
 				byte[] pb = br.ReadBytes(cb);
-				if(pb.Length != cb) return null;
-				switch(bId)
+				if(bId == 11) { p = KdfParameters.DeserializeExt(pb); continue; } // KdfParameters
+				// TransformSeed and TransformRounds: either switches to AES-KDF
+				var kdf = new AesKdf();
+				if(p == null) return null;
+				if(!p.KdfUuid.Equals(kdf.Uuid)) p = kdf.GetDefaultParameters();
+				if(bId == 6)
 				{
-					case 0: return null; // No cost given: KeePassLib's error later
-					case 6 when !bV4 && cb == 8: // TransformRounds (KDBX 3)
-						return new Cost(BinaryPrimitives.ReadUInt64LittleEndian(pb), 0, 0);
-					case 11 when bV4: // KdfParameters (KDBX 4)
-						KdfParameters p = KdfParameters.DeserializeExt(pb);
-						ulong uRounds = p.GetUInt64(AesKdf.ParamRounds, 0);
-						if(uRounds > 0) return new Cost(uRounds, 0, 0);
-						return new Cost(0, p.GetUInt64(Argon2Kdf.ParamMemory, 0), p.GetUInt64(Argon2Kdf.ParamIterations, 0));
+					if(cb != 8) return null;
+					p.SetUInt64(AesKdf.ParamRounds, BinaryPrimitives.ReadUInt64LittleEndian(pb));
 				}
 			}
 		}
@@ -65,11 +75,16 @@ internal static class KdfCost
 	}
 
 	/// <summary>The cost of the open database's own settings.</summary>
-	public static Cost Of(PwDatabase pd)
+	public static Cost Of(PwDatabase pd) => Of(pd.KdfParameters);
+
+	/// <summary>By the algorithm the parameters name, not by which ones are
+	/// there: extra ones are ignored when the key is derived.</summary>
+	private static Cost Of(KdfParameters p)
 	{
-		KdfParameters p = pd.KdfParameters;
-		ulong uRounds = p.GetUInt64(AesKdf.ParamRounds, 0);
-		return uRounds > 0 ? new Cost(uRounds, 0, 0) : new Cost(0, p.GetUInt64(Argon2Kdf.ParamMemory, 0), p.GetUInt64(Argon2Kdf.ParamIterations, 0));
+		if(p.KdfUuid.Equals(new AesKdf().Uuid)) return new Cost(p.GetUInt64(AesKdf.ParamRounds, 0), 0, 0);
+		// Argon2 sets aside at least 8 KiB for each lane, whatever memory is given
+		ulong uLanes = p.GetUInt32(Argon2Kdf.ParamParallelism, 0) * 8UL * 1024;
+		return new Cost(0, Math.Max(p.GetUInt64(Argon2Kdf.ParamMemory, 0), uLanes), p.GetUInt64(Argon2Kdf.ParamIterations, 0));
 	}
 
 	/// <summary>Why opening the file could take very long or use too much

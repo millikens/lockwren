@@ -1,0 +1,1437 @@
+# The brands whose logo Lockwren can show, and the websites each one is for.
+# Lockwren doesn't include the logos: users bring their own copy of Simple Icons.
+#
+#   <Simple Icons name> <domain> [<domain> ...]
+#
+# - A domain covers itself and everything below it: google.com also covers
+#   accounts.google.com. The most specific one wins, so music.youtube.com
+#   can have YouTube Music's logo.
+# - List only domains the brand itself runs. Never a domain where anyone can
+#   have a site of their own (github.io): the check refuses public suffixes.
+# - After a change: dotnet run --project Tools/Lockwren.Logos -- <simple-icons folder>
+#   See README.md beside this file.
+
+# Google
+google google.com google.co.uk google.de google.fr google.es google.it google.nl google.ca google.com.au google.co.jp google.co.in google.com.br google.pl google.se google.ch google.at google.be google.ie google.dk google.no google.fi google.pt google.com.mx google.co.nz google.cz google.gr google.hu google.ro google.com.tr google.com.ar google.com.sg google.com.hk google.com.tw google.co.kr google.co.za google.com.ua gmail.com blogger.com
+firebase firebase.google.com
+youtube youtube.com youtu.be
+youtubemusic music.youtube.com
+youtubestudio studio.youtube.com
+youtubetv tv.youtube.com
+fitbit fitbit.com
+waze waze.com
+kaggle kaggle.com
+youtubekids youtubekids.com
+looker looker.com
+
+# Apple
+apple apple.com
+icloud icloud.com
+applemusic music.apple.com
+applepodcasts podcasts.apple.com
+appletv tv.apple.com
+appstore appstoreconnect.apple.com apps.apple.com
+beatsbydre beatsbydre.com
+
+# Social and messaging
+facebook facebook.com fb.com
+messenger messenger.com
+instagram instagram.com
+threads threads.net threads.com
+whatsapp whatsapp.com
+x x.com twitter.com
+bluesky bsky.app bsky.social
+mastodon mastodon.social joinmastodon.org
+pixelfed pixelfed.social pixelfed.org
+reddit reddit.com
+pinterest pinterest.com pinterest.co.uk pinterest.de pinterest.fr pinterest.es pinterest.it pinterest.ca pinterest.com.au pinterest.jp
+tiktok tiktok.com
+snapchat snapchat.com
+tumblr tumblr.com
+discord discord.com discord.gg discordapp.com
+telegram telegram.org t.me
+signal signal.org
+threema threema.com
+viber viber.com
+line line.me
+sinaweibo weibo.com
+qq qq.com
+kakaotalk kakao.com
+naver naver.com
+vk vk.com
+odnoklassniki ok.ru
+xing xing.com
+nextdoor nextdoor.com
+mewe mewe.com
+clubhouse clubhouse.com
+quora quora.com
+medium medium.com
+substack substack.com
+livejournal livejournal.com
+myspace myspace.com
+deviantart deviantart.com
+artstation artstation.com
+behance behance.net
+dribbble dribbble.com
+flickr flickr.com
+500px 500px.com
+imgur imgur.com
+giphy giphy.com
+unsplash unsplash.com
+pexels pexels.com
+pixabay pixabay.com
+photobucket photobucket.com
+smugmug smugmug.com
+vsco vsco.co
+furaffinity furaffinity.net
+4chan 4chan.org
+9gag 9gag.com
+buzzfeed buzzfeed.com
+fandom fandom.com
+disqus disqus.com
+gravatar gravatar.com
+linktree linktr.ee
+aboutdotme about.me
+meetup meetup.com
+groupme groupme.com
+element element.io
+matrix matrix.org
+zulip zulip.com
+rocketdotchat rocket.chat rocketchat.com
+mattermost mattermost.com
+wire wire.com
+guilded guilded.gg
+tinder tinder.com
+okcupid okcupid.com
+bilibili bilibili.com
+zhihu zhihu.com
+xiaohongshu xiaohongshu.com rednote.com
+plurk plurk.com
+ameba ameblo.jp
+note note.com
+hatenabookmark b.hatena.ne.jp
+tistory tistory.com
+velog velog.io
+weread weread.qq.com
+baidu baidu.com
+xdadevelopers xda-developers.com
+hackaday hackaday.com hackaday.io
+slashdot slashdot.org
+digg digg.com
+metafilter metafilter.com
+eyeem eyeem.com
+piapro piapro.jp
+picartodottv picarto.tv
+niconico nicovideo.jp
+ohdear ohdear.app
+steemit steemit.com
+polywork polywork.com
+bookmeter bookmeter.com
+bookbub bookbub.com
+babelio babelio.com
+librarything librarything.com
+hypothesis hypothes.is
+wykop wykop.pl
+draugiemdotlv draugiem.lv
+farcaster farcaster.xyz
+taxbuzz taxbuzz.com
+vrchat vrchat.com
+teamspeak teamspeak.com
+livechat livechat.com
+chatwoot chatwoot.com
+helpdesk helpdesk.com
+
+# Mail, passwords and privacy
+proton proton.me
+protonmail mail.proton.me protonmail.com
+protonvpn protonvpn.com
+protoncalendar calendar.proton.me
+protondrive drive.proton.me
+tuta tuta.com tutanota.com
+gmx gmx.net gmx.com gmx.de gmx.at gmx.ch
+maildotru mail.ru
+mailbox mailbox.org
+hey hey.com
+zoho zoho.com zoho.eu zoho.in
+simplelogin simplelogin.io
+addydotio addy.io
+1password 1password.com 1password.eu 1password.ca
+bitwarden bitwarden.com bitwarden.eu
+dashlane dashlane.com
+lastpass lastpass.com
+keeper keepersecurity.com keepersecurity.eu
+enpass enpass.io
+passbolt passbolt.com
+keybase keybase.io
+okta okta.com
+auth0 auth0.com
+yubico yubico.com
+2fas 2fas.com
+nordvpn nordvpn.com nordaccount.com
+expressvpn expressvpn.com
+mullvad mullvad.net
+surfshark surfshark.com
+privateinternetaccess privateinternetaccess.com
+norton norton.com
+mcafee mcafee.com
+avast avast.com
+avira avira.com
+bitdefender bitdefender.com
+kaspersky kaspersky.com
+malwarebytes malwarebytes.com
+trendmicro trendmicro.com
+adguard adguard.com
+duckduckgo duckduckgo.com
+ecosia ecosia.org
+qwant qwant.com
+swisscows swisscows.com
+kagi kagi.com
+brave brave.com
+opera opera.com
+torproject torproject.org
+nextdns nextdns.io
+quad9 quad9.net
+tailscale tailscale.com
+zerotier zerotier.com
+grammarly grammarly.com
+ghostery ghostery.com
+simplex simplex.chat
+startpage startpage.com
+mojeek mojeek.com
+metager metager.org metager.de
+adblock getadblock.com
+adblockplus adblockplus.org
+trustedshops trustedshops.com trustedshops.de
+securityscorecard securityscorecard.com
+fortinet fortinet.com
+paloaltonetworks paloaltonetworks.com
+sonicwall sonicwall.com
+qualys qualys.com
+snyk snyk.io
+opsgenie opsgenie.com
+clerk clerk.com
+fusionauth fusionauth.io
+authentik goauthentik.io
+intigriti intigriti.com
+rootme root-me.org
+cyberdefenders cyberdefenders.org
+virustotal virustotal.com
+isc2 isc2.org
+comptia comptia.org
+credly credly.com
+
+# Storage, notes and office
+dropbox dropbox.com
+box box.com
+mega mega.nz mega.io
+mediafire mediafire.com
+wetransfer wetransfer.com
+backblaze backblaze.com
+nextcloud nextcloud.com
+owncloud owncloud.com
+tresorit tresorit.com
+filen filen.io
+ente ente.io ente.com
+evernote evernote.com
+notion notion.so notion.com
+obsidian obsidian.md
+notesnook notesnook.com
+simplenote simplenote.com
+todoist todoist.com
+ticktick ticktick.com dida365.com
+trello trello.com
+asana asana.com
+clickup clickup.com
+basecamp basecamp.com
+airtable airtable.com
+coda coda.io
+miro miro.com
+figma figma.com
+sketch sketch.com
+framer framer.com
+excalidraw excalidraw.com
+overleaf overleaf.com
+zoom zoom.us zoom.com
+calendly calendly.com
+caldotcom cal.com
+surveymonkey surveymonkey.com
+typeform typeform.com
+limesurvey limesurvey.org
+teamviewer teamviewer.com
+anydesk anydesk.com
+rustdesk rustdesk.com
+loom loom.com
+prezi prezi.com
+slideshare slideshare.net
+issuu issuu.com
+padlet padlet.com
+ifttt ifttt.com ifttt.ai
+zapier zapier.com
+make make.com
+n8n n8n.io
+toggl toggl.com
+clockify clockify.me
+readdotcv read.cv
+instapaper instapaper.com
+pinboard pinboard.in
+feedly feedly.com
+flipboard flipboard.com
+inoreader inoreader.com
+wolfram wolfram.com
+convertio convertio.co
+ilovepdf ilovepdf.com
+affine affine.pro
+anytype anytype.io
+logseq logseq.com
+roamresearch roamresearch.com
+milanote milanote.com
+hackmd hackmd.io
+onlyoffice onlyoffice.com
+linear linear.app
+shortcut shortcut.com
+plane plane.so
+akiflow akiflow.com
+clubforce clubforce.com
+sessionize sessionize.com
+statuspage statuspage.io
+baserow baserow.io
+retool retool.com
+appsmith appsmith.com
+budibase budibase.com
+lucid lucid.app lucid.co
+eraser eraser.io
+picsart picsart.com
+pixlr pixlr.com
+photopea photopea.com
+iconfinder iconfinder.com
+icons8 icons8.com
+fontawesome fontawesome.com
+nounproject thenounproject.com
+depositphotos depositphotos.com
+dreamstime dreamstime.com
+envato envato.com
+sketchfab sketchfab.com
+sketchup sketchup.com
+turbosquid turbosquid.com
+thangs thangs.com
+tinkercad tinkercad.com
+autodesk autodesk.com
+veed veed.io
+vyond vyond.com
+streamlabs streamlabs.com
+elgato elgato.com
+deepgram deepgram.com
+loops loops.so
+gotomeeting goto.com
+jitsi jitsi.org
+autentique autentique.com.br
+fillout fillout.com
+formspree formspree.io
+formstack formstack.com
+qualtrics qualtrics.com
+staffbase staffbase.com
+deepnote deepnote.com
+
+# Development and hosting
+github github.com
+bitbucket bitbucket.org
+codeberg codeberg.org
+gitea gitea.com gitea.io
+sourceforge sourceforge.net
+sourcehut sr.ht
+atlassian atlassian.com
+jira jira.com
+jetbrains jetbrains.com
+stackoverflow stackoverflow.com stackoverflow.co
+stackexchange stackexchange.com
+serverfault serverfault.com
+superuser superuser.com
+docker docker.com
+pypi pypi.org
+nuget nuget.org
+rubygems rubygems.org
+hackerone hackerone.com
+bugcrowd bugcrowd.com
+hackthebox hackthebox.com hackthebox.eu
+tryhackme tryhackme.com
+leetcode leetcode.com
+hackerrank hackerrank.com
+hackerearth hackerearth.com
+codewars codewars.com
+codeforces codeforces.com
+codesandbox codesandbox.io
+replit replit.com
+stackblitz stackblitz.com
+jsfiddle jsfiddle.net
+glitch glitch.com
+gitpod gitpod.io
+devdotto dev.to
+hashnode hashnode.com
+ycombinator ycombinator.com
+producthunt producthunt.com
+digitalocean digitalocean.com
+hetzner hetzner.com hetzner.de hetzner.cloud
+ovh ovh.com ovhcloud.com
+akamai akamai.com
+vultr vultr.com
+scaleway scaleway.com
+upcloud upcloud.com
+contabo contabo.com
+infomaniak infomaniak.com
+alibabacloud alibabacloud.com aliyun.com
+netlify netlify.com
+vercel vercel.com
+render render.com
+railway railway.app railway.com
+flydotio fly.io
+supabase supabase.com
+planetscale planetscale.com
+neon neon.tech neon.com
+mongodb mongodb.com
+redis redis.io redis.com
+elastic elastic.co
+snowflake snowflake.com
+databricks databricks.com
+grafana grafana.com
+datadog datadoghq.com datadoghq.eu
+newrelic newrelic.com
+sentry sentry.io
+pagerduty pagerduty.com
+splunk splunk.com
+postman postman.com
+circleci circleci.com
+travisci travis-ci.com
+namecheap namecheap.com
+godaddy godaddy.com
+gandi gandi.net
+porkbun porkbun.com
+namesilo namesilo.com
+hostinger hostinger.com
+ionos ionos.com ionos.de ionos.co.uk ionos.fr ionos.es ionos.it ionos.ca 1and1.com
+1and1 1und1.de
+cpanel cpanel.net
+expo expo.dev
+algolia algolia.com
+mapbox mapbox.com
+cloudinary cloudinary.com
+launchpad launchpad.net
+ubuntu ubuntu.com
+redhat redhat.com
+suse suse.com
+archlinux archlinux.org
+linuxfoundation linuxfoundation.org
+raspberrypi raspberrypi.com raspberrypi.org
+arduino arduino.cc
+homeassistant home-assistant.io nabucasa.com
+unrealengine unrealengine.com
+hackster hackster.io
+thingiverse thingiverse.com
+printables printables.com
+bambulab bambulab.com
+wakatime wakatime.com
+crowdin crowdin.com
+transifex transifex.com
+readthedocs readthedocs.org readthedocs.com
+eclipseide eclipse.org
+qt qt.io
+aircall aircall.io
+appveyor appveyor.com
+appwrite appwrite.io
+appsignal appsignal.com
+bitrise bitrise.io
+buildkite buildkite.com
+bunnydotnet bunny.net
+cloudways cloudways.com
+cloudsmith cloudsmith.com cloudsmith.io
+codacy codacy.com
+codecov codecov.io
+codeclimate codeclimate.com
+codefactor codefactor.io
+codemagic codemagic.io
+codesignal codesignal.com
+codechef codechef.com
+codeproject codeproject.com
+codingame codingame.com
+coderabbit coderabbit.ai
+geeksforgeeks geeksforgeeks.org
+theodinproject theodinproject.com
+frontendmentor frontendmentor.io
+scrimba scrimba.com
+egghead egghead.io
+platzi platzi.com
+educative educative.io
+treehouse teamtreehouse.com
+hyperskill hyperskill.org
+adventofcode adventofcode.com
+devpost devpost.com
+gitee gitee.com
+gitcode gitcode.com
+gitkraken gitkraken.com
+sourcetree sourcetreeapp.com
+contentful contentful.com
+storyblok storyblok.com
+prismic prismic.io
+datocms datocms.com
+strapi strapi.io
+craftcms craftcms.com
+umbraco umbraco.com
+typo3 typo3.org typo3.com
+joomla joomla.org
+drupal drupal.org
+kinsta kinsta.com
+wpengine wpengine.com
+wprocket wp-rocket.me
+laravel laravel.com
+denodeploy deno.com
+koyeb koyeb.com
+fugacloud fuga.cloud
+gcore gcore.com
+civo civo.com
+exoscale exoscale.com
+alwaysdata alwaysdata.com
+infinityfree infinityfree.com
+pythonanywhere www.pythonanywhere.com
+hashicorp hashicorp.com
+terraform app.terraform.io
+pulumi pulumi.com
+clickhouse clickhouse.com
+cockroachlabs cockroachlabs.com
+couchbase couchbase.com
+influxdb influxdata.com
+timescale timescale.com
+singlestore singlestore.com
+upstash upstash.com
+turso turso.tech
+convex convex.dev
+neo4j neo4j.com
+pusher pusher.com
+mailgun mailgun.com
+mailtrap mailtrap.io
+resend resend.com
+sparkpost sparkpost.com
+minutemailer minutemailer.com
+campaignmonitor campaignmonitor.com
+listmonk listmonk.app
+posthog posthog.com
+mixpanel mixpanel.com
+plausibleanalytics plausible.io
+fathom usefathom.com
+simpleanalytics simpleanalytics.com
+matomo matomo.org
+honeybadger honeybadger.io
+rollbar rollbar.com
+betterstack betterstack.com
+pingdom pingdom.com
+statuspal statuspal.io
+dynatrace dynatrace.com
+sumologic sumologic.com
+graylog graylog.org
+logmein logmein.com
+keycdn keycdn.com
+jsdelivr jsdelivr.com
+fastly fastly.com
+ngrok ngrok.com
+jfrog jfrog.com jfrog.io
+sonarqubecloud sonarcloud.io
+saucelabs saucelabs.com
+percy percy.io
+chromatic chromatic.com
+insomnia insomnia.rest
+hoppscotch hoppscotch.io
+kong konghq.com
+testin testin.cn
+expertsexchange experts-exchange.com
+sitepoint sitepoint.com
+smashingmagazine smashingmagazine.com
+cssdesignawards cssdesignawards.com
+awwwards awwwards.com
+dailydotdev daily.dev
+hackclub hackclub.com
+indiehackers indiehackers.com
+wantedly wantedly.com
+qiita qiita.com
+zenn zenn.dev
+csdn csdn.net
+juejin juejin.cn
+habr habr.com
+nutanix nutanix.com
+f5 f5.com
+cisco cisco.com
+vmware vmware.com
+citrix citrix.com
+junipernetworks juniper.net
+proxmox proxmox.com
+unraid unraid.net
+qlik qlik.com
+dataiku dataiku.com
+cloudera cloudera.com
+esri esri.com
+arcgis arcgis.com
+carto carto.com
+maptiler maptiler.com
+mapillary mapillary.com
+stmicroelectronics st.com
+qualcomm qualcomm.com
+nordicsemiconductor nordicsemi.com
+espressif espressif.com
+adafruit adafruit.com
+sparkfun sparkfun.com
+digikeyelectronics digikey.com digikey.de digikey.co.uk
+tindie tindie.com
+creality creality.com
+elegoo elegoo.com
+anycubic anycubic.com
+flathub flathub.org
+opensuse opensuse.org
+tryitonline tio.run
+wolframlanguage wolframcloud.com
+w3schools w3schools.com
+
+# AI
+claude claude.ai claude.com
+anthropic anthropic.com
+perplexity perplexity.ai
+mistralai mistral.ai
+huggingface huggingface.co
+deepseek deepseek.com
+deepl deepl.com
+ollama ollama.com
+openrouter openrouter.ai
+elevenlabs elevenlabs.io
+suno suno.com
+replicate replicate.com
+cursor cursor.com
+poe poe.com
+weightsandbiases wandb.ai wandb.com
+deepmind deepmind.google deepmind.com
+langchain langchain.com
+windsurf windsurf.com
+v0 v0.dev v0.app
+modal modal.com
+lmstudio lmstudio.ai
+kimi kimi.com
+qwen qwen.ai
+coze coze.com
+roboflow roboflow.com
+warp warp.dev
+trae trae.ai
+aidungeon aidungeon.com
+
+# Websites, marketing and business
+wordpress wordpress.com wordpress.org
+wix wix.com
+webflow webflow.com
+ghost ghost.org
+bigcommerce bigcommerce.com
+bigcartel bigcartel.com
+gumroad gumroad.com
+lemonsqueezy lemonsqueezy.com
+etsy etsy.com
+mailchimp mailchimp.com
+brevo brevo.com
+hubspot hubspot.com
+zendesk zendesk.com
+intercom intercom.com intercom.io
+buffer buffer.com
+hootsuite hootsuite.com
+hotjar hotjar.com
+semrush semrush.com
+similarweb similarweb.com
+trustpilot trustpilot.com
+yelp yelp.com
+tripadvisor tripadvisor.com tripadvisor.co.uk tripadvisor.de tripadvisor.fr tripadvisor.it tripadvisor.es
+glassdoor glassdoor.com glassdoor.co.uk glassdoor.de
+indeed indeed.com
+upwork upwork.com
+fiverr fiverr.com
+freelancer freelancer.com
+toptal toptal.com
+99designs 99designs.com
+wellfound wellfound.com
+greenhouse greenhouse.io greenhouse.com
+gusto gusto.com
+quickbooks quickbooks.intuit.com quickbooks.com
+intuit intuit.com
+xero xero.com
+sage sage.com
+expensify expensify.com
+odoo odoo.com
+sap sap.com
+datev datev.de
+personio personio.com personio.de
+crunchbase crunchbase.com
+bitly bitly.com bit.ly
+buymeacoffee buymeacoffee.com
+kofi ko-fi.com
+kickstarter kickstarter.com
+gofundme gofundme.com
+liberapay liberapay.com
+opencollective opencollective.com
+onlyfans onlyfans.com
+accenture accenture.com
+infosys infosys.com
+wipro wipro.com
+boehringeringelheim boehringer-ingelheim.com
+odysee odysee.com
+paddle paddle.com
+braintree braintreepayments.com
+revenuecat revenuecat.com
+sellfy sellfy.com
+payhip payhip.com
+cafepress cafepress.com
+customink customink.com
+moo moo.com
+shopware shopware.com
+prestashop prestashop.com
+vtex vtex.com
+boosty boosty.to
+afdian afdian.com
+everydotorg every.org
+justgiving justgiving.com
+buysellads buysellads.com
+adroll adroll.com
+quantcast quantcast.com
+clarifai clarifai.com
+helpscout helpscout.com
+uservoice uservoice.com
+kentico kentico.com
+sitecore sitecore.com
+rezgo rezgo.com
+fareharbor fareharbor.com
+tickettailor tickettailor.com
+invoiceninja invoiceninja.com
+kashflow kashflow.com
+fyle fylehq.com
+welcometothejungle welcometothejungle.com
+monster monster.com monster.de monster.co.uk
+freelancermap freelancermap.de freelancermap.com
+homeadvisor homeadvisor.com
+homify homify.com
+thumbtack thumbtack.com
+wheniwork wheniwork.com
+teal tealhq.com
+tietoevry tietoevry.com
+siemens siemens.com
+bosch bosch.com bosch.de
+schneiderelectric se.com
+hitachi hitachi.com
+caterpillar cat.com
+johndeere deere.com
+generalelectric ge.com
+3m 3m.com
+rotaryinternational rotary.org
+
+# Money
+paypal paypal.com paypal.me
+venmo venmo.com
+cashapp cash.app
+stripe stripe.com
+square squareup.com
+klarna klarna.com
+afterpay afterpay.com
+wise wise.com transferwise.com
+revolut revolut.com
+n26 n26.com
+monzo monzo.com
+starlingbank starlingbank.com
+bunq bunq.com
+payoneer payoneer.com
+westernunion westernunion.com
+moneygram moneygram.com
+adyen adyen.com
+sumup sumup.com
+zelle zellepay.com zelle.com
+visa visa.com
+americanexpress americanexpress.com
+discover discover.com
+dinersclub dinersclub.com
+bankofamerica bankofamerica.com
+wellsfargo wellsfargo.com
+chase chase.com
+goldmansachs goldmansachs.com marcus.com
+barclays barclays.co.uk barclays.com home.barclays
+deutschebank deutsche-bank.de db.com
+commerzbank commerzbank.de commerzbank.com
+caixabank caixabank.es caixabank.com
+nubank nubank.com.br nu.com.mx
+mercadopago mercadopago.com mercadopago.com.br mercadopago.com.ar mercadopago.com.mx
+picpay picpay.com
+hdfcbank hdfcbank.com hdfc.bank.in
+icicibank icicibank.com icici.bank.in
+axisbank axisbank.com axis.bank.in
+paytm paytm.com
+phonepe phonepe.com
+razorpay razorpay.com
+robinhood robinhood.com
+coinbase coinbase.com
+binance binance.com binance.us
+kucoin kucoin.com
+okx okx.com
+blockchaindotcom blockchain.com
+trezor trezor.io
+coinmarketcap coinmarketcap.com
+tradingview tradingview.com
+opensea opensea.io
+alipay alipay.com
+pagseguro pagbank.com.br
+jcb jcb.co.jp global.jcb
+paysafe paysafe.com paysafecard.com
+qiwi qiwi.com
+webmoney webmoney.com wmtransfer.com
+vivawallet viva.com
+fineco finecobank.com
+thurgauerkantonalbank tkb.ch
+barmenia barmenia.de
+aib aib.ie
+kueski kueski.com
+conekta conekta.com
+zerodha zerodha.com
+wazirx wazirx.com
+zebpay zebpay.com
+fantom fantom.foundation
+walletconnect walletconnect.com
+uphold uphold.com
+nicehash nicehash.com
+youhodler youhodler.com
+rarible rarible.com
+ethereum ethereum.org
+brex brex.com
+payback payback.de
+fampay famapp.in
+instatus instatus.com
+statista statista.com
+zaim zaim.net
+
+# Shopping and food
+ebay ebay.com ebay.co.uk ebay.de ebay.fr ebay.it ebay.es ebay.ca ebay.com.au ebay.at ebay.ch ebay.ie ebay.nl ebay.pl ebay.be
+target target.com
+macys macys.com
+samsclub samsclub.com
+newegg newegg.com newegg.ca
+ikea ikea.com
+houzz houzz.com
+instacart instacart.com
+aliexpress aliexpress.com aliexpress.us
+alibabadotcom alibaba.com
+taobao taobao.com
+shopee shopee.com shopee.sg shopee.com.my shopee.co.id shopee.ph shopee.co.th shopee.vn shopee.tw shopee.com.br
+allegro allegro.pl
+otto otto.de
+zalando zalando.com zalando.de zalando.co.uk zalando.fr zalando.it zalando.es zalando.nl zalando.pl zalando.at zalando.ch zalando.be zalando.se
+mediamarkt mediamarkt.de mediamarkt.es mediamarkt.nl mediamarkt.pl mediamarkt.at mediamarkt.be mediamarkt.ch
+lidl lidl.com lidl.de lidl.co.uk lidl.fr lidl.es lidl.it lidl.nl lidl.pl
+kaufland kaufland.de
+edeka edeka.de
+rewe rewe.de
+rossmann rossmann.de
+carrefour carrefour.fr carrefour.es carrefour.it carrefour.com
+auchan auchan.fr
+leroymerlin leroymerlin.fr leroymerlin.es leroymerlin.it
+albertheijn ah.nl ah.be
+tesco tesco.com
+asda asda.com
+morrisons morrisons.com
+argos argos.co.uk
+boots boots.com
+wish wish.com
+groupon groupon.com groupon.co.uk
+vinted vinted.com vinted.fr vinted.de vinted.co.uk vinted.es vinted.it vinted.nl vinted.pl vinted.be
+gumtree gumtree.com gumtree.com.au
+kleinanzeigen kleinanzeigen.de
+stockx stockx.com
+farfetch farfetch.com
+nike nike.com
+adidas adidas.com adidas.co.uk adidas.de
+puma puma.com
+newbalance newbalance.com
+thenorthface thenorthface.com
+underarmour underarmour.com
+uniqlo uniqlo.com
+zara zara.com
+handm hm.com
+redbubble redbubble.com
+spreadshirt spreadshirt.com spreadshirt.de
+teepublic teepublic.com
+doordash doordash.com
+ubereats ubereats.com
+uber uber.com
+lyft lyft.com
+grab grab.com
+justeat just-eat.co.uk just-eat.com
+deliveroo deliveroo.co.uk deliveroo.com deliveroo.fr deliveroo.it
+foodpanda foodpanda.com
+glovo glovoapp.com
+swiggy swiggy.com
+zomato zomato.com
+hellofresh hellofresh.com hellofresh.de hellofresh.co.uk
+mcdonalds mcdonalds.com
+burgerking burgerking.com bk.com burgerking.de
+kfc kfc.com kfc.co.uk
+tacobell tacobell.com
+untappd untappd.com
+ifood ifood.com.br
+aldinord aldi-nord.de
+aldisud aldi-sued.de
+netto netto-online.de
+penny penny.de
+continente continente.pt
+intermarche intermarche.com
+monoprix monoprix.fr
+franprix franprix.fr
+edotleclerc e.leclerc e-leclerc.com
+picardsurgeles picard.fr
+grandfrais grandfrais.com
+darty darty.com
+fnac fnac.com
+saturn saturn.de
+galaxus galaxus.de galaxus.ch
+voelkner voelkner.de
+coop coop.co.uk
+picnic picnic.app
+cardmarket cardmarket.com
+craftsman craftsman.com
+bukalapak bukalapak.com
+blibli blibli.com
+hepsiemlak hepsiemlak.com
+sahibinden sahibinden.com
+bigbasket bigbasket.com
+chedraui chedraui.com.mx
+soriana soriana.com
+aiqfome aiqfome.com
+postmates postmates.com
+gojek gojek.com
+tabelog tabelog.com
+tablecheck tablecheck.com
+dazhongdianping dianping.com
+petsathome petsathome.com
+hungryjacks hungryjacks.com.au
+airtransat airtransat.com
+fila fila.com
+reebok reebok.com
+jordan jordan.com
+hellyhansen hellyhansen.com
+crayon crayon.com
+fritz fritz.com
+wemo wemo.com
+bata bata.com
+sartorius sartorius.com
+jbl jbl.com
+bookalope bookalope.net
+trove trove.nla.gov.au
+cocacola coca-cola.com
+redbull redbull.com
+
+# Travel and delivery
+airbnb airbnb.com airbnb.co.uk airbnb.de airbnb.fr airbnb.es airbnb.it airbnb.ca airbnb.com.au
+bookingdotcom booking.com
+expedia expedia.com expedia.co.uk expedia.de expedia.ca
+hotelsdotcom hotels.com
+trivago trivago.com trivago.de
+tripdotcom trip.com
+marriott marriott.com
+hilton hilton.com
+americanairlines aa.com
+unitedairlines united.com
+delta delta.com
+southwestairlines southwest.com
+jetblue jetblue.com
+aircanada aircanada.com
+britishairways britishairways.com ba.com
+airfrance airfrance.com airfrance.fr
+klm klm.com klm.nl
+lufthansa lufthansa.com
+easyjet easyjet.com
+ryanair ryanair.com
+wizzair wizzair.com
+iberia iberia.com
+emirates emirates.com
+etihadairways etihad.com
+qatarairways qatarairways.com
+turkishairlines turkishairlines.com
+singaporeairlines singaporeair.com
+qantas qantas.com
+airindia airindia.com
+indigo goindigo.in
+japanairlines jal.com jal.co.jp
+ana ana.co.jp
+airchina airchina.com airchina.com.cn
+aeromexico aeromexico.com
+copaairlines copaair.com
+deutschebahn bahn.de bahn.com
+sncf sncf.com sncf-connect.com
+nederlandsespoorwegen ns.nl
+transportforlondon tfl.gov.uk
+mta mta.info
+bvg bvg.de
+flightaware flightaware.com
+fedex fedex.com
+ups ups.com
+usps usps.com
+dhl dhl.com dhl.de
+dpd dpd.com dpd.co.uk dpd.de
+deutschepost deutschepost.de
+tomtom tomtom.com
+airasia airasia.com
+airserbia airserbia.com
+aeroflot aeroflot.ru
+akasaair akasaair.com
+chinaeasternairlines ceair.com
+chinasouthernairlines csair.com
+ethiopianairlines ethiopianairlines.com
+lionair lionair.co.id
+lotpolishairlines lot.com
+norwegian norwegian.com norwegian.no
+pegasusairlines flypgs.com
+s7airlines s7.ru
+silverairways silverairways.com
+tarom tarom.ro
+virginatlantic virginatlantic.com
+ritzcarlton ritzcarlton.com
+oyo oyorooms.com
+klook klook.com
+nextbike nextbike.net
+transportforireland transportforireland.ie
+iledefrancemobilites iledefrance-mobilites.fr
+metrodeparis ratp.fr
+metrodemadrid metromadrid.es
+karlsruherverkehrsverbund kvv.de
+chinarailway 12306.cn
+aftership aftership.com
+trailforks trailforks.com
+what3words what3words.com
+yr yr.no
+accuweather accuweather.com
+theweatherchannel weather.com
+here here.com
+organicmaps organicmaps.app
+inductiveautomation inductiveautomation.com
+
+# Video, music, books and news
+netflix netflix.com
+hbo hbo.com hbomax.com max.com
+paramountplus paramountplus.com
+crunchyroll crunchyroll.com
+jellyfin jellyfin.org
+emby emby.media
+tubi tubitv.com
+dazn dazn.com
+vimeo vimeo.com
+dailymotion dailymotion.com
+twitch twitch.tv
+kick kick.com
+rumble rumble.com
+mubi mubi.com
+starz starz.com
+sky sky.com sky.de
+itvx itv.com
+channel4 channel4.com
+viaplay viaplay.com
+trakt trakt.tv
+letterboxd letterboxd.com
+imdb imdb.com
+themoviedatabase themoviedb.org
+rottentomatoes rottentomatoes.com
+myanimelist myanimelist.net
+anilist anilist.co
+spotify spotify.com
+soundcloud soundcloud.com
+bandcamp bandcamp.com
+deezer deezer.com
+tidal tidal.com
+pandora pandora.com
+audible audible.com audible.co.uk audible.de audible.fr audible.ca audible.com.au
+lastdotfm last.fm
+discogs discogs.com
+musicbrainz musicbrainz.org
+genius genius.com
+mixcloud mixcloud.com
+beatport beatport.com
+iheartradio iheart.com
+pocketcasts pocketcasts.com
+goodreads goodreads.com
+thestorygraph thestorygraph.com
+wattpad wattpad.com
+archiveofourown archiveofourown.org
+rakutenkobo kobo.com kobobooks.com
+webtoon webtoons.com
+internetarchive archive.org
+wikipedia wikipedia.org
+wikimediafoundation wikimedia.org
+newyorktimes nytimes.com
+thewashingtonpost washingtonpost.com
+theguardian theguardian.com
+cnn cnn.com
+nbc nbc.com
+cbs cbs.com
+derspiegel spiegel.de
+theconversation theconversation.com
+theregister theregister.com
+arstechnica arstechnica.com
+ted ted.com
+ticketmaster ticketmaster.com ticketmaster.co.uk ticketmaster.de ticketmaster.ca
+stubhub stubhub.com
+bandsintown bandsintown.com
+songkick songkick.com
+fandango fandango.com
+nba nba.com
+nhl nhl.com
+mlb mlb.com
+f1 formula1.com
+ufc ufc.com
+premierleague premierleague.com
+fifa fifa.com
+antena3 antena3.com
+rte rte.ie
+rtl rtl.de
+zdf zdf.de
+daserste daserste.de
+prosieben prosieben.de
+sat1 sat1.de
+deutschewelle dw.com
+srgssr srgssr.ch
+tv4play tv4play.se
+foxtel foxtel.com.au
+cbc cbc.ca
+showtime sho.com
+fox fox.com
+animalplanet animalplanet.com
+dcentertainment dc.com
+bookmyshow bookmyshow.com
+kinopoisk kinopoisk.ru
+stremio stremio.com
+simkl simkl.com
+tvtime tvtime.com
+kitsu kitsu.app kitsu.io
+mangaupdates mangaupdates.com
+mangacollec mangacollec.com
+shikimori shikimori.one
+floatplane floatplane.com
+nebula nebula.tv
+shazam shazam.com
+napster napster.com
+audiomack audiomack.com
+bandlab bandlab.com
+beatstars beatstars.com
+reverbnation reverbnation.com
+audioboom audioboom.com
+spreaker spreaker.com
+castbox castbox.fm
+podcastindex podcastindex.org
+neteasecloudmusic music.163.com
+albumoftheyear albumoftheyear.org
+1001tracklists 1001tracklists.com
+songoda songoda.com
+traxsource traxsource.com
+steinberg steinberg.net
+bitwig bitwig.com
+distrokid distrokid.com
+radiofrance radiofrance.fr
+lequipe lequipe.fr
+eslgaming eslgaming.com
+trillertv trillertv.com
+newjapanprowrestling njpw1972.com
+wwe wwe.com
+tapas tapas.io
+seatgeek seatgeek.com
+tomorrowland tomorrowland.com
+smoothcomp smoothcomp.com
+thefinals reachthefinals.com
+arxiv arxiv.org
+techcrunch techcrunch.com
+cnet cnet.com
+theirishtimes irishtimes.com
+gamedeveloper gamedeveloper.com
+infoq infoq.com
+billboard billboard.com
+udotsdotnews usnews.com
+opencritic opencritic.com
+metacritic metacritic.com
+
+# Games
+steam steampowered.com steamcommunity.com
+epicgames epicgames.com
+gogdotcom gog.com
+ea ea.com
+ubisoft ubisoft.com ubi.com
+battledotnet battle.net blizzard.com
+activision activision.com callofduty.com
+rockstargames rockstargames.com
+riotgames riotgames.com
+leagueoflegends leagueoflegends.com
+valorant playvalorant.com
+playstation playstation.com
+sony sony.com
+roblox roblox.com
+humblebundle humblebundle.com
+itchdotio itch.io
+gamejolt gamejolt.com
+nexon nexon.com
+modrinth modrinth.com
+curseforge curseforge.com
+bungie bungie.net
+squareenix square-enix.com square-enix-games.com
+sega sega.com
+wegame wegame.com wegame.com.cn
+faceit faceit.com
+chessdotcom chess.com
+lichess lichess.org
+boardgamegeek boardgamegeek.com
+dungeonsanddragons dndbeyond.com
+roll20 roll20.net
+retroachievements retroachievements.org
+mihoyo mihoyo.com
+osu ppy.sh
+gameloft gameloft.com
+g2a g2a.com
+g2g g2g.com
+bohemiainteractive bohemia.net
+cdprojekt cdprojekt.com
+embark embark-studios.com
+paradoxinteractive paradoxinteractive.com
+privatedivision privatedivision.com
+remedyentertainment remedygames.com
+supercell supercell.com
+taketwointeractivesoftware take2games.com
+konami konami.com
+fortnite fortnite.com
+fivem fivem.net
+facepunch facepunch.com
+crewunited crew-united.com
+esea esea.net
+startdotgg start.gg
+steamdb steamdb.info
+igdb igdb.com
+ign ign.com
+pcgamingwiki pcgamingwiki.com
+newgrounds newgrounds.com
+ingress ingress.com
+criticalrole critrole.com
+foundryvirtualtabletop foundryvtt.com
+wikidotgg wiki.gg
+thunderstore thunderstore.io
+spigotmc spigotmc.org
+namemc namemc.com
+builtbybit builtbybit.com
+nzxt nzxt.com
+msibusiness business.msi.com
+coolermaster coolermaster.com
+deepcool deepcool.com
+steelseries steelseries.com
+hyperx hyperx.com
+republicofgamers rog.asus.com
+kingstontechnology kingston.com
+seagate seagate.com
+epson epson.com
+insta360 insta360.com
+blackmagicdesign blackmagicdesign.com
+wacom wacom.com
+sennheiser sennheiser.com sennheiser-hearing.com
+audiotechnica audio-technica.com
+yamahacorporation yamaha.com
+toshiba toshiba.com
+supermicro supermicro.com
+celestron celestron.com
+
+# Devices, phone and home
+samsung samsung.com
+lg lg.com
+hp hp.com
+dell dell.com
+lenovo lenovo.com
+acer acer.com
+asus asus.com
+msi msi.com
+intel intel.com
+amd amd.com
+nvidia nvidia.com
+corsair corsair.com
+razer razer.com
+huawei huawei.com
+xiaomi xiaomi.com mi.com
+oneplus oneplus.com
+oppo oppo.com
+fairphone fairphone.com
+garmin garmin.com
+sonos sonos.com
+bose bose.com
+philipshue philips-hue.com
+irobot irobot.com
+ring ring.com
+arlo arlo.com
+ubiquiti ui.com ubnt.com
+tplink tp-link.com tplinkcloud.com
+netgear netgear.com
+keenetic keenetic.com
+qnap qnap.com
+dji dji.com
+ecovacs ecovacs.com
+tado tado.com
+shelly shelly.cloud shelly.com
+verizon verizon.com
+atandt att.com
+vodafone vodafone.com vodafone.de vodafone.co.uk vodafone.it vodafone.es
+o2 o2.co.uk o2online.de o2.de
+deutschetelekom telekom.de telekom.com
+orange orange.fr orange.com orange.es
+telefonica telefonica.com
+movistar movistar.es movistar.com
+airtel airtel.in airtel.com
+jio jio.com
+meizu meizu.com
+vivo vivo.com
+honor honor.com
+nokia nokia.com
+motorola motorola.com
+htc htc.com
+blackberry blackberry.com
+alienware alienware.com
+oculus oculus.com
+wyze wyze.com
+lifx lifx.com
+imou imoulife.com
+vivint vivint.com
+smartthings smartthings.com
+twinkly twinkly.com
+fing fing.com
+firewalla firewalla.com
+mikrotik mikrotik.com
+delonghi delonghi.com
+husqvarna husqvarna.com
+victronenergy victronenergy.com
+nationalgrid nationalgrid.com nationalgridus.com
+virginmedia virginmedia.com
+telenor telenor.com telenor.no
+ericsson ericsson.com
+shell shell.com
+maytag maytag.com
+bitcomet bitcomet.com
+
+# Cars
+tesla tesla.com
+bmw bmw.com bmw.de bmwusa.com
+audi audi.com audi.de audiusa.com
+volkswagen volkswagen.com volkswagen.de vw.com
+porsche porsche.com
+ford ford.com ford.co.uk ford.de
+chevrolet chevrolet.com
+cadillac cadillac.com
+generalmotors gm.com
+honda honda.com
+hyundai hyundai.com hyundaiusa.com
+kia kia.com
+nissan nissanusa.com nissan-global.com
+mazda mazda.com mazdausa.com
+subaru subaru.com
+volvo volvocars.com
+polestar polestar.com
+renault renault.com renault.fr
+peugeot peugeot.com peugeot.fr
+skoda skoda-auto.com
+seat seat.com seat.es
+autozone autozone.com
+acura acura.com
+infiniti infiniti.com infinitiusa.com
+chrysler chrysler.com
+jeep jeep.com
+ram ramtrucks.com
+citroen citroen.com citroen.fr
+dacia dacia.com dacia.fr
+opel opel.de opel.com
+vauxhall vauxhall.co.uk
+fiat fiat.com
+mini mini.com miniusa.com
+mitsubishi mitsubishi-motors.com
+suzuki suzuki.com
+smart smart.com
+ferrari ferrari.com
+lamborghini lamborghini.com
+maserati maserati.com
+bentley bentleymotors.com
+astonmartin astonmartin.com
+mclaren mclaren.com
+rollsroyce rolls-royce.com rolls-roycemotorcars.com
+ducati ducati.com
+ktm ktm.com
+scania scania.com
+mahindra mahindra.com
+kyocera kyocera.com
+
+# Health, home and learning
+strava strava.com
+peloton onepeloton.com
+alltrails alltrails.com
+komoot komoot.com komoot.de
+headspace headspace.com
+zillow zillow.com
+duolingo duolingo.com
+coursera coursera.org
+udemy udemy.com
+edx edx.org
+udacity udacity.com
+khanacademy khanacademy.org
+codecademy codecademy.com
+pluralsight pluralsight.com
+skillshare skillshare.com
+futurelearn futurelearn.com
+datacamp datacamp.com
+quizlet quizlet.com
+kahoot kahoot.com kahoot.it
+moodle moodle.org moodle.com
+instructure instructure.com
+researchgate researchgate.net
+academia academia.edu
+orcid orcid.org
+ieee ieee.org
+mendeley mendeley.com
+zotero zotero.org
+scratch scratch.mit.edu
+openstreetmap openstreetmap.org
+changedetection changedetection.io
+nasa nasa.gov
+runkeeper runkeeper.com
+hevy hevyapp.com hevy.com
+trainerroad trainerroad.com
+rescuetime rescuetime.com
+abbott abbott.com
+abbvie abbvie.com
+merck merck.com
+greatlearning mygreatlearning.com
+byjus byjus.com
+unacademy unacademy.com
+crehana crehana.com
+interactiondesignfoundation interaction-design.org
+365datascience 365datascience.com
+openbadges openbadges.org
+pearson pearson.com
+prepbytes prepbytes.com
+bakalari bakalari.cz
+protocolsdotio protocols.io
+figshare figshare.com
+zenodo zenodo.org
+semanticscholar semanticscholar.org
+scopus scopus.com
+clarivate clarivate.com
+pubmed pubmed.ncbi.nlm.nih.gov
+publons publons.com
+ssrn ssrn.com
+osf osf.io
+alphaxiv alphaxiv.org
+wikidata wikidata.org
+wikimediacommons commons.wikimedia.org
+wikibooks wikibooks.org
+wikiquote wikiquote.org
+wikisource wikisource.org
+wikiversity wikiversity.org
+wikivoyage wikivoyage.org
+creativecommons creativecommons.org
+worldhealthorganization who.int
+unitednations un.org
+europeanunion europa.eu
+ravelry ravelry.com
+instructables instructables.com
+themighty themighty.com
+sefaria sefaria.org
+speedtest speedtest.net
+downdetector downdetector.com
+immich immich.app
+eightsleep eightsleep.com

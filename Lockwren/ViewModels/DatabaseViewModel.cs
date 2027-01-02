@@ -1290,9 +1290,11 @@ public sealed class DatabaseViewModel : ObservableObject
 		if(itemNew != null) SelectedEntry = itemNew;
 	}
 
-	/// <summary>An entry's own icon goes with it to another database.</summary>
+	/// <summary>An entry's own icon goes with it to another database, and so
+	/// do those its earlier versions had.</summary>
 	private static void CopyIcon(PwEntry pe, PwDatabase pdFrom, PwDatabase pdTo)
 	{
+		foreach(PwEntry peOld in pe.History) CopyIcon(peOld, pdFrom, pdTo);
 		if(pdFrom == pdTo || pe.CustomIconUuid.Equals(PwUuid.Zero)) return;
 		if(pdTo.GetCustomIconIndex(pe.CustomIconUuid) >= 0) return;
 		int i = pdFrom.GetCustomIconIndex(pe.CustomIconUuid);

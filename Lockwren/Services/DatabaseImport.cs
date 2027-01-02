@@ -96,7 +96,7 @@ public static class DatabaseImport
 		// Custom icons the copied entries and groups use
 		var hsUsed = new HashSet<PwUuid>();
 		pg.TraverseTree(TraversalMethod.PreOrder, g => { hsUsed.Add(g.CustomIconUuid); return true; },
-			e => { hsUsed.Add(e.CustomIconUuid); return true; });
+			e => { hsUsed.Add(e.CustomIconUuid); foreach(PwEntry peOld in e.History) hsUsed.Add(peOld.CustomIconUuid); return true; });
 		pd.RootGroup.AddGroup(pg, true);
 		foreach(PwCustomIcon ci in pdOther.CustomIcons)
 			if(hsUsed.Contains(ci.Uuid) && pd.GetCustomIconIndex(ci.Uuid) < 0) pd.CustomIcons.Add(ci);

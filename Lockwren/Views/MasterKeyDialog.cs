@@ -48,7 +48,7 @@ public static class MasterKeyDialog
 			confirm.PasswordChar = ch;
 			confirm.IsEnabled = show.IsChecked != true; // Visible, so it needn't be typed twice
 		};
-		var strength = new TextBlock { Classes = { "caption" } };
+		var strength = new TextBlock { Classes = { "caption" }, TextWrapping = TextWrapping.Wrap };
 		newPw.TextChanged += (_, _) =>
 		{
 			uint u = PasswordStrength.EstimateBits(newPw.Text);
@@ -161,7 +161,7 @@ public static class MasterKeyDialog
 
 		TextBlock Label(string s) => new TextBlock { Text = s, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
 		var panel = new StackPanel { Margin = new Thickness(24, 24, 24, 0), Spacing = 6 };
-		panel.Children.Add(new TextBlock { Text = T("Change master key"), FontSize = 18, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap });
+		panel.Children.Add(new TextBlock { Text = T("Change master key"), Classes = { "heading" }, TextWrapping = TextWrapping.Wrap });
 		panel.Children.Add(new TextBlock
 		{
 			Text = T("Lockwren saves with the new key straight away; if that save fails, the old key stays. Copies of the file made before now, such as backups or synced copies, still open with the old key."),
@@ -185,9 +185,9 @@ public static class MasterKeyDialog
 		// The error and the buttons stay in sight below the options, which scroll
 		var bottom = new StackPanel { Margin = new Thickness(24, 8, 24, 24), Spacing = 6 };
 		bottom.Children.Add(error);
-		bottom.Children.Add(new StackPanel
+		bottom.Children.Add(new WrapPanel
 		{
-			Orientation = Orientation.Horizontal, Spacing = 8,
+			ItemSpacing = 8, LineSpacing = 8,
 			HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 6, 0, 0),
 			Children = { cancel, ok }
 		});
