@@ -18,6 +18,7 @@ internal static partial class Program
 		await Test("Shared file: edits in the same second and a wrong clock lose nothing", SharedTiesAndClocks);
 		await Test("Shared file: three windows saving at the same moment lose nothing", SharedThreeWindows);
 		await Test("Shared file: a save waits for a live lock, takes over one left by a crash, whatever the clocks say", SharedLocks);
+		await Test("Shared file: a lock that can't be read or removed is waited for, and the save gives up instead of hanging", SharedLockStuck);
 		await Test("Shared file: KeePass saving at the same time, ignoring the lock, loses nothing once Lockwren saves", SharedWithKeePass);
 		await Test("Shared file: what others save shows up by itself, watched or not, and waits for unsaved changes", SharedLiveChanges);
 		await Test("Shared file: saving an entry someone else changed or deleted meanwhile asks first", SharedEditWarning);
@@ -235,6 +236,81 @@ internal static partial class Program
 		Check(sw.Elapsed < TimeSpan.FromSeconds(30), "waited too long for an abandoned lock");
 		Check(Titles(strPath).Contains("After the crash") && !File.Exists(SaveLock.PathFor(strPath)), "not saved after the crash");
 		vm.Close();
+	}
+
+	/// <summary>A lock file that is there but can't be read, because another
+	/// program has it open and doesn't share it, is waited for like a live
+	/// one and never taken over, however long it stays the same: the save
+	/// gives up after a while, says so, and writes nothing. On Windows the
+	/// same goes for an abandoned lock that can't be removed. Neither wait
+	/// keeps the processor busy.</summary>
+	private static async Task SharedLockStuck()
+	{
+		string strPath = Create("lock-stuck");
+		string strLock = SaveLock.PathFor(strPath);
+		DatabaseViewModel vm = OpenVm(strPath);
+		byte[] pbBefore = File.ReadAllBytes(strPath);
+		TimeSpan tStale = SaveLock.StaleAfter, tGiveUp = SaveLock.GiveUpAfter;
+		SaveLock.StaleAfter = TimeSpan.FromSeconds(0.5);
+		SaveLock.GiveUpAfter = TimeSpan.FromSeconds(2.5);
+		Task tSave = Task.CompletedTask;
+		FileStream? fsHeld = null;
+
+		async Task GivesUp(string strWhat)
+		{
+			var p = System.Diagnostics.Process.GetCurrentProcess();
+			TimeSpan tUsed = p.TotalProcessorTime;
+			var sw = System.Diagnostics.Stopwatch.StartNew();
+			tSave = vm.SaveAsync();
+			await Task.WhenAny(tSave, Task.Delay(TimeSpan.FromSeconds(20)));
+			TimeSpan tWaited = sw.Elapsed;
+			p.Refresh();
+			tUsed = p.TotalProcessorTime - tUsed;
+			Check(tSave.IsCompleted, $"still waiting for {strWhat} after {tWaited.TotalSeconds:0} s, with {tUsed.TotalSeconds:0.0} s of processor time used");
+			string strSaid = tSave.Exception?.InnerException is IOException ex ? ex.Message : "nothing: " + tSave.Status;
+			Check(strSaid == Path.GetFileName(strPath) + " is being saved somewhere else. Lockwren will try again in a moment.", $"with {strWhat}, the save said: {strSaid}");
+			Check(tWaited >= TimeSpan.FromSeconds(2), "didn't wait for " + strWhat);
+			Check(tUsed < tWaited / 2, $"kept the processor busy waiting for {strWhat}: {tUsed.TotalSeconds:0.0} s in {tWaited.TotalSeconds:0.0} s");
+			Check(File.Exists(strLock) && pbBefore.AsSpan().SequenceEqual(File.ReadAllBytes(strPath)) && vm.IsModified && vm.SaveError == strSaid,
+				$"took over {strWhat}, or wrote the file");
+		}
+
+		try
+		{
+			WriteLock(strPath, TimeSpan.Zero);
+			AddEntry(vm, "Behind a lock");
+
+			// There, but not to be read
+			fsHeld = new FileStream(strLock, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+			bool bReadable = true;
+			try { new FileStream(strLock, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete).Dispose(); }
+			catch(Exception ex) when(ex is IOException or UnauthorizedAccessException) { bReadable = false; }
+			if(bReadable) throw new SkipException("a file another program holds can still be read here");
+			await GivesUp("a lock that can't be read");
+			fsHeld.Dispose();
+
+			// Readable and long the same, but not to be removed
+			if(OperatingSystem.IsWindows())
+			{
+				fsHeld = new FileStream(strLock, FileMode.Open, FileAccess.Read, FileShare.Read);
+				await GivesUp("an abandoned lock that can't be removed");
+				fsHeld.Dispose();
+			}
+
+			// Let go of: it's abandoned like any other, and the save goes through
+			fsHeld = null;
+			tSave = vm.SaveAsync();
+			await tSave;
+			Check(Titles(strPath).Contains("Behind a lock") && !File.Exists(strLock) && !vm.IsModified && vm.SaveError == null, "not saved once the lock was let go");
+		}
+		finally
+		{
+			fsHeld?.Dispose();
+			try { await Task.WhenAny(tSave, Task.Delay(TimeSpan.FromSeconds(10))); _ = tSave.Exception; } catch(Exception) { }
+			SaveLock.StaleAfter = tStale;
+			SaveLock.GiveUpAfter = tGiveUp;
+			vm.Close();
+		}
 	}
 
 	/// <summary>KeePass and KeePassXC ignore the lock and don't merge: one

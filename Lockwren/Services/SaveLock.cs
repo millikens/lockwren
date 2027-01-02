@@ -19,6 +19,10 @@ namespace Lockwren.Services;
 /// second, and one that hasn't changed for a few seconds, measured here, is
 /// taken as abandoned. No clocks are compared, so a computer with a wrong
 /// clock can't make a live lock look old, or an abandoned one new.
+///
+/// A lock that can't be read is never taken as abandoned, since there is no
+/// telling whether it's still changing. That one, and an abandoned one that
+/// can't be removed, are waited for like a live one, until the save gives up.
 /// </summary>
 public sealed class SaveLock : IDisposable
 {
@@ -49,7 +53,8 @@ public sealed class SaveLock : IDisposable
 	/// <summary>Waits for the lock and takes it; call on a worker thread.
 	/// Null if no lock can be made there (such as a folder that can't be
 	/// written to but the file can): the save goes ahead without one. Throws
-	/// IOException if someone else keeps it for too long.</summary>
+	/// IOException if someone else keeps it for too long, or it stays there
+	/// that long and can't be read or removed.</summary>
 	public static SaveLock? Acquire(string strDatabase)
 	{
 		string strPath = PathFor(strDatabase);
@@ -83,12 +88,25 @@ public sealed class SaveLock : IDisposable
 			}
 
 			// Someone holds it: wait, and watch for it going stale
-			string? strNow = Read(strPath);
-			if(strNow == null) continue; // Gone just now
-			if(strNow != strSeen) { strSeen = strNow; tSeen = sw.Elapsed; }
-			else if(sw.Elapsed - tSeen > StaleAfter) { BreakStale(strPath, strSeen); continue; }
 			if(sw.Elapsed > GiveUpAfter)
 				throw new IOException(T("{0} is being saved somewhere else. Lockwren will try again in a moment.", Path.GetFileName(strDatabase)));
+			string? strNow = Read(strPath);
+			if(strNow == null)
+			{
+				if(!File.Exists(strPath)) continue; // Gone just now
+				// There, but it can't be read: another program has it open and
+				// doesn't share it, or it isn't this user's to read. It's waited
+				// for like a live one, and never taken as abandoned: that takes
+				// seeing it stay the same all the while, so the count starts anew
+				strSeen = null;
+			}
+			else if(strNow != strSeen) { strSeen = strNow; tSeen = sw.Elapsed; }
+			else if(sw.Elapsed - tSeen > StaleAfter)
+			{
+				BreakStale(strPath, strSeen);
+				// Still there: it can't be removed (or was taken just now), and is waited for too
+				if(!File.Exists(strPath)) continue;
+			}
 			Thread.Sleep(Random.Shared.Next(50, 150));
 		}
 	}

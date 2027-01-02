@@ -36,6 +36,14 @@ If Lockwren or the computer stops in the middle of a save, the `.lock` file
 may stay behind. You don't need to do anything: after a few seconds, the
 other copies of Lockwren see that nobody is using it, and carry on.
 
+Sometimes Lockwren can't read the `.lock` file or can't remove it, for
+example because of the shared folder's permissions. Then it can't tell
+whether someone is still saving. It waits for up to a minute, says the
+database is being saved somewhere else, and tries again later. Your changes
+stay in Lockwren meanwhile. If this keeps happening and nobody else is
+saving, delete the `.lock` file yourself, or ask whoever looks after the
+shared folder to do it.
+
 KeePass and other KeePass apps don't know about this file. Lockwren still
 notices when one of them saves at the same moment, and merges that too.
 
