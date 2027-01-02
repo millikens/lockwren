@@ -63,9 +63,9 @@ To make everything bigger, icons too, use your system's display scaling:
 ### Does Lockwren work with Windows' contrast themes?
 
 Yes. With a contrast theme on (**Settings › Accessibility › Contrast
-themes**), Lockwren uses the theme's colours for text, backgrounds, links
-and the selected row. The coloured circles with each entry's first letter
-keep their colours.
+themes**), Lockwren uses the theme's colors for text, backgrounds, links
+and the selected row. The colored circles with each entry's first letter
+keep their colors.
 
 ## Problems
 

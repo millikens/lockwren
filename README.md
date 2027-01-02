@@ -97,7 +97,7 @@ Lockwren 27.1.0 is built on **KeePass 2.62** by Dominik Reichl.
 - Like KeePass, the app uses **no NuGet packages**. The UI toolkit is built
   here from source, with its network code removed. See
   [ThirdParty/README.md](ThirdParty/README.md) for what is bundled, the
-  licences, and the few prebuilt native graphics libraries, with their
+  licenses, and the few prebuilt native graphics libraries, with their
   checksums.
 
 ## What Lockwren adds
@@ -115,8 +115,8 @@ Lockwren 27.1.0 is built on **KeePass 2.62** by Dominik Reichl.
 - Copied passwords are cleared from the clipboard after 12 seconds. On
   Windows they also stay out of clipboard history and cloud clipboard sync,
   and on a Mac they stay off Universal Clipboard.
-- Locks after 5 minutes without input, counting time asleep, and on Windows
-  also when Windows locks or the computer sleeps. Unsaved changes wait
+- Locks after 5 minutes without input, counting time asleep, and also when
+  the computer locks or sleeps. Unsaved changes wait
   behind the lock screen. On Windows and Mac, its windows are also hidden
   from screenshots and screen sharing, and on a Mac other apps can't read
   what's typed into a password box.
@@ -164,8 +164,10 @@ language, with pictures:
 - [Locking and security](https://lockwren.org/guide/locking-and-security.html) ·
   [Importing and exporting](https://lockwren.org/guide/import-export.html) ·
   [Saving and syncing](https://lockwren.org/guide/saving-and-sync.html) ·
-  [Settings](https://lockwren.org/guide/settings.html)
-- [Keyboard shortcuts](https://lockwren.org/guide/keyboard-shortcuts.html) ·
+  [Several databases at once](https://lockwren.org/guide/several-databases.html)
+- [Sharing one database](https://lockwren.org/guide/sharing.html) ·
+  [Settings](https://lockwren.org/guide/settings.html) ·
+  [Keyboard shortcuts](https://lockwren.org/guide/keyboard-shortcuts.html) ·
   [Questions and problems](https://lockwren.org/guide/troubleshooting.html)
 
 You can also read it here on GitHub, in [docs/user-guide](docs/user-guide/README.md).
@@ -255,13 +257,13 @@ dotnet run --project Tools\Lockwren.SampleDb -c Release -- test.kdbx <password>
 | `docs/user-guide/` | | The user guide. Its pictures are made by `dotnet run --project Lockwren.Tests -c Release -- --screenshots=docs\user-guide\images` |
 | `KeePass-2.62/` | | The rest of the original KeePass 2.62 source, kept for reference and not built |
 
-## Licence and credits
+## License and credits
 
 Lockwren is free software under the **GNU General Public License, version 2
-or later**, the same licence as KeePass. See [LICENSE](LICENSE). KeePass's own licence notice is in
+or later**, the same license as KeePass. See [LICENSE](LICENSE). KeePass's own license notice is in
 [KeePass-2.62/Docs/License.txt](KeePass-2.62/Docs/License.txt).
 
 KeePass is Copyright © 2003–2026 Dominik Reichl. Lockwren isn't made or
 endorsed by the KeePass project. It's an independent app built on KeePass's
 open-source library. The bundled third-party code is under MIT, BSD or similar
-licences, listed in [ThirdParty/README.md](ThirdParty/README.md).
+licenses, listed in [ThirdParty/README.md](ThirdParty/README.md).

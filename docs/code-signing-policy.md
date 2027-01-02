@@ -30,7 +30,7 @@ What every release has today:
   so you can check that the file you got is the one that was built.
 - The maintainer checks the draft and publishes it by hand.
 
-Starting with the release after 26.3.0, every file also has a **build
+Starting with 27.1.0, every file also has a **build
 provenance attestation**: a record, signed through GitHub, that says which
 workflow run in this repository built the file, from which version tag. It
 proves where a download came from, not who made it, so it doesn't stop the
