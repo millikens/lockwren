@@ -159,7 +159,7 @@ says so.
    an ID and a selfie.
 2. Reserve the app's name. Done: "Lockwren" was taken, so it's **Lockwren
    Password Manager** (Store ID 9NB09HKF92HL,
-   https://apps.microsoft.com/detail/9NB09HKF92HL once published). Its
+   https://apps.microsoft.com/detail/9NB09HKF92HL, live since January 2027). Its
    **Product identity** values are the defaults at the top of
    `windows/make-msix.ps1`, and the manifest's `DisplayName` is that name.
    Start and the taskbar still say "Lockwren".

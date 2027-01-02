@@ -198,6 +198,10 @@ Lockwren matures.
 
 ## Download
 
+On Windows, Lockwren is in the
+[Microsoft Store](https://apps.microsoft.com/detail/9NB09HKF92HL), which
+updates it for you.
+
 Installers for Windows, macOS and Linux (x64 and arm64) are on
 [lockwren.org](https://lockwren.org) and the
 [Releases page](https://github.com/millikens/lockwren/releases). See
