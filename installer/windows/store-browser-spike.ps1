@@ -18,8 +18,8 @@
     registry       The whole chain from a .reg file, and for information
                    4. where registry writes from the packaged Lockwren land
     update         A later version over this one: does the registration hold?
-    browser        Real browsers (Edge, Firefox, and Chrome if it takes the
-                   test add-on): do they reach Lockwren in the package?
+    browser        Real browsers (Edge, Firefox and Chrome): do they reach
+                   Lockwren in the package, and by which of the three ways?
     finish         Nothing answers once Lockwren is closed; uninstall
 
   Up to the browser step the browser's part is played by
@@ -27,7 +27,8 @@
   browser step starts the browsers themselves, each with a new profile and a
   test add-on made here, which asks for Lockwren's key as KeePassXC-Browser
   does when it starts. Each step prints what it found and adds a line to the
-  run's summary; a "no" to its own question fails the step.
+  run's summary; a "no" to its own question fails the step. The one "no"
+  that was found is only reported: Firefox doesn't start an alias.
   Windows PowerShell 5.1 (the Appx cmdlets need it).
 #>
 param(
@@ -121,8 +122,10 @@ $checkKey = 'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1jzjy1FQQmSEwXZCLwuLflu
 # In Firefox a temporary add-on takes the ID its manifest gives:
 # KeePassXC-Browser's own, which Lockwren's manifest for Firefox allows
 $checkFirefoxId = 'keepassxc-browser@keepassxc.org'
-# A second host name, registered by the step for the proxy outside the
-# package, and one that nothing registers
+# Two more host names, registered by the step: for the copy of the proxy
+# that the packaged Lockwren wrote to its own AppData, and for the proxy
+# outside the package. And one that nothing registers
+$copyHost = 'org.lockwren.check_copy'
 $outsideHost = 'org.lockwren.check_outside'
 $missingHost = 'org.lockwren.check_missing'
 
@@ -174,6 +177,25 @@ function ask(host) {
   await report({ stage: 'done' });
 })();
 '@
+
+# Asked of Firefox itself, not of the add-on: what its own process launcher,
+# the one that starts native messaging hosts, makes of a program
+$launcherScript = @'
+const [path, done] = arguments;
+(async () => {
+  const out = {};
+  try { const s = await IOUtils.stat(path); out.stat = s.type + ', ' + s.size + ' bytes'; } catch (e) { out.stat = String(e); }
+  try {
+    const { Subprocess } = ChromeUtils.importESModule('resource://gre/modules/Subprocess.sys.mjs');
+    const p = await Subprocess.call({ command: path, arguments: [], stderr: 'pipe' });
+    out.call = 'started';
+    try { p.kill(); } catch (e) { }
+  } catch (e) { out.call = String(e); }
+  done(out);
+})();
+'@
+# What it said, by program
+$script:firefoxSays = @{}
 
 function Get-Field($object, [string] $field) {
   if ($null -eq $object) { return $null }
@@ -261,22 +283,62 @@ function Stop-Browser([string] $exe, [string] $profile) {
     Where-Object { $_.CommandLine -and $_.CommandLine.Contains($profile) } |
     ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 }
-# Chrome or Edge with the test extension, in a new profile
-function Test-Chromium([string] $exe, [string[]] $hosts, [string] $mode) {
+# One command over a browser's debugging pipe: JSON ended by a zero byte, each way
+function Send-DebuggingPipe([IO.Stream] $to, [IO.Stream] $from, $message) {
+  $bytes = [Text.Encoding]::UTF8.GetBytes(($message | ConvertTo-Json -Compress -Depth 5) + [char] 0)
+  $to.Write($bytes, 0, $bytes.Length)
+  $to.Flush()
+  $said = New-Object IO.MemoryStream
+  $one = New-Object byte[] 1
+  $until = (Get-Date).AddSeconds(30)
+  while ((Get-Date) -lt $until) {
+    $read = $from.ReadAsync($one, 0, 1)
+    if (-not $read.Wait(30000)) { break }
+    if ($read.Result -le 0) { return 'the browser closed the pipe' }
+    if ($one[0] -ne 0) { $said.WriteByte($one[0]); continue }
+    $text = [Text.Encoding]::UTF8.GetString($said.ToArray())
+    $said.SetLength(0)
+    if ($text -match "`"id`":$($message.id)\b") { return $text }
+  }
+  return 'no answer in 30 s'
+}
+# Chrome or Edge with the test extension, in a new profile. Edge takes an
+# extension named on its command line. Chrome no longer does: it is handed
+# the extension over its debugging pipe (Extensions.loadUnpacked)
+function Test-Chromium([string] $exe, [string[]] $hosts, [bool] $overPipe) {
   $work = Join-Path $env:RUNNER_TEMP "lockwren-browser-check\$([Guid]::NewGuid().ToString('N'))"
   $listener = New-Object Net.Sockets.TcpListener ([Net.IPAddress]::Loopback), 0
   $listener.Start()
+  $toBrowser = $null
+  $fromBrowser = $null
   try {
     New-CheckExtension "$work\extension" $listener.LocalEndpoint.Port $hosts $false
-    $a = @("--user-data-dir=`"$work\profile`"", "--load-extension=`"$work\extension`"",
-      '--disable-features=DisableLoadExtensionCommandLineSwitch', '--no-first-run', '--no-default-browser-check', '--disable-sync')
-    if ($mode) { $a += $mode }
-    $a += 'about:blank'
-    Write-Host "> $exe $a"
-    Start-Process $exe -ArgumentList $a
+    $a = "--user-data-dir=`"$work\profile`" --no-first-run --no-default-browser-check --disable-sync --headless=new"
+    if ($overPipe) {
+      $toBrowser = New-Object IO.Pipes.AnonymousPipeServerStream ([IO.Pipes.PipeDirection]::Out), ([IO.HandleInheritability]::Inheritable)
+      $fromBrowser = New-Object IO.Pipes.AnonymousPipeServerStream ([IO.Pipes.PipeDirection]::In), ([IO.HandleInheritability]::Inheritable)
+      $start = New-Object Diagnostics.ProcessStartInfo $exe
+      $start.Arguments = "--remote-debugging-pipe --remote-debugging-io-pipes=$($toBrowser.GetClientHandleAsString()),$($fromBrowser.GetClientHandleAsString()) --enable-unsafe-extension-debugging $a about:blank"
+      $start.UseShellExecute = $false
+      Write-Host "> $exe $($start.Arguments)"
+      [void] [Diagnostics.Process]::Start($start)
+      $toBrowser.DisposeLocalCopyOfClientHandle()
+      $fromBrowser.DisposeLocalCopyOfClientHandle()
+      $said = try {
+        Send-DebuggingPipe $toBrowser $fromBrowser @{ id = 1; method = 'Extensions.loadUnpacked'; params = @{ path = "$work\extension" } }
+      } catch { "failed: $($_.Exception.Message)" }
+      Write-Host "  asked over the debugging pipe to load the extension: $said"
+      if ($said -notmatch '"result"') { return @() }
+    } else {
+      $a += " --load-extension=`"$work\extension`" --disable-features=DisableLoadExtensionCommandLineSwitch about:blank"
+      Write-Host "> $exe $a"
+      Start-Process $exe -ArgumentList $a
+    }
     return @(Receive-Reports $listener)
   } finally {
     $listener.Stop()
+    if ($toBrowser) { $toBrowser.Dispose() }
+    if ($fromBrowser) { $fromBrowser.Dispose() }
     Stop-Browser $exe "$work\profile"
   }
 }
@@ -306,8 +368,9 @@ function Send-Marionette([IO.Stream] $stream, [int] $id, [string] $command, $par
   $stream.Flush()
   return Read-Marionette $stream
 }
-# Firefox with the test add-on installed as a temporary one, in a new profile
-function Test-Firefox([string] $exe, [string[]] $hosts) {
+# Firefox with the test add-on installed as a temporary one, in a new
+# profile. Afterwards its own process launcher is asked about each program
+function Test-Firefox([string] $exe, [string[]] $hosts, [string[]] $programs) {
   $work = Join-Path $env:RUNNER_TEMP "lockwren-browser-check\$([Guid]::NewGuid().ToString('N'))"
   $profile = "$work\profile"
   New-Item -ItemType Directory -Force $profile | Out-Null
@@ -326,7 +389,9 @@ user_pref("app.update.enabled", false);
     New-CheckExtension "$work\extension" $listener.LocalEndpoint.Port $hosts $true
     $a = @('-marionette', '-no-remote', '-headless', '-profile', "`"$profile`"")
     Write-Host "> $exe $a"
-    Start-Process $exe -ArgumentList $a
+    # Lets the launcher be asked afterwards; the add-on's part doesn't need it
+    $env:MOZ_REMOTE_ALLOW_SYSTEM_ACCESS = '1'
+    try { Start-Process $exe -ArgumentList $a } finally { Remove-Item Env:\MOZ_REMOTE_ALLOW_SYSTEM_ACCESS }
     for ($i = 0; $i -lt 180 -and -not $client; $i++) {
       try { $client = New-Object Net.Sockets.TcpClient('127.0.0.1', $marionette) } catch { Start-Sleep -Milliseconds 500 }
     }
@@ -337,7 +402,20 @@ user_pref("app.update.enabled", false);
     $session = Send-Marionette $stream 1 'WebDriver:NewSession' @{}
     Write-Host "  session: $($session.Substring(0, [Math]::Min(100, $session.Length)))"
     Write-Host "  add-on: $(Send-Marionette $stream 2 'Addon:Install' @{ path = "$work\extension"; temporary = $true })"
-    return @(Receive-Reports $listener)
+    $reports = @(Receive-Reports $listener)
+    try {
+      [void] (Send-Marionette $stream 3 'Marionette:SetContext' @{ value = 'chrome' })
+      $n = 4
+      foreach ($program in $programs) {
+        $said = Send-Marionette $stream $n 'WebDriver:ExecuteAsyncScript' @{ script = $launcherScript; args = @($program); scriptTimeout = 30000 }
+        $n++
+        Write-Host "  Firefox's own launcher, asked about ${program}: $said"
+        $parsed = ConvertFrom-Json $said
+        $value = Get-Field $parsed[3] 'value'
+        if ($value) { $script:firefoxSays[$program] = $value }
+      }
+    } catch { Write-Host "  Firefox's own launcher couldn't be asked: $($_.Exception.Message)" }
+    return $reports
   } catch {
     Write-Host "  Firefox couldn't be driven: $($_.Exception.Message)"
     return @()
@@ -521,17 +599,25 @@ switch ($Step) {
     Write-Host "The manifest the package wrote for Firefox is there: $(Test-Path $firefoxManifest)"
     if (Test-Path $firefoxManifest) { Get-Content -Raw $firefoxManifest | Out-Host }
 
-    # A second host name, whose manifests name the proxy outside the package
+    # Two more host names, registered here: for the copy of the proxy that
+    # the packaged Lockwren wrote to its own AppData, and for the proxy
+    # outside the package
     if (-not (Test-Path $outsideProxy)) {
       New-Item -ItemType Directory -Force (Split-Path $outsideProxy) | Out-Null
       Copy-Item (Join-Path $Stage 'lockwren-proxy.exe') $outsideProxy -Force
     }
-    $outsideChrome = Join-Path $work "${outsideHost}_chrome.json"
-    $outsideFirefox = Join-Path $work "${outsideHost}_firefox.json"
-    $about = @{ name = $outsideHost; description = 'Lockwren, for the browser check'; path = $outsideProxy; type = 'stdio' }
-    [IO.File]::WriteAllText($outsideChrome, (($about + @{ allowed_origins = @($origin) }) | ConvertTo-Json), $utf8)
-    [IO.File]::WriteAllText($outsideFirefox, (($about + @{ allowed_extensions = @($checkFirefoxId) }) | ConvertTo-Json), $utf8)
-    Get-Content -Raw $outsideChrome | Out-Host
+    $copyProxy = Join-Path $privateFolder 'proxy-spike\lockwren-proxy.exe'
+    Write-Host "The copy of the proxy the package wrote is there: $(Test-Path $copyProxy)"
+    $files = @{}
+    foreach ($more in @{ Name = $copyHost; Path = $copyProxy }, @{ Name = $outsideHost; Path = $outsideProxy }) {
+      $about = @{ name = $more.Name; description = 'Lockwren, for the browser check'; path = $more.Path; type = 'stdio' }
+      $chromeFile = Join-Path $work "$($more.Name)_chrome.json"
+      $firefoxFile = Join-Path $work "$($more.Name)_firefox.json"
+      [IO.File]::WriteAllText($chromeFile, (($about + @{ allowed_origins = @($origin) }) | ConvertTo-Json), $utf8)
+      [IO.File]::WriteAllText($firefoxFile, (($about + @{ allowed_extensions = @($checkFirefoxId) }) | ConvertTo-Json), $utf8)
+      $files[$more.Name] = @{ Chrome = $chromeFile; Firefox = $firefoxFile }
+      Get-Content -Raw $chromeFile | Out-Host
+    }
 
     # The registry, written here outside the package as a connector or a
     # .reg file would. Chrome's and Edge's keys for Lockwren's own host name
@@ -544,61 +630,71 @@ switch ($Step) {
       foreach ($vendor in 'Microsoft\Edge', 'Google\Chrome') {
         $root = "Software\$vendor\NativeMessagingHosts"
         if (-not (Test-Path "HKCU:\$root\$hostName")) { Set-HostKey "$root\$hostName" $manifest }
-        Set-HostKey "$root\$outsideHost" $outsideChrome
-        $mine += "$root\$outsideHost"
+        foreach ($more in $copyHost, $outsideHost) {
+          Set-HostKey "$root\$more" ($files[$more].Chrome)
+          $mine += "$root\$more"
+        }
       }
       Set-HostKey "$mozilla\$hostName" $firefoxManifest
-      Set-HostKey "$mozilla\$outsideHost" $outsideFirefox
-      $mine += "$mozilla\$hostName", "$mozilla\$outsideHost"
+      $mine += "$mozilla\$hostName"
+      foreach ($more in $copyHost, $outsideHost) {
+        Set-HostKey "$mozilla\$more" ($files[$more].Firefox)
+        $mine += "$mozilla\$more"
+      }
 
-      $hosts = $hostName, $outsideHost, $missingHost
+      $hosts = $hostName, $copyHost, $outsideHost, $missingHost
       foreach ($browser in @(
-          @{ Name = 'Microsoft Edge'; Exe = (Find-Browser 'Microsoft\Edge\Application\msedge.exe'); Firefox = $false; Counts = $true
-             Via = 'the key the `.reg` file wrote, the manifest the package wrote and the alias' },
-          @{ Name = 'Mozilla Firefox'; Exe = (Find-Browser 'Mozilla Firefox\firefox.exe'); Firefox = $true; Counts = $true
-             Via = 'a key written outside the package, the manifest the package wrote and the alias' },
-          @{ Name = 'Google Chrome'; Exe = (Find-Browser 'Google\Chrome\Application\chrome.exe'); Firefox = $false; Counts = $false
-             Via = 'the key the `.reg` file wrote, the manifest the package wrote and the alias' })) {
+          @{ Name = 'Microsoft Edge'; Exe = (Find-Browser 'Microsoft\Edge\Application\msedge.exe'); Kind = 'switch'; Needed = $true },
+          @{ Name = 'Mozilla Firefox'; Exe = (Find-Browser 'Mozilla Firefox\firefox.exe'); Kind = 'firefox'; Needed = $true },
+          @{ Name = 'Google Chrome'; Exe = (Find-Browser 'Google\Chrome\Application\chrome.exe'); Kind = 'pipe'; Needed = $false })) {
         Write-Host ''
         if (-not $browser.Exe) {
           Say "$($browser.Name) isn't on this runner, so it wasn't checked."
-          if (-not $browser.Firefox -and $browser.Counts) { $problems += "$($browser.Name) isn't installed" }
+          if ($browser.Needed) { $problems += "$($browser.Name) isn't installed" }
           continue
         }
         $label = "$($browser.Name) $((Get-Item $browser.Exe).VersionInfo.ProductVersion)"
         Write-Host "== $label"
-        $how = 'headless, in a new profile'
-        if ($browser.Firefox) {
-          $reports = @(Test-Firefox $browser.Exe $hosts)
+        $firefox = $browser.Kind -eq 'firefox'
+        if ($firefox) {
+          $reports = @(Test-Firefox $browser.Exe $hosts @($alias, $copyProxy, $outsideProxy))
+          $loadedHow = 'installed as a temporary add-on'
         } else {
-          $reports = @(Test-Chromium $browser.Exe $hosts '--headless=new')
+          $overPipe = $browser.Kind -eq 'pipe'
+          $reports = @(Test-Chromium $browser.Exe $hosts $overPipe)
           if (-not $reports) {
-            Write-Host 'Nothing from the add-on; once more with a window'
-            $how = 'in a new profile'
-            $reports = @(Test-Chromium $browser.Exe $hosts '')
+            Write-Host 'Nothing from the add-on; trying the other way of loading it'
+            $overPipe = -not $overPipe
+            $reports = @(Test-Chromium $browser.Exe $hosts $overPipe)
           }
+          $loadedHow = if ($overPipe) { 'loaded over the debugging pipe' } else { 'loaded from the command line' }
         }
         $loaded = @($reports | Where-Object { (Get-Field $_ 'stage') -eq 'loaded' }) | Select-Object -First 1
         if (-not $loaded) {
-          Say "$(if ($browser.Counts) { '**Not checked:**' } else { 'For information:' }) $label didn't load the test add-on$(if (-not $browser.Firefox) { ' from the command line' }), so it wasn't checked."
-          if ($browser.Counts) { $problems += "$($browser.Name) didn't load the test add-on" }
+          Say "$(if ($browser.Needed) { '**Not checked:**' } else { 'For information:' }) $label didn't load the test add-on, so it wasn't checked."
+          if ($browser.Needed) { $problems += "$($browser.Name) didn't load the test add-on" }
           continue
         }
         Write-Host "The add-on runs as $(Get-Field $loaded 'id') in $(Get-Field $loaded 'browser')"
-        $inPackage = Get-Route $reports $hostName
-        $outside = Get-Route $reports $outsideHost
+        $byAlias = Get-Route $reports $hostName
+        $byCopy = Get-Route $reports $copyHost
+        $byOutside = Get-Route $reports $outsideHost
         $missing = Get-Route $reports $missingHost
-        $intro = "A test add-on in $label ($how) asked for ``$hostName`` by name, as KeePassXC-Browser does when it starts."
-        if ($browser.Counts) {
-          Answer "Does $label itself reach Lockwren in the package, through the alias?" $inPackage.Yes "$intro Through $($browser.Via): $($inPackage.Text)."
-          Answer "Does $label itself reach Lockwren in the package, through a proxy outside the package?" $outside.Yes "The same add-on asked for a second host name, whose key and manifest were written outside the package and name the proxy outside it: $($outside.Text)."
-          Say "Control: asked for a host name that nothing registers, the add-on in $label got $($missing.Text)."
-          if (-not $inPackage.Yes) { $problems += "$($browser.Name) didn't reach Lockwren through the alias" }
-          if (-not $outside.Yes) { $problems += "$($browser.Name) didn't reach Lockwren through the proxy outside the package" }
-          if ($missing.Yes) { $problems += "$($browser.Name) got an answer from a host that isn't registered" }
-        } else {
-          Say "For information: $intro Through $($browser.Via): $($inPackage.Text). Through a second host name, registered outside the package for the proxy outside it: $($outside.Text). A host name that nothing registers: $($missing.Text)."
+        $key = if ($firefox) { 'a key written outside the package' } else { 'the key the `.reg` file wrote' }
+        $aliasText = "A test add-on in $label (headless, in a new profile, $loadedHow) asked for ``$hostName`` by name, as KeePassXC-Browser does when it starts. Through $key, the manifest the package wrote and the alias: $($byAlias.Text)."
+        $says = $script:firefoxSays[$alias]
+        if ($firefox -and $says) {
+          $aliasText += ' Asked directly, Firefox''s own process launcher says of the alias: `' + "$(Get-Field $says 'call')".Replace('`', "'") + '` (and of reading the file''s details: `' + "$(Get-Field $says 'stat')".Replace('`', "'") + '`).'
         }
+        Answer "Does $label itself reach Lockwren in the package, through the alias?" $byAlias.Yes $aliasText
+        Answer "Does $label itself reach Lockwren in the package, through a copy of the proxy in the package's own AppData?" $byCopy.Yes "The same add-on asked for a second host name, whose key and manifest were written outside the package and name the copy of the proxy that the packaged Lockwren wrote (in ``LocalCache``): $($byCopy.Text)."
+        Answer "Does $label itself reach Lockwren in the package, through a proxy outside the package?" $byOutside.Yes "A third host name, whose key and manifest name the proxy outside the package: $($byOutside.Text)."
+        Say "Control: asked for a host name that nothing registers, the add-on in $label got $($missing.Text)."
+        # Firefox doesn't start an alias: that "no" is the finding, and is only reported
+        if (-not $byAlias.Yes -and -not $firefox) { $problems += "$($browser.Name) didn't reach Lockwren through the alias" }
+        if (-not $byCopy.Yes) { $problems += "$($browser.Name) didn't reach Lockwren through the copy of the proxy" }
+        if (-not $byOutside.Yes) { $problems += "$($browser.Name) didn't reach Lockwren through the proxy outside the package" }
+        if ($missing.Yes) { $problems += "$($browser.Name) got an answer from a host that isn't registered" }
       }
     } finally {
       foreach ($k in $mine) { Remove-Item "HKCU:\$k" -Force -ErrorAction SilentlyContinue }
