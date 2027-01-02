@@ -15,3 +15,5 @@ Test_db/
 /_stage-store.proxy/
 /_out/
 /_msix/
+/_msix-next/
+/_probe/

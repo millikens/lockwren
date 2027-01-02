@@ -5,6 +5,14 @@ What's entered in Partner Center for **Lockwren Password Manager**
 start from the same text. Partner Center is what counts: if the two differ,
 update this file.
 
+## To enter with 27.1.0
+
+From 27.1.0 the Store build works with browsers, so these fields below have
+new text that isn't in Partner Center until that submission: **What's new
+in this version**, **Short description**, **Product features** (5 and 6 are
+back), **Search terms**, the `runFullTrust` box and **Notes for
+certification**. Delete this section once they're entered.
+
 ## Properties
 
 | Field | Value |
@@ -52,16 +60,23 @@ elsewhere.
 
 **What's new in this version**
 
-Left blank until the first version is published, as Partner Center asks.
+> - Fills in logins in Chrome, Edge, Firefox, Brave and Vivaldi through the KeePassXC-Browser extension, and keeps passkeys. Turn it on under Database > Browser integration.
+> - Several databases open at once in one window. One unlock can open them together.
+> - Several people can use one database at the same time without losing each other's changes.
+> - Icons for entries, and brand logos from the free Simple Icons collection.
+> - A text size setting, and Windows contrast themes are followed.
+
+(Left blank for 26.3.1, the first version published, as Partner Center
+asks.)
 
 **Short description**
 
 > A free, open-source password manager for KeePass .kdbx files. Built on
-> KeePass's own library, it keeps your passwords on your computer, types
-> them in for you, and needs no account.
+> KeePass's own library, it keeps your passwords on your computer, fills
+> them in your browser, and needs no account.
 
-Until the Store build works with browsers, this says "types them in for
-you" (auto-type) where it said "fills them in your browser".
+(For 26.3.1, which had no browser integration, this said "types them in
+for you".)
 
 **Product features**
 
@@ -69,19 +84,17 @@ you" (auto-type) where it said "fills them in your browser".
 2. AES-256 or ChaCha20 encryption with Argon2, from KeePassLib 2.62
 3. Groups, search as you type, and an entry panel you edit in place
 4. Lists weak, reused and expiring passwords so you know what to fix
-5. One-time codes (TOTP) next to the password they belong to
-6. Auto-type: one shortcut types your username and password
-7. Copied passwords clear after 12 seconds and stay out of clipboard history
-8. Every edit keeps the previous version; moves and deletes can be undone
-9. Locks after 5 minutes, and when Windows locks or the PC sleeps
-10. Light and dark themes, in 28 languages
-11. No account, no telemetry, works offline
+5. Fills logins in Chrome, Edge, Firefox, Brave and Vivaldi with the KeePassXC-Browser extension
+6. Saves passkeys and signs you in with them
+7. One-time codes (TOTP) next to the password they belong to
+8. Auto-type: one shortcut types your username and password
+9. Copied passwords clear after 12 seconds and stay out of clipboard history
+10. Every edit keeps the previous version; moves and deletes can be undone
+11. Locks after 5 minutes, and when Windows locks or the PC sleeps
+12. Light and dark themes, in 28 languages
+13. No account, no telemetry, works offline
 
-Left out until the Store build works with browsers, when they go back in
-after 4:
-
-- Fills logins in Chrome, Edge, Firefox, Brave and Vivaldi with the KeePassXC-Browser extension
-- Saves passkeys and signs you in with them
+(5 and 6 were left out for 26.3.1.)
 
 **Screenshots** (from lockwren.org, example data only)
 
@@ -90,10 +103,9 @@ after 4:
 
 **Search terms** (up to 7)
 
-password manager, KeePass, kdbx, auto-type, KeePassXC, TOTP, password generator
+password manager, KeePass, kdbx, passkeys, KeePassXC, TOTP, password generator
 
-("auto-type" stands in for "passkeys" until the Store build works with
-browsers.)
+(For 26.3.1, "auto-type" stood in for "passkeys".)
 
 **Developed by**: Lockwren
 
@@ -116,16 +128,31 @@ browsers.)
 `unvirtualizedResources`; from 26.3.1 it doesn't.
 
 - `runFullTrust`:
-  > Lockwren is a desktop password manager for KeePass .kdbx files, built with Avalonia and .NET. It runs as a full-trust desktop app, as its own installer build does. It needs full trust to open and save database files wherever the user keeps them, to auto-type usernames and passwords into the app in front (SendInput), to keep copied passwords out of clipboard history, and to lock when Windows locks or the PC sleeps.
+  > Lockwren is a desktop password manager for KeePass .kdbx files, built with Avalonia and .NET. It runs as a full-trust desktop app, as its own installer build does. It needs full trust to open and save database files wherever the user keeps them, to auto-type usernames and passwords into the app in front (SendInput), to keep copied passwords out of clipboard history, to lock when Windows locks or the PC sleeps, and to let the user's browser extension reach it through a native messaging helper.
 
 **Notes for certification** (Additional Testing Information page)
 
 > Lockwren is a password manager for KeePass .kdbx files. No account,
 > sign-in or internet connection is needed. To try it: on the first screen
 > click "Create a database", set a master password, then click "Create
-> database". Add an entry with "New entry". This version no longer asks
-> for unvirtualizedResources, which 26.3.0 failed on (policy 10.6.3):
-> runFullTrust is its only restricted capability, and registry and file
-> virtualization are left on. Browser integration isn't in the Store version
-> for now, and Database > Browser integration says so. Source code:
+> database". Add an entry with "New entry".
+>
+> New in this version: browser integration, which the installer version
+> already has. It is off until the user turns it on: Database > Browser
+> integration > "Let browsers fill in logins from Lockwren". Lockwren then
+> registers itself for the current user as the native messaging host of the
+> KeePassXC-Browser extension. It does that by running Windows' reg.exe,
+> which sets the default value of the key org.keepassxc.keepassxc_browser
+> under HKCU\Software\Google\Chrome\NativeMessagingHosts, and the same
+> under Microsoft\Edge, Chromium and Mozilla. Each value is the path of a
+> small manifest file in the app's own data folder (LocalCache), next to a
+> copy of the helper lockwren-proxy.exe, which the browser starts. Nothing
+> else is written outside the package for this. Turning the box off removes
+> the four values and those files, and puts another password manager's
+> registration back if there was one. To test it: add KeePassXC-Browser to
+> Edge, turn the box on, unlock a database, and click Connect in the
+> extension.
+>
+> runFullTrust is still the only restricted capability, and registry and
+> file virtualization are left on. Source code:
 > https://github.com/millikens/lockwren

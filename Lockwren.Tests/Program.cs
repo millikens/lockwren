@@ -135,7 +135,7 @@ internal static partial class Program
 		await Test("Browsers reach Lockwren through the proxy", BrowserThroughProxy);
 		await Test("The proxy finds a Lockwren that starts later, and ends when it closes", BrowserProxyLifetime);
 		await Test("Uninstalling takes Lockwren out of the browsers and puts KeePassXC back", BrowserUninstall);
-		await Test("The Store build leaves the browsers alone, and an installer build's registration", StoreBrowsers);
+		await Test("The Store build registers through reg.exe, and puts KeePassXC back", StoreBrowsers);
 		await Test("On Linux, Snap Firefox and Flatpak browsers are registered too, and put back", BrowserSandboxed);
 		await Test("Passkeys register and sign in as websites check them", BrowserPasskeys);
 		await Test("A browser goes through the proxy to the real window and its questions", BrowserRealWindow);
