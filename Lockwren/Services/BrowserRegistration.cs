@@ -370,7 +370,7 @@ internal static class BrowserRegistration
 
 	/// <summary>What each key names now; null for a key that isn't there.</summary>
 	[SupportedOSPlatform("windows")]
-	private static string?[] KeyValues(string[] vKeys)
+	internal static string?[] KeyValues(string[] vKeys)
 	{
 		if(!StoreBuild)
 			return vKeys.Select(strKey =>
@@ -382,7 +382,7 @@ internal static class BrowserRegistration
 		// reg.exe writes each key to a file: what it prints instead is in the
 		// system's language, and loses letters its code page doesn't have.
 		// A key that isn't there is an error to reg.exe, and so is a file it
-		// couldn't write. So of each key it wrote no file for, reg.exe is
+		// couldn't write. So of each key it gave no good file for, reg.exe is
 		// asked whether it is there, and one that is there is tried once more
 		var vValues = new string?[vKeys.Length];
 		int[] vFailed = Export(vKeys, Enumerable.Range(0, vKeys.Length).ToArray(), vValues, out _);
@@ -395,24 +395,28 @@ internal static class BrowserRegistration
 	}
 
 	/// <summary>Has reg.exe write each of these keys to a file, and reads the
-	/// key's value from it. Returns the keys it wrote no file for, and what
-	/// it said of the first.</summary>
+	/// key's value from it. Returns the keys it gave no good file for, and
+	/// what it said of the first.</summary>
 	private static int[] Export(string[] vKeys, int[] vWhich, string?[] vValues, out string strSaid)
 	{
-		// Where this build and reg.exe see the same folder. A new name each
-		// time: a file just deleted can stay in the way of one of its name
-		string strDir = g_packageFolder.Value is string strPackage ? Path.Combine(strPackage, "TempState") : Path.GetTempPath();
-		Directory.CreateDirectory(strDir);
-		string strName = "lockwren-key-" + Guid.NewGuid().ToString("N");
-		string[] vFiles = vWhich.Select(i => Path.Combine(strDir, $"{strName}-{i}.reg")).ToArray();
+		// Where this build and reg.exe see the same folder. Each reg.exe has
+		// a folder of its own, for its file and as its TEMP. reg.exe writes
+		// a key to a file in TEMP first, under a name it takes from the
+		// clock, so two that start together can take the same file there:
+		// one then fails, or gives an empty file, or the other's key
+		string strBase = Path.Combine(g_packageFolder.Value is string strPackage ? Path.Combine(strPackage, "TempState") : Path.GetTempPath(),
+			"lockwren-key-" + Guid.NewGuid().ToString("N"));
+		string[] vDirs = vWhich.Select(i => $"{strBase}-{i}").ToArray();
+		string[] vFiles = vDirs.Select(strDir => Path.Combine(strDir, "key.reg")).ToArray();
 		var lFailed = new List<int>();
 		strSaid = string.Empty;
 		try
 		{
-			(int Code, string Said)[] v = Reg(vWhich.Select((i, j) => new[] { "export", @"HKCU\" + vKeys[i], vFiles[j], "/y" }).ToArray());
+			foreach(string strDir in vDirs) Directory.CreateDirectory(strDir);
+			(int Code, string Said)[] v = Reg(vWhich.Select((i, j) => new[] { "export", @"HKCU\" + vKeys[i], vFiles[j], "/y" }).ToArray(), vDirs);
 			for(int j = 0; j < vWhich.Length; ++j)
 			{
-				if(v[j].Code == 0 && File.Exists(vFiles[j])) vValues[vWhich[j]] = DefaultValueIn(File.ReadAllText(vFiles[j]));
+				if(v[j].Code == 0 && Exported(vFiles[j], vKeys[vWhich[j]], out string? strValue)) vValues[vWhich[j]] = strValue;
 				else
 				{
 					if(lFailed.Count == 0) strSaid = v[j].Said;
@@ -422,13 +426,20 @@ internal static class BrowserRegistration
 		}
 		finally
 		{
-			foreach(string strFile in vFiles)
+			foreach(string strDir in vDirs)
 			{
-				try { File.Delete(strFile); }
+				try { if(Directory.Exists(strDir)) Directory.Delete(strDir, true); }
 				catch(Exception ex) when(ex is IOException or UnauthorizedAccessException) { }
 			}
 		}
 		return lFailed.ToArray();
+	}
+
+	private static bool Exported(string strFile, string strKey, out string? strValue)
+	{
+		strValue = null;
+		try { return File.Exists(strFile) && ReadExported(File.ReadAllText(strFile), strKey, out strValue); }
+		catch(Exception ex) when(ex is IOException or UnauthorizedAccessException) { return false; }
 	}
 
 	[SupportedOSPlatform("windows")]
@@ -457,11 +468,16 @@ internal static class BrowserRegistration
 		foreach(string strKey in l) Registry.CurrentUser.DeleteSubKeyTree(strKey, false);
 	}
 
-	/// <summary>The default value of the first key in a file that reg.exe
-	/// exported, or null if it has none or it isn't text. Keys below the
-	/// first follow it in the file, and are left out.</summary>
-	internal static string? DefaultValueIn(string strExported)
+	/// <summary>Reads the text of a file that reg.exe exported a key to.
+	/// False if it isn't that key's file, whole: then nothing in it counts.
+	/// The value is the key's default value, or null if it has none or it
+	/// isn't text. Keys below the key follow it in the file, and are left
+	/// out.</summary>
+	internal static bool ReadExported(string strExported, string strKey, out string? strValue)
 	{
+		strValue = null;
+		// reg.exe ends each key, and so the file, with an empty line
+		if(!strExported.EndsWith("\r\n\r\n", StringComparison.Ordinal)) return false;
 		bool bKey = false;
 		foreach(string strRaw in strExported.Split('\n'))
 		{
@@ -469,6 +485,7 @@ internal static class BrowserRegistration
 			if(strLine.StartsWith('['))
 			{
 				if(bKey) break;
+				if(!strLine.Equals(@"[HKEY_CURRENT_USER\" + strKey + "]", StringComparison.OrdinalIgnoreCase)) return false;
 				bKey = true;
 				continue;
 			}
@@ -480,9 +497,10 @@ internal static class BrowserRegistration
 				if(strLine[i] == '\\' && i + 1 < strLine.Length - 1) ++i;
 				sb.Append(strLine[i]);
 			}
-			return sb.ToString();
+			strValue = sb.ToString();
+			break;
 		}
-		return null;
+		return bKey;
 	}
 
 	// ---- The Microsoft Store's build: reg.exe, and the package's folder ----
@@ -491,8 +509,8 @@ internal static class BrowserRegistration
 
 	/// <summary>Runs reg.exe once for each set of arguments, all at the same
 	/// time, and waits for them. Returns each one's exit code and what it
-	/// said went wrong.</summary>
-	private static (int Code, string Said)[] Reg(IReadOnlyList<string[]> lArgs)
+	/// said went wrong. With folders, each reg.exe has its own as its TEMP.</summary>
+	private static (int Code, string Said)[] Reg(IReadOnlyList<string[]> lArgs, IReadOnlyList<string>? lTemp = null)
 	{
 		var vRun = new Process?[lArgs.Count];
 		var vSaid = new StringBuilder[lArgs.Count];
@@ -507,6 +525,7 @@ internal static class BrowserRegistration
 					UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true
 				};
 				foreach(string strArg in lArgs[i]) psi.ArgumentList.Add(strArg);
+				if(lTemp != null) psi.Environment["TMP"] = psi.Environment["TEMP"] = lTemp[i];
 				var p = new Process { StartInfo = psi };
 				StringBuilder sb = vSaid[i] = new StringBuilder();
 				p.OutputDataReceived += (_, _) => { };

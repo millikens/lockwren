@@ -445,16 +445,22 @@ internal static partial class Program
 		// What the manifest a key names tells the browser to start
 		string? Starts(string strKey) => Value(strKey) is string strFile && File.Exists(strFile)
 			? (JsonNode.Parse(File.ReadAllText(strFile)) as JsonObject)?["path"]?.GetValue<string>() : null;
-		string[] Exported() => Directory.GetFiles(Path.GetTempPath(), "lockwren-key-*.reg");
+		string[] Exported() => Directory.GetFileSystemEntries(Path.GetTempPath(), "lockwren-key-*");
 
 		// A key as reg.exe writes it to a file
 		const string strHead = "Windows Registry Editor Version 5.00\r\n\r\n[HKEY_CURRENT_USER\\Software\\A]\r\n";
-		const string strBelow = "\r\n[HKEY_CURRENT_USER\\Software\\A\\Below]\r\n@=\"below\"\r\n";
-		Check(BrowserRegistration.DefaultValueIn(strHead + "@=\"C:\\\\Users\\\\a \\\"b\\\"\\\\m.json\"\r\n\"Other\"=\"x\"\r\n" + strBelow) == "C:\\Users\\a \"b\"\\m.json",
-			"a key's value isn't read from reg.exe's file as it was written");
-		Check(BrowserRegistration.DefaultValueIn(strHead + "\"Other\"=\"x\"\r\n" + strBelow) == null, "a key with no value took the value of the key below it");
-		Check(BrowserRegistration.DefaultValueIn(strHead + "@=hex(2):43,00,3a,00,00,00\r\n") == null && BrowserRegistration.DefaultValueIn(string.Empty) == null,
+		const string strBelow = "\r\n[HKEY_CURRENT_USER\\Software\\A\\Below]\r\n@=\"below\"\r\n\r\n";
+		string? strRead;
+		Check(BrowserRegistration.ReadExported(strHead + "@=\"C:\\\\Users\\\\a \\\"b\\\"\\\\m.json\"\r\n\"Other\"=\"x\"\r\n" + strBelow, @"software\a", out strRead) &&
+			strRead == "C:\\Users\\a \"b\"\\m.json", "a key's value isn't read from reg.exe's file as it was written");
+		Check(BrowserRegistration.ReadExported(strHead + "\"Other\"=\"x\"\r\n" + strBelow, @"Software\A", out strRead) && strRead == null,
+			"a key with no value took the value of the key below it");
+		Check(BrowserRegistration.ReadExported(strHead + "@=hex(2):43,00,3a,00,00,00\r\n\r\n", @"Software\A", out strRead) && strRead == null,
 			"a value that isn't plain text was read as one");
+		// reg.exe can say all went well and leave an empty file, or another key's
+		Check(!BrowserRegistration.ReadExported(string.Empty, @"Software\A", out _) && !BrowserRegistration.ReadExported(strHead + "@=\"x\"\r\n", @"Software\A", out _) &&
+			!BrowserRegistration.ReadExported(strHead + "@=\"x\"\r\n\r\n", @"Software\B", out strRead) && strRead == null,
+			"a file that is empty, cut short or another key's was taken for the key's");
 
 		BrowserRegistration.KeyPrefix = strRoot + @"\";
 		BrowserRegistration.FolderForTests = strFolder;
@@ -480,6 +486,38 @@ internal static partial class Program
 			// Again, as at each start
 			Check(BrowserRegistration.Enable(s) == null && vKeys.All(strKey => Starts(strKey) == strProxy) && s.BrowserReplaced.Count == 1,
 				"registering again changes what's registered");
+
+			// reg.exe puts a key in a file in TEMP first, under a name it takes
+			// from the clock, so reg.exes that start together get each other's
+			// file. Each of Lockwren's has a TEMP of its own: what it reads
+			// stays right while others are at it
+			string?[] vRight = vKeys.Select(Value).ToArray();
+			string strOthers = Path.Combine(strDir, "others");
+			Directory.CreateDirectory(strOthers);
+			using(var cts = new CancellationTokenSource())
+			{
+				Task tOthers = Task.Run(() =>
+				{
+					while(!cts.IsCancellationRequested)
+					{
+						var l = new List<System.Diagnostics.Process>();
+						for(int i = 0; i < 8; ++i)
+						{
+							var psi = new System.Diagnostics.ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "reg.exe"))
+								{ UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+							foreach(string str in new[] { "export", @"HKCU\" + vKeys[i % 4], Path.Combine(strOthers, i + ".reg"), "/y" }) psi.ArgumentList.Add(str);
+							l.Add(System.Diagnostics.Process.Start(psi)!);
+						}
+						foreach(System.Diagnostics.Process p in l) { p.WaitForExit(); p.Dispose(); }
+					}
+				});
+				try
+				{
+					for(int n = 0; n < 30; ++n)
+						Check(BrowserRegistration.KeyValues(vKeys).SequenceEqual(vRight), "with other reg.exes running, a key is read wrong");
+				}
+				finally { cts.Cancel(); tOthers.Wait(); }
+			}
 
 			BrowserRegistration.Disable(s);
 			Check(Value(vKeys[0]) == strKeePassXC && File.Exists(strKeePassXC), "KeePassXC isn't put back as it was");

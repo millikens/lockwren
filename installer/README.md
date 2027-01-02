@@ -120,7 +120,12 @@ builds are compiled and tested from `main`. In
     starts. Windows runs a program that a packaged app starts as an ordinary
     program, outside the package (the default, documented under
     `PROC_THREAD_ATTRIBUTE_DESKTOP_APP_POLICY`), so `reg.exe` works on the
-    registry the browsers read;
+    registry the browsers read. It reads a key with `reg export`, whose file
+    keeps every letter of a path. Each of those gets a folder of its own as
+    its `TEMP`: `reg export` writes to a file in `TEMP` first, under a name
+    it takes from the clock, and two that start together can end up with
+    each other's key. What comes back is only used if it is that key's
+    file, whole;
   - keeps its manifests and its copy of `lockwren-proxy.exe` in the package's
     own folder, `%LOCALAPPDATA%\Packages\<family name>\LocalCache\Lockwren\browser`,
     named by that full path. It's the same path for every program, has no
@@ -174,15 +179,18 @@ says so.
 The Store wants a version newer than the last one it published. The script
 uses `<Version>` from `Directory.Build.props` plus `.0`, such as `26.3.0.0`.
 
-To try a package on a test PC first, run `make-msix.ps1` with `-TestSign`.
-In an admin PowerShell, add `Lockwren-msix-test.cer` to Local Machine ›
-Trusted People
+To try a package on a test PC first, take `store-test-win-x64` (or
+`-arm64`) from any run's **Artifacts**, or run `make-msix.ps1` with
+`-TestSign`. In an admin PowerShell, add `Lockwren-msix-test.cer` to Local
+Machine › Trusted People
 (`Import-Certificate -FilePath Lockwren-msix-test.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople`),
-then open the `-test.msix`. CI does this on x64 with every build: it
-installs the package, checks that it asks only for full trust and that
-nothing written from inside it reaches the real registry or AppData, starts
-Lockwren, checks that it registered nothing with the browsers, and
-uninstalls it.
+then open the `-test.msix`. The certificate is made for that one build, so
+take it out of Trusted People again afterwards. CI does this on x64 with
+every build: it installs the package, checks that it asks only for full
+trust and that nothing written from inside it reaches the real registry or
+AppData, starts Lockwren, checks that it registers nothing with the
+browsers while browser integration is off, and then checks browser
+integration as described above, before uninstalling.
 
 ## Signing
 

@@ -198,6 +198,16 @@ jobs:
         run: >-
           installer\windows\make-msix.ps1 -Source _stage-store -Arch ${{ matrix.arch }}
           -Version ${{ needs.version.outputs.numeric }} -Out _msix -TestSign
+      # The same package signed with a certificate made for this run, to try
+      # on a test PC before anything goes to the Store (installer/README.md)
+      - uses: actions/upload-artifact@v7
+        with:
+          name: store-test-win-${{ matrix.arch }}
+          path: |
+            _msix/Lockwren-*-win-${{ matrix.arch }}-test.msix
+            _msix/Lockwren-msix-test.cer
+          retention-days: 14
+          if-no-files-found: error
       # For the Store package's browser checks: a program that plays a browser's
       # part, and a package of a later version to update to
       - name: Build the browser stand-in
