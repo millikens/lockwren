@@ -13,12 +13,6 @@ only to Lockwren on your own computer.
 
 You only need to do this once for each browser.
 
-**If you installed Lockwren from the Microsoft Store,** this doesn't work
-yet: the Store version can't connect to browsers for now, so it can't use
-passkeys either. Until it can, use the installer from
-[Lockwren's download page](https://github.com/millikens/lockwren/releases/latest)
-instead.
-
 **Step 1: Turn it on in Lockwren.**
 
 1. Open your database.
@@ -128,6 +122,10 @@ Open **Database › Browser integration…** at any time:
 - **Remembered answers** lists the sites you said yes or no to. Click
   **Forget all** to make Lockwren ask again for every site.
 - Untick **Let browsers fill in logins from Lockwren** to turn it all off.
+  With the Microsoft Store version, do that before you uninstall Lockwren:
+  Windows removes a Store app without letting it undo this, so your browsers
+  would stay set up for a Lockwren that's gone, and KeePassXC wouldn't get
+  its place back.
 
 ## Passkeys
 

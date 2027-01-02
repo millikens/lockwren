@@ -110,23 +110,47 @@ builds are compiled and tested from `main`. In
   program, as it does from the installer. 26.3.0's package also asked for
   `unvirtualizedResources`, to turn off registry and file virtualization,
   and failed certification on policy 10.6.3.
-- **No browser integration, for now:** Windows keeps an MSIX app's writes to
-  `HKEY_CURRENT_USER` and its new files in AppData in a private copy only it
-  sees. Browsers find the program that answers the extension through a
-  registry key, and would never see one written from the package. So the
-  Store build registers nothing, and **Database › Browser integration** says
-  it doesn't work with browsers yet. Passkeys come through the extension, so
-  they wait with it. The installer build has both. Another way for the Store
-  build to reach browsers is to follow.
+- **Browser integration, registered another way:** Windows keeps an MSIX
+  app's own writes to `HKEY_CURRENT_USER` and its new files in AppData in a
+  private copy only it sees. Browsers find the program that answers the
+  extension through a registry key, and would never see one the package
+  wrote itself. So when browser integration is switched on, the Store build
+  (`BrowserRegistration.cs`):
+  - reads and writes the browsers' four keys through `reg.exe`, which it
+    starts. Windows runs a program that a packaged app starts as an ordinary
+    program, outside the package (the default, documented under
+    `PROC_THREAD_ATTRIBUTE_DESKTOP_APP_POLICY`), so `reg.exe` works on the
+    registry the browsers read. It reads a key with `reg export`, whose file
+    keeps every letter of a path. Each of those gets a folder of its own as
+    its `TEMP`: `reg export` writes to a file in `TEMP` first, under a name
+    it takes from the clock, and two that start together can end up with
+    each other's key. What comes back is only used if it is that key's
+    file, whole;
+  - keeps its manifests and its copy of `lockwren-proxy.exe` in the package's
+    own folder, `%LOCALAPPDATA%\Packages\<family name>\LocalCache\Lockwren\browser`,
+    named by that full path. It's the same path for every program, has no
+    version in it, and the browsers can start the copy from there. The
+    proxy reaches Lockwren over a named pipe, which Windows doesn't keep to
+    the package.
+
+  With it off, the Store build writes nothing outside its package. The
+  workflow's Windows job checks all of this on an installed package, with a
+  stand-in for a browser and with Edge, Firefox and Chrome
+  (`windows/store-browsers.ps1`). Whether Store certification accepts
+  registering this way isn't known until a submission with it has passed.
 - **Windows 10 2004 or later:** every Windows 10 Microsoft still supports
   (22H2) is newer.
 - **Languages:** the package declares only `en-us`, so the Store listing can
   start in English. Lockwren itself still follows the system language.
 
-MSIX has no uninstall step, so removing the Store app couldn't run
+MSIX has no uninstall step, so removing the Store app can't run
 `Lockwren.exe --unregister-browsers` the way the installer's uninstaller
-does. While the Store build registers nothing, there's nothing to take out.
-Whatever reaches browsers next has to allow for that.
+does. Windows deletes the package's folder, and with it the manifests and
+the copy of the proxy, but the four registry keys stay, naming a manifest
+that's gone, and a registration Lockwren replaced (KeePassXC's) isn't put
+back. Browsers treat that as no host being there. Switching browser
+integration off before uninstalling leaves nothing behind, and the guide
+says so.
 
 ### Setting up the Store (once)
 
@@ -155,15 +179,18 @@ Whatever reaches browsers next has to allow for that.
 The Store wants a version newer than the last one it published. The script
 uses `<Version>` from `Directory.Build.props` plus `.0`, such as `26.3.0.0`.
 
-To try a package on a test PC first, run `make-msix.ps1` with `-TestSign`.
-In an admin PowerShell, add `Lockwren-msix-test.cer` to Local Machine ›
-Trusted People
+To try a package on a test PC first, take `store-test-win-x64` (or
+`-arm64`) from any run's **Artifacts**, or run `make-msix.ps1` with
+`-TestSign`. In an admin PowerShell, add `Lockwren-msix-test.cer` to Local
+Machine › Trusted People
 (`Import-Certificate -FilePath Lockwren-msix-test.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople`),
-then open the `-test.msix`. CI does this on x64 with every build: it
-installs the package, checks that it asks only for full trust and that
-nothing written from inside it reaches the real registry or AppData, starts
-Lockwren, checks that it registered nothing with the browsers, and
-uninstalls it.
+then open the `-test.msix`. The certificate is made for that one build, so
+take it out of Trusted People again afterwards. CI does this on x64 with
+every build: it installs the package, checks that it asks only for full
+trust and that nothing written from inside it reaches the real registry or
+AppData, starts Lockwren, checks that it registers nothing with the
+browsers while browser integration is off, and then checks browser
+integration as described above, before uninstalling.
 
 ## Signing
 

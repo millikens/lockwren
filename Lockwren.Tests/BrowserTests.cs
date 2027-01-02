@@ -423,40 +423,126 @@ internal static partial class Program
 		return Task.CompletedTask;
 	}
 
-	/// <summary>The Microsoft Store's build, under a made-up registry key: it
-	/// says browsers aren't for it yet, writes nothing, and leaves an installer
-	/// build's registration as it is.</summary>
+	/// <summary>The Microsoft Store's build, under a made-up registry key and
+	/// in a made-up folder. It reads and writes the browsers' keys through
+	/// reg.exe, as it has to from its package, keeps a made-up KeePassXC's
+	/// registration and puts it back. The folder's name has a space and
+	/// letters the system's code page doesn't have, which have to survive
+	/// the way to reg.exe and back.</summary>
 	private static Task StoreBrowsers()
 	{
 		WindowsOnly(); // The Store, and the registry
 		string strRoot = @"Software\Lockwren-Tests-" + Guid.NewGuid().ToString("N");
-		string strDir = Path.Combine(g_strDir, "store");
+		string strDir = Path.Combine(g_strDir, "store Jörg Ελένη 名前");
 		string strFolder = Path.Combine(strDir, "Lockwren", "browser");
-		string strEdge = strRoot + @"\Software\Microsoft\Edge\NativeMessagingHosts\" + BrowserRegistration.HostName;
-		string? Edge()
+		string[] vKeys = new[] { @"Google\Chrome", @"Microsoft\Edge", "Chromium", "Mozilla" }
+			.Select(str => strRoot + @"\Software\" + str + @"\NativeMessagingHosts\" + BrowserRegistration.HostName).ToArray();
+		string? Value(string strKey)
 		{
-			using Microsoft.Win32.RegistryKey? k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(strEdge);
+			using Microsoft.Win32.RegistryKey? k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(strKey);
 			return k?.GetValue(null) as string;
 		}
-		string[] Files() => Directory.GetFiles(strFolder, "*", SearchOption.AllDirectories).Order().ToArray();
+		// What the manifest a key names tells the browser to start
+		string? Starts(string strKey) => Value(strKey) is string strFile && File.Exists(strFile)
+			? (JsonNode.Parse(File.ReadAllText(strFile)) as JsonObject)?["path"]?.GetValue<string>() : null;
+		string[] Exported() => Directory.GetFileSystemEntries(Path.GetTempPath(), "lockwren-key-*");
+
+		// A key as reg.exe writes it to a file
+		const string strHead = "Windows Registry Editor Version 5.00\r\n\r\n[HKEY_CURRENT_USER\\Software\\A]\r\n";
+		const string strBelow = "\r\n[HKEY_CURRENT_USER\\Software\\A\\Below]\r\n@=\"below\"\r\n\r\n";
+		string? strRead;
+		Check(BrowserRegistration.ReadExported(strHead + "@=\"C:\\\\Users\\\\a \\\"b\\\"\\\\m.json\"\r\n\"Other\"=\"x\"\r\n" + strBelow, @"software\a", out strRead) &&
+			strRead == "C:\\Users\\a \"b\"\\m.json", "a key's value isn't read from reg.exe's file as it was written");
+		Check(BrowserRegistration.ReadExported(strHead + "\"Other\"=\"x\"\r\n" + strBelow, @"Software\A", out strRead) && strRead == null,
+			"a key with no value took the value of the key below it");
+		Check(BrowserRegistration.ReadExported(strHead + "@=hex(2):43,00,3a,00,00,00\r\n\r\n", @"Software\A", out strRead) && strRead == null,
+			"a value that isn't plain text was read as one");
+		// reg.exe can say all went well and leave an empty file, or another key's
+		Check(!BrowserRegistration.ReadExported(string.Empty, @"Software\A", out _) && !BrowserRegistration.ReadExported(strHead + "@=\"x\"\r\n", @"Software\A", out _) &&
+			!BrowserRegistration.ReadExported(strHead + "@=\"x\"\r\n\r\n", @"Software\B", out strRead) && strRead == null,
+			"a file that is empty, cut short or another key's was taken for the key's");
+
 		BrowserRegistration.KeyPrefix = strRoot + @"\";
 		BrowserRegistration.FolderForTests = strFolder;
+		BrowserRegistration.StoreBuild = true;
 		try
 		{
-			var s = new AppSettings();
-			BrowserRegistration.StoreBuild = true;
-			Check(!BrowserRegistration.IsSupported && BrowserRegistration.Enable(s) == BrowserRegistration.NotSupported, "the Store build says it can't");
-			using(Microsoft.Win32.RegistryKey? k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(strRoot))
-				Check(k == null && !Directory.Exists(strDir), "it wrote keys or files all the same");
+			// KeePassXC is registered with Chrome
+			Directory.CreateDirectory(strDir);
+			string strKeePassXC = Path.Combine(strDir, "keepassxc.json");
+			File.WriteAllText(strKeePassXC, "{\"name\": \"org.keepassxc.keepassxc_browser\", \"path\": \"C:\\\\KeePassXC\\\\keepassxc-proxy.exe\"}");
+			using(Microsoft.Win32.RegistryKey k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(vKeys[0])) k.SetValue(null, strKeePassXC);
 
-			// The installer's build is here too, and registered
-			BrowserRegistration.StoreBuild = false;
-			Check(BrowserRegistration.Enable(s) == null && Edge()?.StartsWith(strFolder) == true, "the installer build registers");
-			string[] vFiles = Files();
-			BrowserRegistration.StoreBuild = true;
-			Check(BrowserRegistration.Enable(s) == BrowserRegistration.NotSupported, "the Store build says it can't, beside the other");
+			var s = new AppSettings();
+			Check(BrowserRegistration.OtherAppRegistered(), "the Store build doesn't see KeePassXC's registration");
+			Check(BrowserRegistration.Enable(s) == null, "the Store build doesn't register");
+			string strProxy = BrowserRegistration.ProxyPath;
+			Check(strProxy.StartsWith(strFolder) && File.Exists(strProxy), "the Store build has no copy of the proxy in its folder");
+			foreach(string strKey in vKeys)
+				Check(Value(strKey)?.StartsWith(strFolder) == true && Starts(strKey) == strProxy, "a browser's key doesn't name a manifest that starts the copy of the proxy");
+			Check(s.BrowserReplaced.Count == 1 && s.BrowserReplaced["chrome"] == strKeePassXC, "KeePassXC's registration isn't kept for later");
+			Check(!BrowserRegistration.OtherAppRegistered(), "Lockwren's own registration is taken for another app's");
+
+			// Again, as at each start
+			Check(BrowserRegistration.Enable(s) == null && vKeys.All(strKey => Starts(strKey) == strProxy) && s.BrowserReplaced.Count == 1,
+				"registering again changes what's registered");
+
+			// reg.exe puts a key in a file in TEMP first, under a name it takes
+			// from the clock, so reg.exes that start together get each other's
+			// file. Each of Lockwren's has a TEMP of its own: what it reads
+			// stays right while others are at it
+			string?[] vRight = vKeys.Select(Value).ToArray();
+			string strOthers = Path.Combine(strDir, "others");
+			Directory.CreateDirectory(strOthers);
+			using(var cts = new CancellationTokenSource())
+			{
+				Task tOthers = Task.Run(() =>
+				{
+					while(!cts.IsCancellationRequested)
+					{
+						var l = new List<System.Diagnostics.Process>();
+						for(int i = 0; i < 8; ++i)
+						{
+							var psi = new System.Diagnostics.ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "reg.exe"))
+								{ UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+							foreach(string str in new[] { "export", @"HKCU\" + vKeys[i % 4], Path.Combine(strOthers, i + ".reg"), "/y" }) psi.ArgumentList.Add(str);
+							l.Add(System.Diagnostics.Process.Start(psi)!);
+						}
+						foreach(System.Diagnostics.Process p in l) { p.WaitForExit(); p.Dispose(); }
+					}
+				});
+				try
+				{
+					for(int n = 0; n < 30; ++n)
+						Check(BrowserRegistration.KeyValues(vKeys).SequenceEqual(vRight), "with other reg.exes running, a key is read wrong");
+				}
+				finally { cts.Cancel(); tOthers.Wait(); }
+			}
+
 			BrowserRegistration.Disable(s);
-			Check(Edge()?.StartsWith(strFolder) == true && Files().SequenceEqual(vFiles), "the installer build's registration was changed");
+			Check(Value(vKeys[0]) == strKeePassXC && File.Exists(strKeePassXC), "KeePassXC isn't put back as it was");
+			foreach(string strKey in vKeys.Skip(1))
+			{
+				using Microsoft.Win32.RegistryKey? k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(strKey);
+				Check(k == null, "Lockwren's own registrations aren't removed");
+			}
+			Check(!Directory.Exists(Path.Combine(strDir, "Lockwren")) && s.BrowserReplaced.Count == 0, "its proxy and folders aren't deleted");
+
+			// The installer's build registered first: that's Lockwren too,
+			// not another app to keep and put back
+			string strInstaller = Path.Combine(strDir, "installer", "browser");
+			BrowserRegistration.StoreBuild = false;
+			BrowserRegistration.FolderForTests = strInstaller;
+			Check(BrowserRegistration.Enable(s) == null && Value(vKeys[1])?.StartsWith(strInstaller) == true, "the installer build doesn't register");
+			BrowserRegistration.StoreBuild = true;
+			BrowserRegistration.FolderForTests = strFolder;
+			Check(!BrowserRegistration.OtherAppRegistered() && BrowserRegistration.Enable(s) == null && vKeys.All(strKey => Value(strKey)?.StartsWith(strFolder) == true),
+				"the Store build doesn't register over the installer build");
+			Check(s.BrowserReplaced.Count == 1 && s.BrowserReplaced["chrome"] == strKeePassXC, "the installer build's registration is kept as another app's");
+			BrowserRegistration.Disable(s);
+			Check(Value(vKeys[0]) == strKeePassXC && vKeys.Skip(1).All(strKey => Value(strKey) == null), "switching off doesn't leave the browsers as they were before Lockwren");
+
+			Check(Exported().Length == 0, "files that reg.exe wrote are left behind");
 		}
 		finally
 		{

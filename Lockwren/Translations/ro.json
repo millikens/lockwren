@@ -162,7 +162,6 @@
 	"{0} (Passkey)": "{0} (Cheie de acces)",
 	"lockwren-proxy is missing from Lockwren's folder.": "lockwren-proxy lipsește din dosarul Lockwren.",
 	"Couldn't register with the browsers: {0}": "Nu s-a putut face înregistrarea în browsere: {0}",
-	"The Microsoft Store version of Lockwren doesn't work with browsers yet.": "Versiunea Lockwren din Microsoft Store nu funcționează încă cu browserele.",
 	"lockwren-proxy is incomplete in Lockwren's folder: {0} is missing.": "lockwren-proxy este incomplet în dosarul Lockwren: lipsește {0}.",
 	"Another Lockwren is already connected to your browsers.": "O altă instanță Lockwren este deja conectată la browserele dumneavoastră.",
 	"Another program is using Lockwren's browser connection.": "Alt program folosește conexiunea Lockwren cu browserele.",
